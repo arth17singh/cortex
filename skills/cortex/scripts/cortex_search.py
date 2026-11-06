@@ -155,6 +155,8 @@ def window(text, terms, idf, budget):
 
 def staleness(root, text, recorded):
     """Code files named in a memory item that no longer exist, or changed after the item was recorded."""
+    if os.environ.get('CORTEX_NO_STALENESS'):           # memory copied without its code: every path would look missing
+        return []
     flags = []
     for p in dict.fromkeys(m.group(1) for m in PATH_RE.finditer(text or '')):
         if p.startswith(('memory/', 'http')) or '/' not in p and '.' not in p:

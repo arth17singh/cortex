@@ -2,7 +2,7 @@
 """Arms for the realistic eval round: one corpus, every memory method, everything else identical.
 
 usage: build_arms_v2.py <arms dir> --corpus NAME --project DIR [--notes DIR] [--v5-project DIR]
-                         [--embed-model all-minilm:l6-v2] [--only a,b]
+                         [--embed-model all-minilm:l6-v2] [--only a,b] [--code-date YYYY-MM-DD | --no-code]
 
 <project> is a CORTEX test project (make_corpus.py, or a backfilled copy): memory/records.jsonl, memory/chats/, the
 index with vectors in memory/.cache/, and the repository code next to memory/ when the corpus has code.
@@ -13,9 +13,12 @@ Arms (all outside the repo, same tool allowlist, same model and effort at run ti
   cortex-emb    same, embeddings only (CORTEX_EMBED_ONLY=1)
   cortex-hybrid same, keyword + embeddings fused (CORTEX_EMBED=<model>)
   v5            (with --v5-project) the curated v5 memory as it was, v5 session hook
+Copying resets file dates, which would fake "changed since" flags: --code-date stamps the code with the date the chats
+ended; --no-code (memory without its repository) turns staleness flags off, since every named path would look missing.
+The v5 self-test is turned off: its session hook would otherwise see every log as new and start one mid-question.
 The v8 skill is snapshotted into <arms dir>/_skill so later edits cannot change a running eval.
 """
-import argparse, json, re, shutil, subprocess, sys
+import argparse, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -44,6 +47,18 @@ def code_only(src, dst):
     if md.exists():
         md.write_text(re.sub(r'\n?<!-- CORTEX:BEGIN.*?<!-- CORTEX:END -->\n?', '\n', md.read_text(encoding='utf-8'),
                              flags=re.S), encoding='utf-8')
+
+
+def stamp_code(arm, date):
+    t = time.mktime(time.strptime(date, '%Y-%m-%d'))
+    for d, dirs, files in os.walk(arm):
+        if Path(d) == Path(arm):
+            dirs[:] = [x for x in dirs if x not in ('memory', '.claude')]
+        for f in files:
+            try:
+                os.utime(Path(d) / f, (t, t), follow_symlinks=False)
+            except (OSError, NotImplementedError):
+                pass
 
 
 def arm_none(dst, project, title):
@@ -95,6 +110,8 @@ def arm_cortex(dst, project, skill, title, env):
 
 def arm_v5(dst, v5_project):
     shutil.copytree(v5_project, dst, symlinks=True)
+    idx = dst / 'memory' / 'INDEX.md'
+    idx.write_text(idx.read_text(encoding='utf-8').rstrip() + '\n\nSelftest: off\n', encoding='utf-8')
     settings(dst, {'SessionStart': [{'hooks': [{'type': 'command', 'timeout': 20,
                                                  'command': f'python3 {V5_SKILL}/scripts/cortex_hook.py'}]}]},
              [f'Bash(python3 *{n}*)' for n in ('ledger_scan.py', 'extract_transcript.py')])
@@ -109,6 +126,8 @@ def main():
     ap.add_argument('--v5-project')
     ap.add_argument('--embed-model', default='all-minilm:l6-v2')
     ap.add_argument('--only')
+    ap.add_argument('--code-date')
+    ap.add_argument('--no-code', action='store_true')
     a = ap.parse_args()
     root = Path(a.arms).resolve()
     if REPO in [root, *root.parents]:
@@ -121,13 +140,13 @@ def main():
     base.mkdir(exist_ok=True)
     title = f'{a.corpus} (test project)'
     only = set((a.only or 'none,grep,cortex-kw,cortex-emb,cortex-hybrid,v5').split(','))
+    base_env = {'CORTEX_NO_STALENESS': '1'} if a.no_code else {}
     plan = {
         'none': lambda d: arm_none(d, a.project, title),
         'grep': lambda d: arm_grep(d, a.project, a.notes, title),
-        'cortex-kw': lambda d: arm_cortex(d, a.project, skill, title, {}),
-        'cortex-emb': lambda d: arm_cortex(d, a.project, skill, title, {'CORTEX_EMBED': a.embed_model,
-                                                                         'CORTEX_EMBED_ONLY': '1'}),
-        'cortex-hybrid': lambda d: arm_cortex(d, a.project, skill, title, {'CORTEX_EMBED': a.embed_model}),
+        'cortex-kw': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env)),
+        'cortex-emb': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model, CORTEX_EMBED_ONLY='1')),
+        'cortex-hybrid': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model)),
     }
     if a.v5_project:
         plan['v5'] = lambda d: arm_v5(d, a.v5_project)
@@ -138,6 +157,8 @@ def main():
         if d.exists():
             shutil.rmtree(d)
         build(d)
+        if a.code_date:
+            stamp_code(d, a.code_date)
         n = sum(1 for p in d.rglob('*') if p.is_file())
         print(f'{a.corpus}/{name}: {n} files')
     commit = subprocess.run(['git', '-C', str(REPO), 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()

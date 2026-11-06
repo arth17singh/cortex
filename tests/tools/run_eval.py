@@ -3,7 +3,7 @@
 
 usage: run_eval.py --arm DIR --name NAME --questions questions.json --out tests/results/<date>/<name>/
                    [--ids R01,R02] [--workers 4] [--model sonnet] [--timeout 300]
-                   [--disallow Edit,Write,MultiEdit] [--force]
+                   [--disallow Edit,Write,MultiEdit] [--force]   (subagents are off by default: their reading would not count as context)
 
 Each question runs from cwd = the arm folder with only the arm's project settings/hooks
 (`--setting-sources project`), no session persistence, write tools disallowed, stdin /dev/null.
@@ -165,7 +165,7 @@ def main():
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--model', default='sonnet')
     ap.add_argument('--timeout', type=int, default=300)
-    ap.add_argument('--disallow', default='Edit,Write,MultiEdit,NotebookEdit,WebSearch,WebFetch')
+    ap.add_argument('--disallow', default='Edit,Write,MultiEdit,NotebookEdit,WebSearch,WebFetch,Agent,Task')
     ap.add_argument('--effort', help='claude --effort for the answering agent (low, medium, high, ...); recorded in run_meta')
     ap.add_argument('--force', action='store_true', help='run even if parent dirs hold CLAUDE.md/settings')
     args = ap.parse_args()
