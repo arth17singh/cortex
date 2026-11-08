@@ -27,7 +27,8 @@ def calls_in(stream):
             o = json.loads(line)
         except ValueError:
             continue
-        content = (o.get('message') or {}).get('content')
+        msg = o.get('message') if isinstance(o, dict) else None
+        content = msg.get('content') if isinstance(msg, dict) else None
         if not isinstance(content, list):
             continue
         for b in content:
