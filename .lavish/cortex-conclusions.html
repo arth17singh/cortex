@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORTEX: what we know so far</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :where(.grid, .flex, .layout-grid, .layout-flex) > *,
+  :where([style*="display: grid"], [style*="display:grid"], [style*="display: flex"], [style*="display:flex"]) > * { min-width: 0; }
+  :where(p, h1, h2, h3, h4, h5, h6, li, dd, blockquote, figcaption, .label) { overflow-wrap: anywhere; }
+  :where(td, th) { overflow-wrap: break-word; }
+  :where(img, svg, video, canvas, iframe) { max-width: 100%; height: auto; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .num { font-variant-numeric: tabular-nums; }
+  .badge { white-space: nowrap; flex-shrink: 0; }
+  /* chart surface + ink (dataviz reference palette, dark mode; validated: all checks pass on #1a1a19) */
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1a1a19; --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --series-1: #3987e5; --series-2: #d95926;
+    background: var(--surface-1); color: var(--text-primary); position: relative;
+  }
+  .viz-root .mark { transition: filter .12s ease; }
+  .viz-root g.bar:hover .mark, .viz-root g.bar:focus .mark { filter: brightness(1.25); }
+  .viz-root g.bar:focus { outline: none; }
+  .viz-root g.bar:focus-visible .hit { stroke: var(--text-secondary); stroke-width: 1; }
+  #viz-tip { position: absolute; transform: translate(-50%, calc(-100% - 10px)); background: #262624; color: var(--text-primary);
+    border: 1px solid rgba(255,255,255,.10); border-radius: 8px; padding: 6px 10px; font-size: 12px; line-height: 1.35;
+    pointer-events: none; white-space: nowrap; z-index: 5; }
+  #viz-tip strong { display: block; font-size: 13px; }
+  #viz-tip .k { display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  .flow text { fill: currentColor; }
+  .flow .node { fill: var(--color-base-200); stroke: color-mix(in oklab, var(--color-base-content) 22%, transparent); }
+  .flow .node.hot { stroke: var(--color-primary); stroke-width: 1.5; }
+  .flow .edge { stroke: color-mix(in oklab, var(--color-base-content) 55%, transparent); stroke-width: 1.5; fill: none; }
+  .flow .chip { fill: color-mix(in oklab, var(--color-primary) 18%, transparent); }
+  section { scroll-margin-top: 110px; }
+  .lit-badge { background: color-mix(in oklab, var(--color-base-content) 12%, transparent); color: var(--color-base-content);
+    border-color: color-mix(in oklab, var(--color-base-content) 28%, transparent); }
+</style>
+</head>
+<body class="bg-base-100 text-base-content">
+
+<div class="navbar bg-base-200/90 backdrop-blur sticky top-0 z-20 border-b border-base-content/10 px-4">
+  <div class="navbar-start"><a href="#top" class="font-semibold tracking-wide">CORTEX · what we know so far</a></div>
+  <div class="navbar-end hidden lg:flex">
+    <ul class="menu menu-horizontal menu-sm gap-1">
+      <li><a href="#answer">Answer</a></li>
+      <li><a href="#grep">Why grep wins</a></li>
+      <li><a href="#regimes">Where memory wins</a></li>
+      <li><a href="#features">CORTEX vs grep</a></li>
+      <li><a href="#lessons">Design lessons</a></li>
+      <li><a href="#compaction">Compaction</a></li>
+      <li><a href="#measuring">Measuring</a></li>
+      <li><a href="#ideas">Ideas</a></li>
+      <li><a href="#ledger">Ledger</a></li>
+      <li><a href="#open">Open</a></li>
+    </ul>
+  </div>
+</div>
+
+<main id="top" class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-14">
+
+  <!-- ============ HEADER ============ -->
+  <header class="space-y-4">
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span class="badge badge-soft badge-primary">Living page</span>
+      <span class="opacity-70">Updated 2026-11-08 · CORTEX v9 in development (branch v8, after commit 79e1a58) · fresh test sets not yet run</span>
+    </div>
+    <h1 class="text-3xl sm:text-4xl font-bold leading-tight">Can a memory system beat an agent that just greps the chat history?</h1>
+    <p class="text-base-content/80 max-w-3xl">The core conclusions from the literature review (334 works) and our own tests, the current CORTEX features and how
+      each compares with plain grep, and what is still unproven. This page is updated after every new result, feature or keep/drop decision.</p>
+    <div class="flex flex-wrap gap-2 text-xs">
+      <span class="badge badge-soft badge-success">Measured · held-out</span>
+      <span class="badge badge-soft badge-info">Measured · dev</span>
+      <span class="badge lit-badge">Literature</span>
+      <span class="badge badge-soft badge-warning">Built · not measured</span>
+      <span class="badge badge-outline">Inference</span>
+      <span class="opacity-60 self-center">"dev" = a set we tuned on; "held-out"/"fresh" = never tuned on.</span>
+    </div>
+  </header>
+
+  <!-- ============ ANSWER ============ -->
+  <section id="answer" class="space-y-6">
+    <div role="alert" class="alert alert-soft alert-warning items-start">
+      <div>
+        <div class="text-lg font-semibold mb-1">Grep is unbeaten, not unbeatable.</div>
+        <p class="text-sm leading-relaxed">When an agent may search as often as it likes, grepping the raw chat history has not been beaten on answer accuracy:
+          not by CORTEX and not by any system in the literature we read. The agent keeps searching and reading until it finds the text.
+          Memory wins only where that loop cannot run: <b>before the agent thinks to search</b>, <b>under a context or tool-call budget</b>,
+          <b>when the question shares no words with the evidence</b>, and <b>after a compaction</b> (when the agent doesn't know what it lost).</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
+        <div class="stat-title whitespace-normal">Free search, held-out (90 questions)</div>
+        <div class="stat-value text-3xl">.903 <span class="text-base font-normal opacity-70">vs .797</span></div>
+        <div class="stat-desc whitespace-normal">grep over notes + archive vs CORTEX v8 search: −10.6 pts [−16.9, −4.7]</div>
+      </div></div>
+      <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
+        <div class="stat-title whitespace-normal">Answer score vs evidence seen</div>
+        <div class="stat-value text-3xl">≈.40 → ≈.90</div>
+        <div class="stat-desc whitespace-normal">none vs half or more of the cited text reached the agent</div>
+      </div></div>
+      <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
+        <div class="stat-title whitespace-normal">Specifics kept by Claude Code's compaction summary</div>
+        <div class="stat-value text-3xl">19%</div>
+        <div class="stat-desc whitespace-normal">oldest fifth of the chat 9%, newest fifth 43%</div>
+      </div></div>
+      <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
+        <div class="stat-title whitespace-normal">Cited evidence per character, ranked vs grep</div>
+        <div class="stat-value text-3xl">1.4–4×</div>
+        <div class="stat-desc whitespace-normal">judge-free, equal character budget (not on every set: see LongMemEval below)</div>
+      </div></div>
+      <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
+        <div class="stat-title whitespace-normal">CORTEX over grep at a 3-call budget</div>
+        <div class="stat-value text-3xl">+8.9</div>
+        <div class="stat-desc whitespace-normal">[+0.6, +17.5] · dev set · ~15 s vs ~38 s per answer</div>
+      </div></div>
+      <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
+        <div class="stat-title whitespace-normal">Lost details recovered after compaction</div>
+        <div class="stat-value text-3xl">.532</div>
+        <div class="stat-desc whitespace-normal">repair pins at ~1k tokens · summary alone 0 · random order .253 · dev</div>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- ============ WHY GREP WINS ============ -->
+  <section id="grep" class="space-y-6">
+    <h2 class="text-2xl font-bold">1 · Why grep wins when it can search freely</h2>
+    <p class="max-w-3xl text-base-content/85">Answer quality is a <b>step function of the evidence text the agent actually sees</b>. Whatever the method, an
+      answer that saw none of the cited text scores about .40; one that saw half or more scores about .90. So the race is about getting evidence text
+      in front of the model, and a grep agent gets there by searching again and again.</p>
+
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+      <figure class="lg:col-span-3 viz-root rounded-box p-4 border border-base-content/10" id="fig-step">
+        <figcaption class="mb-2">
+          <div class="font-semibold" style="color:var(--text-primary)">Answer score by how much cited evidence the agent saw</div>
+          <div class="text-xs" style="color:var(--text-secondary)">Range across sets and runs (D-shop, D-hack; round 2, judge v1). Bars span min–max.</div>
+        </figcaption>
+        <div class="flex gap-5 text-xs mb-1" style="color:var(--text-secondary)" aria-hidden="true">
+          <span class="flex items-center gap-2"><svg width="12" height="12" viewBox="0 0 12 12"><rect width="12" height="12" rx="3" fill="var(--series-1)"/></svg>grep (agent greps the archive)</span>
+          <span class="flex items-center gap-2"><svg width="12" height="12" viewBox="0 0 12 12"><rect width="12" height="12" rx="3" fill="var(--series-2)"/></svg>CORTEX (memory-search arms)</span>
+        </div>
+        <svg viewBox="0 0 640 300" width="100%" role="group" aria-label="Range bars of answer score for three evidence buckets, grep and CORTEX">
+          <title>Answer score by evidence-seen bucket</title>
+          <g id="grid" stroke="var(--grid)" stroke-width="1">
+            <line x1="48" x2="624" y1="256" y2="256" stroke="var(--axis)"/>
+            <line x1="48" x2="624" y1="197" y2="197"/><line x1="48" x2="624" y1="138" y2="138"/>
+            <line x1="48" x2="624" y1="79" y2="79"/><line x1="48" x2="624" y1="20" y2="20"/>
+          </g>
+          <g class="num" font-size="11" fill="var(--text-muted)" text-anchor="end">
+            <text x="40" y="259">0</text><text x="40" y="200">.25</text><text x="40" y="141">.50</text><text x="40" y="82">.75</text><text x="40" y="23">1.0</text>
+          </g>
+          <g font-size="12" fill="var(--text-secondary)" text-anchor="middle">
+            <text x="144" y="276">None seen</text><text x="336" y="276">Some seen</text><text x="528" y="276">Half or more seen</text>
+          </g>
+          <text x="336" y="296" font-size="11" fill="var(--text-muted)" text-anchor="middle">Share of the cited evidence text that reached the agent</text>
+          <!-- grep -->
+          <g class="bar" tabindex="0" role="img" aria-label="grep, none seen: .33 to .45" data-tip-v=".33–.45" data-tip-l="grep · none seen (D-shop .45, D-hack .33–.44)" data-c="var(--series-1)">
+            <rect class="hit" x="117" y="140" width="28" height="48" fill="transparent"/>
+            <rect class="mark" x="122" y="149.8" width="18" height="28.3" rx="4" fill="var(--series-1)"/></g>
+          <g class="bar" tabindex="0" role="img" aria-label="grep, some seen: .70 to .76" data-tip-v=".70–.76" data-tip-l="grep · some seen (D-shop .76, D-hack .70–.76)" data-c="var(--series-1)">
+            <rect class="hit" x="309" y="67" width="28" height="34" fill="transparent"/>
+            <rect class="mark" x="314" y="76.6" width="18" height="14.2" rx="4" fill="var(--series-1)"/></g>
+          <g class="bar" tabindex="0" role="img" aria-label="grep, half or more seen: .94 to 1.0" data-tip-v=".94–1.00" data-tip-l="grep · half or more seen (D-shop .94, D-hack .97–1.0)" data-c="var(--series-1)">
+            <rect class="hit" x="501" y="12" width="28" height="30" fill="transparent"/>
+            <rect class="mark" x="506" y="20" width="18" height="14.2" rx="4" fill="var(--series-1)"/></g>
+          <!-- CORTEX -->
+          <g class="bar" tabindex="0" role="img" aria-label="CORTEX, none seen: .38 to .66" data-tip-v=".38–.66" data-tip-l="CORTEX arms · none seen" data-c="var(--series-2)">
+            <rect class="hit" x="143" y="92" width="28" height="82" fill="transparent"/>
+            <rect class="mark" x="148" y="100.2" width="18" height="66.1" rx="4" fill="var(--series-2)"/></g>
+          <g class="bar" tabindex="0" role="img" aria-label="CORTEX, some seen: .54 to .76" data-tip-v=".54–.76" data-tip-l="CORTEX arms · some seen" data-c="var(--series-2)">
+            <rect class="hit" x="335" y="68" width="28" height="68" fill="transparent"/>
+            <rect class="mark" x="340" y="76.6" width="18" height="51.9" rx="4" fill="var(--series-2)"/></g>
+          <g class="bar" tabindex="0" role="img" aria-label="CORTEX, half or more seen: .78 to 1.0" data-tip-v=".78–1.00" data-tip-l="CORTEX arms · half or more seen" data-c="var(--series-2)">
+            <rect class="hit" x="527" y="12" width="28" height="68" fill="transparent"/>
+            <rect class="mark" x="532" y="20" width="18" height="51.9" rx="4" fill="var(--series-2)"/></g>
+          <g font-size="11" fill="var(--text-secondary)">
+            <text x="178" y="140">about .40</text>
+            <text x="560" y="50">about .90</text>
+          </g>
+        </svg>
+        <div id="viz-tip" hidden></div>
+        <details class="mt-2 text-xs" style="color:var(--text-secondary)">
+          <summary class="cursor-pointer">Show as table</summary>
+          <table class="table table-xs mt-2 num" style="color:var(--text-primary)">
+            <thead><tr><th>Evidence seen</th><th>grep</th><th>CORTEX arms</th></tr></thead>
+            <tbody>
+              <tr><td>None</td><td>.33–.45</td><td>.38–.66</td></tr>
+              <tr><td>Some</td><td>.70–.76</td><td>.54–.76</td></tr>
+              <tr><td>Half or more</td><td>.94–1.00</td><td>.78–1.00</td></tr>
+              <tr><td>Share of answers that saw none</td><td>9–24%</td><td>21–36%</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </figure>
+
+      <div class="lg:col-span-2 space-y-3">
+        <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+          <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">The agent's loop is the retriever</h3><span class="badge badge-soft badge-info badge-sm">Measured · dev</span></div>
+          <p class="text-sm">Grep agents ran <b>2.7–3.7</b> search passes per question; CORTEX agents <b>0.7–1.1</b>, and <b>25–32%</b> of CORTEX runs never searched.
+            CORTEX answers saw no cited text <b>21–36%</b> of the time vs <b>9–24%</b> for grep.</p>
+        </div></div>
+        <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+          <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Others see the same</h3><span class="badge lit-badge badge-sm">Literature</span></div>
+          <p class="text-sm">Inline grep beat inline vector search in <b>10 of 10</b> harness–model pairs on LongMemEval-S; the same Opus scored 93.1 in one harness and 76.7 inside Claude Code.
+            Coding agents searching stored files scored 69.9–74.9% vs 42.8–58.6% for RAG pipelines, at 108–177 s per question vs 0.1–27 s. Iterating retrieval (IRCoT) adds up to 21 retrieval points.</p>
+        </div></div>
+        <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+          <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Differences drown in noise</h3><span class="badge badge-soft badge-info badge-sm">Measured · dev</span></div>
+          <p class="text-sm">In free-search answer runs, run-to-run noise explained ≈ 90% of the disagreement between arms. Grep led every CORTEX variant by 3–7 points (D-shop .722 vs .653–.664; D-hack .781 vs .716–.750; intervals ≈ [−15, +1]).</p>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">A harness bug decided part of the race</h3><span class="badge badge-soft badge-success badge-sm">Verified</span></div>
+        <p class="text-sm">CORTEX's own archive was invisible to Claude Code's built-in grep: a <code>.gitignore</code> in <code>memory/chats/</code> plus a bundled grep that honours ignore
+          files gave <b>0 lines instead of 922</b>. Fixed in v9 (exclusion moved to <code>.git/info/exclude</code>, a <code>memory_grep</code> tool, explicit paths in the rules); the arm builder now asserts grep sees the archive.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Grep's line ranking also wins on lexical questions</h3><span class="badge badge-soft badge-info badge-sm">Measured · judge-free</span></div>
+        <p class="text-sm">On LongMemEval-S (500 questions, keyword mode), grep lines ranked by distinct question words showed <b>.770</b> of the evidence at ~6k characters vs
+          <b>.638</b> for CORTEX's v9 keyword passages at 5.6k. Lexical questions favour line-level matching; the hybrid (embeddings) comparison on dev100 is still to run.</p>
+      </div></div>
+    </div>
+
+    <div class="alert alert-soft alert-info text-sm"><span><b>One nuance:</b> "grep" in our tests greps the clean chat archive that CORTEX builds. Without CORTEX there is no such archive:
+      Claude Code keeps chats as JSONL logs outside the project, and its compaction summary only points to that raw log.</span></div>
+  </section>
+
+  <!-- ============ REGIMES ============ -->
+  <section id="regimes" class="space-y-5">
+    <h2 class="text-2xl font-bold">2 · Where memory can do better</h2>
+    <p class="max-w-3xl text-base-content/85">Each row is a situation ("regime") where grep's search loop is limited. The gap between methods comes from the limit, not from better ranking.</p>
+    <div class="overflow-x-auto rounded-box border border-base-content/10 bg-base-200">
+      <table class="table min-w-[760px]">
+        <thead><tr><th>Regime</th><th>Who leads today</th><th>Why grep can't compensate</th><th>CORTEX mechanism</th></tr></thead>
+        <tbody>
+          <tr id="reg-free"><td class="font-semibold">Free search, unlimited calls</td>
+            <td><span class="badge badge-soft badge-error badge-sm mb-1">grep</span><br>.903 vs .797 (held-out); +3–7 on dev (n.s.)</td>
+            <td>It can: it iterates and reads 26–31k characters per answer</td>
+            <td>Keep every grep path open (<code>memory_grep</code>, explicit archive paths) so CORTEX can never do worse</td></tr>
+          <tr id="reg-budget"><td class="font-semibold">Fixed context budget</td>
+            <td><span class="badge badge-soft badge-success badge-sm mb-1">CORTEX</span><br>D-shop: hybrid .350 strict recall at 8.3k chars vs grep's 3 rarest words .243 at 115k; grep ranked to 9k .16 · D-hack: hybrid .274 at 8.4k vs ranked grep .07 (unbounded rarest-3 grep .346 at 144k)</td>
+            <td>Grep's recall is bought with characters</td>
+            <td>Ranked hybrid search, evidence-first pack</td></tr>
+          <tr id="reg-calls"><td class="font-semibold">Fixed tool budget (3 calls)</td>
+            <td><span class="badge badge-soft badge-success badge-sm mb-1">CORTEX</span><br>+8.9 [+0.6, +17.5] on D-shop (dev); ~15 s vs ~38 s</td>
+            <td>Three passes are too few to reformulate; both arms read ~20–22k chars, so the gain is per call and in time</td>
+            <td>One-call ranked pack; a read-only scout subagent (planned)</td></tr>
+          <tr id="reg-proactive"><td class="font-semibold">No search: proactive constraints</td>
+            <td><span class="badge badge-soft badge-warning badge-sm mb-1">split</span><br>D-hack +17 to +19 vs grep; D-shop −2 to −5 (27 tasks, low power)</td>
+            <td>The prompt never names the rejected option, so there is nothing to grep for</td>
+            <td>Injection of rejected options before each prompt; action tripwires (planned)</td></tr>
+          <tr id="reg-compact"><td class="font-semibold">After compaction</td>
+            <td><span class="badge badge-soft badge-success badge-sm mb-1">memory vs summary</span><br>Summary keeps 19% of specifics; grep scores .962 once asked</td>
+            <td>The agent doesn't know what it lost, so it doesn't ask</td>
+            <td>Loss-aware compaction: steer + repair pins (built; dev .532)</td></tr>
+          <tr id="reg-overlap"><td class="font-semibold">Question shares no words with the evidence</td>
+            <td><span class="badge badge-soft badge-success badge-sm mb-1">CORTEX at equal budget</span><br>Embeddings +52–89% strict recall over keyword search on the low-overlap sets</td>
+            <td>Grep needs the words; keyword search collapses</td>
+            <td>Local embeddings fused with keywords; question keys (planned)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="alert alert-soft alert-warning text-sm"><span><b>Caution:</b> budget wins are not yet answer wins. In free-search answer runs CORTEX read 12–48% fewer characters than grep but scored 3–7 points lower.</span></div>
+
+    <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-5">
+      <h3 class="font-semibold">What "alive" should mean, measurably</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm">
+        <div><b>Trigger coverage</b><br><span class="opacity-80">share of constraint-relevant actions that got the right memory unasked</span></div>
+        <div><b>Staleness latency</b><br><span class="opacity-80">prompts or chats until memory reflects a changed decision (target 0–1)</span></div>
+        <div><b>Use-responsiveness</b><br><span class="opacity-80">a memory's rank moves after it is confirmed or contradicted</span></div>
+        <div><b>Re-proposal trend</b><br><span class="opacity-80">rejected options get re-proposed less over time</span></div>
+        <div><b>Negative-transfer bound</b><br><span class="opacity-80">at most 2 points lost where no memory applies</span></div>
+      </div>
+      <p class="text-xs opacity-70 mt-2">No product or paper we read publishes these numbers. A "self-improving" claim without them is marketing.</p>
+    </div></div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section id="features" class="space-y-5">
+    <div class="flex flex-wrap items-end justify-between gap-2">
+      <h2 class="text-2xl font-bold">3 · CORTEX features today, and how each compares with plain grep</h2>
+      <span class="text-xs opacity-70">State: v9 in development · kept current with the idea ledger</span>
+    </div>
+    <div class="overflow-x-auto rounded-box border border-base-content/10 bg-base-200">
+      <table class="table table-sm min-w-[680px]">
+        <thead><tr><th>Feature</th><th>What it does</th><th>Versus plain grep</th><th>Evidence</th></tr></thead>
+        <tbody>
+          <tr id="f-archive"><td class="font-semibold">Chat archive</td>
+            <td>Every chat saved inside the project as clean text, one dated, line-numbered turn per block; secrets and emails masked</td>
+            <td>Makes grep possible at all; without it the history sits in JSONL logs outside the project</td>
+            <td><span class="badge badge-soft badge-success badge-sm">held-out</span> grep + archive beat curated notes +7.5 [+1.7, +13.3]</td></tr>
+          <tr id="f-search"><td class="font-semibold">Ranked search <code>memory_search</code></td>
+            <td>SQLite FTS5 keyword ranking + facts as extra keys + local embeddings (all-MiniLM via Ollama), fused with an adaptive weight</td>
+            <td>1.4–4× more cited evidence per character; finds evidence that shares no words with the question</td>
+            <td><span class="badge badge-soft badge-info badge-sm">judge-free</span> win at equal budget · <span class="badge badge-soft badge-error badge-sm">answers</span> −3 to −7 in free search (n.s.)</td></tr>
+          <tr id="f-pack"><td class="font-semibold">Evidence-first pack <span class="badge badge-ghost badge-xs">v9</span></td>
+            <td>Shows the top passages whole, each record's source passage, and the next turn; records capped</td>
+            <td>More evidence text in the same budget, so fewer extra reads</td>
+            <td><span class="badge badge-soft badge-info badge-sm">dev</span> +0.077 [+0.059, +0.098] evidence seen vs the v8 pack · kept</td></tr>
+          <tr id="f-dates"><td class="font-semibold">Dates on evidence <span class="badge badge-ghost badge-xs">v9</span></td>
+            <td>Every evidence pointer carries its date</td>
+            <td>Grep lines carry no dates, so "what is current?" needs extra reads</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">capability</span> neutral offline (±0.000); answer test pending · kept</td></tr>
+          <tr id="f-grep"><td class="font-semibold"><code>memory_grep</code> <span class="badge badge-ghost badge-xs">v9</span></td>
+            <td>Regex search over the archive with ±8-line windows, newest first, per-chat counts</td>
+            <td>Grep's power inside the memory tool, with reading windows sized for answers</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">built</span> answer run (stage 2) pending</td></tr>
+          <tr id="f-visible"><td class="font-semibold">Archive visible to Claude Code's grep <span class="badge badge-ghost badge-xs">v9 fix</span></td>
+            <td>Archive kept out of git through <code>.git/info/exclude</code> instead of a <code>.gitignore</code></td>
+            <td>Fixes 0 vs 922 lines from Claude Code's built-in grep</td>
+            <td><span class="badge badge-soft badge-success badge-sm">verified</span> asserted by the arm builder</td></tr>
+          <tr id="f-records"><td class="font-semibold">Typed records with supersession</td>
+            <td>Decisions, rejections with the reason, status and facts; replaced records chained to what replaced them</td>
+            <td>Grep returns every version of a decision with no sign of which one is current</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">built</span> part of the pack; records ablation pending</td></tr>
+          <tr id="f-inject"><td class="font-semibold">Proactive injection</td>
+            <td>Before each prompt: matching rejected options, decisions and pointers (≤ 300 tokens)</td>
+            <td>Grep only helps if the agent thinks to search</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">split</span> D-hack +17 to +19, D-shop −2 to −5 (low power)</td></tr>
+          <tr id="f-compact"><td class="font-semibold">Loss-aware compaction <span class="badge badge-ghost badge-xs">v9</span></td>
+            <td>PreCompact hook tells the summarizer which specifics to keep; after compaction, SessionStart re-shows the specifics it dropped (≤ 4k chars, line pointers), carried across later compactions</td>
+            <td>Grep can't know what was lost</td>
+            <td><span class="badge badge-soft badge-info badge-sm">dev</span> .532 of needed-and-lost details vs 0 (summary) and .253 (random) · answers pending</td></tr>
+          <tr id="f-reanchor"><td class="font-semibold">Compaction re-anchor</td>
+            <td>Re-injects this chat's decisions, rejections and open items after compaction</td>
+            <td>Same blind spot as above</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">built</span> measured inside the compaction test (pending)</td></tr>
+          <tr id="f-brief"><td class="font-semibold">Catch-up brief, timeline, decision log</td>
+            <td>What changed since last session; dated history per subject; a decisions file</td>
+            <td>Grep has no notion of order across chats</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">built</span> not separately measured</td></tr>
+          <tr id="f-live"><td class="font-semibold">Live cross-chat updates</td>
+            <td>Decisions made in another chat shown once in this one</td>
+            <td>Grep can't push anything</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">built</span> not measured</td></tr>
+          <tr id="f-stale"><td class="font-semibold">Staleness flags</td>
+            <td>Records that name code files changed since are flagged</td>
+            <td>Grep can't tell a stale note from a current one</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">built</span> caused false flags on copied code in tests (fixed by date stamping)</td></tr>
+          <tr id="f-capture"><td class="font-semibold">Background capture</td>
+            <td>After each turn: Haiku extracts records; archive and index refresh in the background</td>
+            <td>Grep has no write side</td>
+            <td><span class="badge badge-soft badge-warning badge-sm">built</span> extraction precision not measured on labelled turns</td></tr>
+          <tr id="f-safety"><td class="font-semibold">Safety and integrity</td>
+            <td>Redaction of secrets and emails; instruction-like text flagged untrusted; memory files protected from edits; provenance on every record</td>
+            <td>Plain grep surfaces secrets verbatim</td>
+            <td><span class="badge badge-soft badge-success badge-sm">tested</span> guard paths and redaction patterns</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs opacity-70">Dropped after testing (kept here so the record is complete): line-level view fused into ranking (−0.014, regressions), gated second search pass (−0.011), typed knowledge graph and PageRank (no held-out gain).</p>
+  </section>
+
+  <!-- ============ LESSONS ============ -->
+  <section id="lessons" class="space-y-5">
+    <h2 class="text-2xl font-bold">4 · What kind of memory works</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Keep the raw history; extracted facts lose details</h3><span class="badge badge-soft badge-success badge-sm">held-out + literature</span></div>
+        <p class="text-sm">Our archive beat curated notes by +7.5 and every extracted-record system. Elsewhere: Mem0 kept 42.91% of memory points on medium histories and 3.23% on long ones (HaluMem);
+          BM25 over raw chunks scored 41.5 vs Mem0 21.1 and Zep 24.0 (MemoryAgentBench); adding facts as index keys raised LongMemEval Recall@5 from .472 to .554.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-primary/40"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Model-written understanding should point to raw text, never replace it</h3><span class="badge badge-soft badge-info badge-sm">dev</span></div>
+        <p class="text-sm">This one rule explains three of our results: facts appended to passages hurt (−3 to −4), a fused line view regressed (D-bb literal −0.112), and graph PageRank added nothing on held-out questions. Keys and summaries should vote for raw windows; the agent reads only raw text.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Showing beats finding</h3><span class="badge badge-soft badge-info badge-sm">dev</span></div>
+        <p class="text-sm">Agents rarely open pointers (about 25 of 90 questions in v8). The pack must show evidence text, not references to it: the evidence-first pack added +0.077 evidence seen.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Embeddings are part of the baseline now</h3><span class="badge badge-soft badge-success badge-sm">held-out</span></div>
+        <p class="text-sm">Local all-MiniLM vectors raised strict recall 52–89% over keyword search on low-overlap sets. Every new idea must beat keyword + embeddings, not keyword alone.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">A typed knowledge graph did not help</h3><span class="badge badge-soft badge-success badge-sm">held-out</span></div>
+        <p class="text-sm">Relational questions +4.6 [−2.1, +11.7], controls −6.2: it failed its pre-registered bar. PageRank over subjects: +0 on held-out questions at twice the latency.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">More context can hurt</h3><span class="badge lit-badge badge-sm">literature</span></div>
+        <p class="text-sm">Irrelevant memory alone cost 0.7–3.4 points (VibeMemBench). An LLM-written context file lowered Claude Code from 73.2% to 65.2% on CTXbench (developer-written 70.3%). Focused ~300-token prompts beat ~113k-token ones for every model tested.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10 md:col-span-2"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">The only production A/B for coding memory checks memories before using them</h3><span class="badge lit-badge badge-sm">literature · vendor</span></div>
+        <p class="text-sm">GitHub Copilot's memory re-checks each memory's code citations before use: PR merge rate 90% vs 83% without memory.</p>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- ============ COMPACTION ============ -->
+  <section id="compaction" class="space-y-5">
+    <h2 class="text-2xl font-bold">5 · Compaction: the clearest opening for memory</h2>
+    <p class="max-w-3xl text-base-content/85"><b>Compaction</b> is Claude Code replacing a long conversation with a summary to free context. The summary loses most exact details, and the
+      agent cannot ask for what it doesn't know it lost. CORTEX v9 adds two hooks around it:</p>
+    <figure class="rounded-box border border-base-content/10 bg-base-200 p-4">
+      <svg class="flow" viewBox="0 0 780 150" width="100%" role="img" aria-label="Loss-aware compaction flow">
+        <title>Loss-aware compaction: steer, summarize, diff, pin</title>
+        <defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor" opacity=".6"/></marker></defs>
+        <g id="n-conv"><title>The conversation since the previous compaction</title><rect class="node" x="8" y="44" width="112" height="64" rx="10"/>
+          <text x="64" y="72" text-anchor="middle" font-size="13" font-weight="600">Conversation</text><text x="64" y="90" text-anchor="middle" font-size="11" opacity=".7">this segment</text></g>
+        <g id="n-steer"><title>PreCompact hook prints instructions for the summary (keep specifics, rejections, corrections, with line numbers)</title>
+          <rect class="chip" x="152" y="14" width="88" height="20" rx="10"/><text x="196" y="28" text-anchor="middle" font-size="10">PreCompact hook</text>
+          <rect class="node hot" x="140" y="44" width="112" height="64" rx="10"/>
+          <text x="196" y="72" text-anchor="middle" font-size="13" font-weight="600">Steer</text><text x="196" y="90" text-anchor="middle" font-size="11" opacity=".7">keep specifics</text></g>
+        <g id="n-sum"><title>Claude Code writes its compaction summary</title><rect class="node" x="272" y="44" width="112" height="64" rx="10"/>
+          <text x="328" y="72" text-anchor="middle" font-size="13" font-weight="600">Summary</text><text x="328" y="90" text-anchor="middle" font-size="11" opacity=".7">by Claude Code</text></g>
+        <g id="n-diff"><title>Diff the summary against the conversation: which specifics did it drop?</title><rect class="node hot" x="404" y="44" width="112" height="64" rx="10"/>
+          <text x="460" y="72" text-anchor="middle" font-size="13" font-weight="600">Diff</text><text x="460" y="90" text-anchor="middle" font-size="11" opacity=".7">what it dropped</text></g>
+        <g id="n-pins"><title>SessionStart(compact) hook injects the ranked dropped specifics, at most 4k characters, with line pointers</title>
+          <rect class="chip" x="540" y="14" width="104" height="20" rx="10"/><text x="592" y="28" text-anchor="middle" font-size="10">SessionStart hook</text>
+          <rect class="node hot" x="536" y="44" width="112" height="64" rx="10"/>
+          <text x="592" y="72" text-anchor="middle" font-size="13" font-weight="600">Repair pins</text><text x="592" y="90" text-anchor="middle" font-size="11" opacity=".7">≤ 4k chars, ranked</text></g>
+        <g id="n-next"><title>The next turn sees the summary plus the pins</title><rect class="node" x="668" y="44" width="104" height="64" rx="10"/>
+          <text x="720" y="72" text-anchor="middle" font-size="13" font-weight="600">Next turn</text><text x="720" y="90" text-anchor="middle" font-size="11" opacity=".7">summary + pins</text></g>
+        <g class="edges"><path class="edge" d="M120 76 H137" marker-end="url(#arr)"/><path class="edge" d="M252 76 H269" marker-end="url(#arr)"/>
+          <path class="edge" d="M384 76 H401" marker-end="url(#arr)"/><path class="edge" d="M516 76 H533" marker-end="url(#arr)"/><path class="edge" d="M648 76 H665" marker-end="url(#arr)"/>
+          <path class="edge" d="M64 108 V128 H460 V111" marker-end="url(#arr)"/></g>
+        <text x="262" y="142" text-anchor="middle" font-size="10" opacity=".65">the original conversation is compared with the summary</text>
+      </svg>
+    </figure>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">What summaries lose</h3><span class="badge badge-soft badge-info badge-sm">Measured</span></div>
+        <p class="text-sm">Specifics kept word for word: <b>19.2%</b> (numbers 13.1%, paths 14.6%). Oldest fifth 9.2% vs newest 43.0%. Said by the user 12.8% vs by the assistant 27.0%. After repeated compactions 21.2%.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Looking things up again is cheap</h3><span class="badge badge-soft badge-info badge-sm">Measured</span></div>
+        <p class="text-sm">Median re-added context after compaction: 3.2k tokens (CORTEX) / 3.8k (grep); p90 5.7k / 10.1k. About 5% of the pre-compaction context, so ~95% of the compression is kept. CORTEX starts ~4k tokens heavier (rules, tools, injection).</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Pins recover half of what was needed</h3><span class="badge badge-soft badge-info badge-sm">dev metric</span></div>
+        <p class="text-sm">On 48 real compactions outside the test set: <b>.532</b> of the dropped details that the work used again were in the pins (random order .253, newest-first .506, summary alone 0).
+          <span class="opacity-75">Matching is being corrected: substring matching wrongly counts ~14 of 298 details as kept; paraphrases are being checked with an independent judge.</span></p>
+      </div></div>
+    </div>
+    <p class="text-sm opacity-80 max-w-3xl">Not yet shown: whether pins improve answers (the 199-question compaction test runs after the v9 freeze), and the effect of the steer, which only new compactions can show.</p>
+  </section>
+
+  <!-- ============ MEASURING ============ -->
+  <section id="measuring" class="space-y-5">
+    <h2 class="text-2xl font-bold">6 · How we measure, and what measuring taught us</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <h3 class="font-semibold">Judge-free first</h3>
+        <p class="text-sm"><b>Evidence seen</b> = share of the cited evidence text that reaches the agent. It predicts the answer score (the step function above), costs nothing to compute, and has no judge noise. Every idea is screened with it before any answer run.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <h3 class="font-semibold">LLM judges are noisy</h3>
+        <p class="text-sm">Haiku per-fact judging (majority of 3) was wrong on ~22% of disputed verdicts; re-grading flipped 5 of 13. Final runs: Haiku ×3 + Sonnet ×1 on every answer, plus a hand-labelled sample to estimate each judge's error.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <h3 class="font-semibold">Keep/drop rule, fixed in advance</h3>
+        <p class="text-sm"><b>Keep</b> an idea if the pooled 95% lower bound is ≥ 0 and its target set improves, or if it is neutral but cheaper, or a capability offline metrics can't rank. <b>Drop</b> if any pooled or target-set upper bound is below 0, or if neutral and costlier. Paired bootstrap; decide on pooled numbers.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <h3 class="font-semibold">Tune on dev, claim on fresh</h3>
+        <p class="text-sm">Dev: D-shop, D-hack, D-bb, LongMemEval-S dev100, 48 non-test compactions. Fresh (untouched until the v9 freeze): LongMemEval-S test400, compaction (199 questions), proactive (27 tasks), plus a new blind set.</p>
+      </div></div>
+    </div>
+    <div class="overflow-x-auto rounded-box border border-base-content/10 bg-base-200">
+      <table class="table table-sm min-w-[680px]">
+        <thead><tr><th>Instrument</th><th>Smallest effect it can resolve</th></tr></thead>
+        <tbody class="num">
+          <tr><td>Offline referee (325 dev questions, paired bootstrap)</td><td>2–3 points of evidence seen</td></tr>
+          <tr><td>LongMemEval-S test400 answers</td><td>7–9 points at one run; 5–6 at two</td></tr>
+          <tr><td>Compaction set (199 questions)</td><td>10–13 points at one run; 7–9 at two</td></tr>
+          <tr><td>Proactive set (27 tasks, two runs)</td><td>about 19–24 points; 10 points needs ~100–160 tasks</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="alert alert-soft alert-info text-sm"><span><b>Harness artefacts changed results several times</b>: primers leaking into one arm only, a self-test replacing answers, false staleness flags from copied file dates, tool schemas loaded too late, a silent fall-back from embeddings to keywords, and the dead grep. Each was found, fixed and re-run.</span></div>
+  </section>
+
+  <!-- ============ IDEAS ============ -->
+  <section id="ideas" class="space-y-5">
+    <h2 class="text-2xl font-bold">7 · Ideas ranked by expected impact × feasibility</h2>
+    <p class="text-sm opacity-80">From the research report. Effects are estimates until tested; each idea goes through the keep/drop rule.</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="card bg-base-200 border border-primary/40"><div class="card-body p-4 gap-1">
+        <div class="flex items-center gap-2"><span class="badge badge-primary">1</span><h3 class="font-semibold">Action-triggered tripwires</h3></div>
+        <p class="text-sm">Rejected options and failed attempts tied to file paths, packages and commands; shown when the agent reads the file, blocking the first edit once, and re-checked at the end of the turn.</p>
+        <p class="text-xs opacity-70">Test: re-proposal rate −15 pts, false alarms ≤ 10%.</p></div></div>
+      <div class="card bg-base-200 border border-primary/40"><div class="card-body p-4 gap-1">
+        <div class="flex items-center gap-2"><span class="badge badge-primary">2</span><h3 class="font-semibold">Compaction memory</h3><span class="badge badge-soft badge-warning badge-xs">built</span></div>
+        <p class="text-sm">Steer + diff + pins, plus a running pin list carried across compactions and a ledger of files touched.</p>
+        <p class="text-xs opacity-70">Test: needed-and-lost recall, then the 199-question set vs summary only.</p></div></div>
+      <div class="card bg-base-200 border border-primary/40"><div class="card-body p-4 gap-1">
+        <div class="flex items-center gap-2"><span class="badge badge-primary">3</span><h3 class="font-semibold">Questions as search keys</h3></div>
+        <p class="text-sm">Haiku writes likely questions for each passage, avoiding the passage's own rare words; stored as separate keys that vote for the raw window.</p>
+        <p class="text-xs opacity-70">Test: offline referee on keyword and hybrid bases; expected +.05–.15 evidence seen on semantic sets.</p></div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center gap-2"><span class="badge badge-neutral">4</span><h3 class="font-semibold">Time parser + "as of" view</h3></div>
+        <p class="text-sm">Rule-based dates, current-state views from supersession chains, dated event keys.</p>
+        <p class="text-xs opacity-70">Test: LongMemEval dev100 temporal and knowledge-update questions.</p></div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center gap-2"><span class="badge badge-neutral">5</span><h3 class="font-semibold">Read-only scout subagent</h3></div>
+        <p class="text-sm">Runs grep-style iteration outside the main context and returns only the evidence. Weakest evidence of the five.</p>
+        <p class="text-xs opacity-70">Test: scout − grep ≥ 0 at ≤ 50% of grep's main-context characters.</p></div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <h3 class="font-semibold">6–13, smaller or less certain</h3>
+        <p class="text-sm">Adaptive budget by sufficiency · learning from use (the agent's own grep strings as keys) · episode cards with causal links · budgeted "dreaming" checked against transcripts · verify-at-use · chronological pack order · cheap deterministic add-ons · CPU rerankers (late).</p></div></div>
+    </div>
+    <div class="collapse collapse-arrow bg-base-200 border border-base-content/10">
+      <input type="checkbox">
+      <div class="collapse-title font-semibold">Eight ideas that look transformative but are hype for this stack</div>
+      <div class="collapse-content">
+        <div class="overflow-x-auto"><table class="table table-sm min-w-[680px]">
+          <thead><tr><th>Idea</th><th>Why it fails here</th></tr></thead>
+          <tbody>
+            <tr><td>Graph PageRank, GraphRAG, LightRAG</td><td>Our PageRank: +0 held-out at 2× latency; RAG + reranking matches HippoRAG 2 on fact retrieval; GraphRAG global search spends 331k prompt tokens per query</td></tr>
+            <tr><td>Memory as weights (Titans, TTT, LoRA, Cartridges)</td><td>Needs model weights or KV cache, which the Claude API doesn't expose</td></tr>
+            <tr><td>Loading the whole archive</td><td>Focused prompts beat ~113k-token ones; grep reached .985 recall at 309k chars per question and still lost on delivery</td></tr>
+            <tr><td>Token-level compression (LLMLingua)</td><td>Measured on redundant prompts; our evidence is exact paths, numbers and identifiers</td></tr>
+            <tr><td>RL-trained memory managers</td><td>Need weight training; only their reward designs transfer</td></tr>
+            <tr><td>Always-on observer agents</td><td>One user's observer burned 245.5M tokens in four days vs 348.4M for the real work</td></tr>
+            <tr><td>90–99% vendor LongMemEval/LoCoMo scores</td><td>Zep scored 65.99 in Mem0's run vs 75.14 in its own; 6.4% of LoCoMo's answer keys are wrong</td></tr>
+            <tr><td>Claude Code "Auto Dream"</td><td>Not in the official docs or changelog as of 2026-11-07</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LEDGER ============ -->
+  <section id="ledger" class="space-y-5">
+    <h2 class="text-2xl font-bold">8 · v9 idea ledger (every idea is a flag, judged against the accepted bundle)</h2>
+    <div class="overflow-x-auto rounded-box border border-base-content/10 bg-base-200">
+      <table class="table table-sm min-w-[680px]">
+        <thead><tr><th>#</th><th>Idea</th><th>Result (pooled, 95% CI)</th><th>Decision</th></tr></thead>
+        <tbody class="num">
+          <tr><td>2</td><td>Evidence-first pack</td><td>+0.077 [+0.059, +0.098] evidence seen vs v8; every set positive</td><td><span class="badge badge-soft badge-success badge-sm">keep</span></td></tr>
+          <tr><td>12</td><td>Dates on every evidence pointer</td><td>±0.000 (capability, ~30 chars)</td><td><span class="badge badge-soft badge-success badge-sm">keep</span></td></tr>
+          <tr><td>13</td><td>Pin ranking for compaction (default weights)</td><td>.532 vs random .253 (dev metric; matcher fix pending)</td><td><span class="badge badge-soft badge-success badge-sm">keep default</span></td></tr>
+          <tr><td>3</td><td>Line-level view fused into ranking</td><td>−0.014 [−0.036, +0.007]; D-bb literal −0.112, graph −0.048; +72 ms</td><td><span class="badge badge-soft badge-error badge-sm">drop</span></td></tr>
+          <tr><td>9</td><td>Gated second search pass</td><td>−0.011 [−0.022, −0.002]; D-hack −0.087; 2× latency</td><td><span class="badge badge-soft badge-error badge-sm">drop</span></td></tr>
+          <tr><td>1</td><td>Dead-grep fix + <code>memory_grep</code> + explicit-path rules</td><td>agent behaviour: needs an answer run</td><td><span class="badge badge-soft badge-warning badge-sm">stage 2 pending</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs opacity-70">All stage-1 results so far are keyword-only; the hybrid (embeddings) re-check of the accepted bundle is queued.</p>
+  </section>
+
+  <!-- ============ OPEN ============ -->
+  <section id="open" class="space-y-4">
+    <h2 class="text-2xl font-bold">9 · Not yet shown</h2>
+    <ul class="list-disc pl-6 space-y-1 text-sm max-w-4xl">
+      <li>A free-search answer win over grep: the v9 changes have not been through an answer run yet.</li>
+      <li>Whether compaction pins improve answers (199-question test after the freeze), and the steer's effect.</li>
+      <li>Proactive effects below ~20 points: the 27-task set is too small; 100–160 tasks are needed.</li>
+      <li>Whether LLM-written keys only flatter LLM-written questions: report key/question word overlap; confirm on test400 and real prompts.</li>
+      <li>LongMemEval-S, all four arms judge-free (grep, keyword, embeddings, hybrid), v8 vs v9: waiting for the passage embeddings (~4 h).</li>
+      <li>The pin metric's matcher: substring matching is being replaced with whole-token + equivalent-form matching, checked by an independent judge.</li>
+    </ul>
+  </section>
+
+  <!-- ============ UPDATES ============ -->
+  <section id="updates" class="space-y-3">
+    <h2 class="text-xl font-bold">Updates log</h2>
+    <ul class="timeline timeline-vertical timeline-compact">
+      <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
+        <div class="timeline-end timeline-box text-sm"><b>2026-11-08</b> · Page created from the research report, the findings record and the v9 ledger. Pin-ranking tuning added (#13). Matcher audit: substring matching wrongly keeps ~14 of 298 dev details.</div></li>
+    </ul>
+  </section>
+
+  <footer class="text-xs opacity-60 pb-10">Sources: research/FINDINGS.md, research/EXPERIMENTS.md (idea ledger), reports/Transformative coding agent memory ideas.md, research/LITERATURE.md. Aggregates only; no private project content.</footer>
+</main>
+
+<script>
+  (function () {
+    const tip = document.getElementById('viz-tip');
+    const fig = document.getElementById('fig-step');
+    if (!tip || !fig) return;
+    const hide = () => { tip.hidden = true; };
+    fig.querySelectorAll('g.bar').forEach((el) => {
+      const show = () => {
+        tip.replaceChildren();
+        const v = document.createElement('strong');
+        v.textContent = el.dataset.tipV || '';
+        const row = document.createElement('div');
+        const k = document.createElement('span');
+        k.className = 'k';
+        k.style.background = el.dataset.c || 'currentColor';
+        row.append(k, document.createTextNode(el.dataset.tipL || ''));
+        tip.append(v, row);
+        tip.hidden = false;
+        const r = el.querySelector('.mark').getBoundingClientRect();
+        const p = fig.getBoundingClientRect();
+        tip.style.left = (r.left - p.left + r.width / 2) + 'px';
+        tip.style.top = (r.top - p.top) + 'px';
+      };
+      el.addEventListener('pointerenter', show);
+      el.addEventListener('focus', show);
+      el.addEventListener('pointerleave', hide);
+      el.addEventListener('blur', hide);
+    });
+  })();
+</script>
+</body>
+</html>
