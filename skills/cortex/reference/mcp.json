@@ -2,6 +2,7 @@
   "mcpServers": {
     "cortex": {
       "type": "stdio",
+      "alwaysLoad": true,
       "command": "python3",
       "args": [
         "{{SKILL_DIR}}/scripts/cortex_mcp.py"

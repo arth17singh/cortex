@@ -200,7 +200,9 @@ def main():
             elif method == 'ping':
                 reply(mid, {})
             elif method == 'tools/list':
-                reply(mid, {'tools': TOOLS})
+                # loaded with full schemas from the first turn, not deferred behind ToolSearch (an eval showed 6-10
+                # failed calls per 90 questions and a ToolSearch round trip in ~40% of runs while deferred)
+                reply(mid, {'tools': [dict(t, _meta={'anthropic/alwaysLoad': True}) for t in TOOLS]})
             elif method == 'tools/call':
                 text, is_err = call(params.get('name'), params.get('arguments') or {})
                 res = {'content': [{'type': 'text', 'text': text}], 'isError': bool(is_err)}

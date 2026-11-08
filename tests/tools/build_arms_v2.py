@@ -105,7 +105,7 @@ def arm_cortex(dst, project, skill, title, env):
                              'hooks': [{'type': 'command', 'command': py + 'cortex_guard.py', 'timeout': 5}]}]}
     settings(dst, hooks, [f'Bash(python3 *{n}*)' for n in ('cortex_search.py', 'cortex_tools.py')] + TOOLS, env or None)
     (dst / '.mcp.json').write_text(json.dumps({'mcpServers': {'cortex': {
-        'type': 'stdio', 'command': 'python3', 'args': [str(skill / 'scripts' / 'cortex_mcp.py')],
+        'type': 'stdio', 'alwaysLoad': True, 'command': 'python3', 'args': [str(skill / 'scripts' / 'cortex_mcp.py')],
         'env': dict(env, CLAUDE_PROJECT_DIR=str(dst))}}}, indent=1))
 
 
