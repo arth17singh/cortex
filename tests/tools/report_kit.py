@@ -11,7 +11,8 @@ SERIES_DARK = ['#3987e5', '#d95926', '#199e70', '#c98500']
 STATUS = {'keep': ('#0ca30c', '✓', 'KEEP'), 'drop': ('#d03b3b', '✕', 'DROP'),
           'inconclusive': ('#fab219', '?', 'INCONCLUSIVE'), 'incomplete': ('#898781', '…', 'INCOMPLETE'),
           'not-measured': ('#898781', '–', 'NOT MEASURED'), 'built': ('#ec835a', '◆', 'BUILT, UNMEASURED'),
-          'control': ('#6f6d68', '○', 'CONTROL'), 'flagged': ('#ec835a', '!', 'REGRESSION FLAGGED')}
+          'control': ('#6f6d68', '○', 'CONTROL'), 'flagged': ('#ec835a', '!', 'REGRESSION FLAGGED'),
+          'letter': ('#ec835a', '≈', 'KEEP BY LETTER ONLY')}
 
 CSS = """
 :root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#6f6d68;--line:#e1e0d9;--axis:#c3c2b7;

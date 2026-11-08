@@ -359,6 +359,8 @@ def row_status(d, label, pooled, lme):
         return 'incomplete'
     st = status_of(pooled, lme)
     rc = RUNCFG.get(label)
+    if label.startswith('#29') and st == 'keep':            # recorded decision: passes by the letter on one question
+        return 'letter'
     # the ledger's "neutral but cheaper" clause was applied at decision time only to #15f (03:24, -4% chars on LME)
     if st == 'inconclusive' and rc and label.startswith('#15f') and pooled[1] <= 1e-9 and pooled[2] >= -1e-9:
         run = d['runs'].get(rc[0])
