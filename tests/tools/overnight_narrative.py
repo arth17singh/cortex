@@ -310,7 +310,8 @@ def work_page(d, K, B):
         f"the strip closes most of the gap on the primary metric but grep still shows more exact evidence text on the strict "
         f"metric. On the low-overlap sets CORTEX keeps a large lead (grep-ranked pooled {num(F['grep_all'])}).",
         "Five ideas were null or negative (per-chat cap, multi-event decomposition, as-of re-rank, adaptive pack, "
-        "whole-token pin matcher by its rule) and two were inconclusive (query-association keys, regime switch).",
+        "whole-token pin matcher by its rule); four were inconclusive (query-association keys, Haiku question keys fused "
+        "or as a boost, regime switch); a de-duplicated strip was neutral and 4% cheaper.",
         f"The compaction dev metric was corrected with two independent judges: pins recover "
         f"{num(F['pins'].get('A-default', {}).get('recall_pooled'))} of the verified lost details, not the "
         f"{num(F['pins'].get('A-default-oldmetric', {}).get('recall_pooled'))} the substring metric reported.",
@@ -455,7 +456,7 @@ def conclusions_page(d, K, B):
         card('2 · Grep is matched, not beaten, where it is strong', f"<p>On LongMemEval grep-ranked lines show {num(F['grep_lme'])}; CORTEX + strip reaches {num(min(F['fill_lme'] or 0, F['end_lme'] or 0))}–{num(max(F['fill_lme'] or 0, F['end_lme'] or 0))} on the primary metric, but grep still shows more of the exact evidence text (strict metric), mostly where cited lines exceed the strip's 240-char cut.</p>"),
         card('3 · Signals help only when they cannot inject noise', f"<p>Haiku-written question keys carry real signal (keys minus placebo keys {ci_txt(paired('d2q-kw', 'v9b-kw-nolme+d2q', 'v9b-kw-nolme+d2q-placebo'))}), yet fused into the ranking at full weight they gain nothing over the bundle ({ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q'))}): the fused list also injects wrong passages (placebo {ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q-placebo'))}). Restricting keys to re-ordering what the main ranking already found: {ci_txt(dci(d['runs'].get('boost-kw'), 'v9b-kw-nolme+d2q-boost'))}.</p>"),
         card('4 · The compaction metric was too generous', f"<p>With two independent judges, pins recover {num(pins.get('A-default', {}).get('recall_pooled'))} of verified lost details (substring metric: {num(pins.get('A-default-oldmetric', {}).get('recall_pooled'))}); substring matching over-credits summaries ({(F['judge'] or {}).get('v1_false_keep_rate', 0) * 100:.1f}% false keeps) far more than it misses paraphrases ({(F['judge'] or {}).get('v1_false_drop_rate', 0) * 100:.1f}%).</p>"),
-        card('5 · Five plausible ideas did nothing', '<p>Per-chat diversity, multi-event decomposition, date-aware re-ranking, a shrinking pack and a stricter matcher were all null or negative under rules fixed in advance.</p>'),
+        card('5 · Most ranking tweaks did nothing', '<p>Per-chat diversity, multi-event decomposition, date-aware re-ranking, a shrinking pack and a stricter matcher were null or negative under rules fixed in advance; query keys (from past questions or written by Haiku) were inconclusive whether fused or used as a boost.</p>'),
         card('6 · Vendor "95% LongMemEval" claims are a different lane', '<p>The cited 95.6% is on the Oracle variant (evidence sessions handed over; GPT-4o alone scores 87%); other 90-97% claims change by 10+ points with the reader model and have no shared-harness re-run.</p>'),
     ]) + '</div>'))
     b.append(section('summary', 'Scientific summary', '', '<p>' + ' '.join([

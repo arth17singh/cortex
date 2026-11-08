@@ -527,7 +527,8 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
         evidence = evidence_first(R, evidence, current + rejected, spans, L.tokens(' '.join(queries)), max_evidence)
     strip_mode = os.environ.get('CORTEX_STRIP', '0')
     strip = line_strip(root, R, all_terms, [(e['chat'], e['line'], e['line_to']) for e in evidence if e.get('full')],
-                       budget=int(os.environ.get('CORTEX_STRIP_STRONG', '3600')) if strip_mode == 'switch' else STRIP_CHARS) \
+                       budget=int(os.environ.get('CORTEX_STRIP_STRONG', '3600')) if strip_mode == 'switch' else
+                       STRIP_CHARS * (2 if os.environ.get('CORTEX_STRIP_REFILL') == '1' else 1)) \
         if strip_mode in ('mid', 'end', 'fill', 'switch') else []
     for r in current + rejected:
         r['_flags'] = staleness(root, r['statement'] + ' ' + (r.get('why') or ''), r.get('recorded_at') or r.get('valid_from'))
@@ -628,6 +629,14 @@ def render(p):
             if os.environ.get('CORTEX_STRIP_DEDUPE') == '1':   # #15f: skip lines the pack already shows
                 shown = ' '.join(' '.join(x.split()).lower() for x in out)
                 strip = strip[:1] + [l for l in strip[1:] if ' '.join(l.split(': ', 1)[-1].split()).lower()[:60] not in shown]
+            if os.environ.get('CORTEX_STRIP_REFILL') == '1':   # #15g: cut the (de-duplicated) list back to STRIP_CHARS
+                cut, acc = strip[:1], 0
+                for l in strip[1:]:
+                    acc += len(l) - 2
+                    if acc > STRIP_CHARS:
+                        break
+                    cut.append(l)
+                strip = cut
             keep = []
             for line in strip:
                 if used + len(line) + 1 > budget:
