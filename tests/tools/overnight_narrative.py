@@ -548,6 +548,7 @@ def work_page(d, K, B):
         'The Claude Code scheduler runs on UTC-8 although the machine is on Central time; confirmed with a probe job, and the 9:00 task was set accordingly.',
         'Sonnet failed to return labels for 19 details in 3 events; those details are outside the gold set.',
         'Unexpected: substring matching errs mostly by over-crediting the summary (false keeps), not by missing paraphrases.',
+        'The laptop slept from about 07:10 to 14:40 after the last keep-awake process (the embedding chain) exited, so the 9:00 opening of these reports happened late; the reports themselves were finished and pushed before 9:00. Next time a keep-awake process should span until the deliverable is opened.',
     ])))
     body.append(section('lit', 'Literature consulted overnight', '', K.table(['Source', 'What it changed'], [
         ['Carbonell and Goldstein 1998, MMR (SIGIR; metadata verified)', 'framing for the per-chat cap (#16), which had no effect'],
