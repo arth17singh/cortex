@@ -1,0 +1,70 @@
+# Experiments
+
+Status: ✅ done · ⏳ running · 📋 planned. Scores are mean answer score (correct 1, partial .5) unless noted; "chars" =
+characters of tool output read per question. D-* ids: see DATASETS.md.
+
+## E1 · v7 typed records + graph vs curated notes (v5) and grep — ✅ 2026-11-02/03
+- Hypothesis: a typed, append-only record store with a knowledge graph beats curated notes.
+- Setup: D-bb, 40 + 24 + 90 held-out literal questions, 2 runs, per-fact judge.
+- Result (held-out 90): v5 .828, grep over notes .806, v7 .792, v7 without graph .781. Graph vs no graph: relational
+  +4.6 [−2.1, +11.7], control −6.2, abstention −5.0 → failed the pre-registered bar.
+- Verdict: no gain from typed records or the graph on answers. Judge-free retrieval did improve (.38 → .48 relational).
+
+## E2 · raw chat archive as the stored value (v8) — ✅ 2026-11-04
+- Hypothesis (LongMemEval, MemoryAgentBench): raw text as the value, extracted facts as index keys, beats facts alone.
+- Result (held-out 90): **grep over notes + raw archive .903** vs v5 .828 (+7.5 [+1.7, +13.3]); v8 search pack .797.
+- Verdict: the archive is the win; v8's snippet pack did not deliver it (agents rarely opened the pointers).
+
+## E3 · evidence windows — ✅ 2026-11-04 (dev only)
+- Share of expected tokens visible in what the tool shows: snippets .690 @ 5.6k chars, windows .725 @ 5.2k,
+  10 × ≤ 1.2k windows .782 @ 8.9k, whole passages .824 @ 15.2k. Windows shift the curve (+3.5 at equal size).
+
+## E4 · grep vs CORTEX search, judge-free — ✅ 2026-11-05
+- Dev 64 q, strict ±3 recall: grep every word .985 @ 309k chars; grep 3 rarest words .634 @ 28k; grep ranked to 6k
+  chars .493; CORTEX keyword .746 @ 8.2k; CORTEX + embeddings .791 @ 7.4k.
+- Verdict: at equal context CORTEX finds 1.4–1.6× more; grep only wins by reading 4–40× more.
+
+## E5 · semantic (low-overlap) retrieval, keyword vs embeddings vs grep, judge-free — ✅ 2026-11-06
+- Tuning (D-bb 19 + dev 64) → adaptive fusion frozen. Held-out strict ±3 recall / chars shown:
+
+| Method | D-shop (90) | D-hack (81) |
+|---|---:|---:|
+| CORTEX keyword | .230 · 8.9k | .145 · 8.8k |
+| CORTEX embeddings only | .336 · 8.0k | .268 · 8.1k |
+| CORTEX keyword + embeddings | **.350** · 8.3k | **.274** · 8.4k |
+| grep ranked, 9k budget | .164 · 9.0k | .073 · 9.0k |
+| grep 3 rarest words | .243 · 115k | .346 · 144k |
+| grep every word | .978 · 2.23M | .939 · 1.08M |
+
+- Verdict: embeddings +52–89% over keyword at equal context; keyword collapses on low-overlap questions.
+
+## E6 · free-search answers on semantic sets — ⏳ 2026-11-06/07
+- Result so far (judge v1; D-shop grep 1 run, others 2): D-shop grep .722 · 26k chars · 67 s; CORTEX keyword .653 · 23k;
+  embeddings .664 · 21k; hybrid .664 · 21k. D-hack grep .781 · 31k · 64 s; keyword .729 · 16k · 38 s; embeddings
+  .750 · 17k; hybrid .716 · 18k; no memory .154.
+- Paired CIs, CORTEX − grep: −3 to −7 points, intervals ≈ [−15, +1]; CORTEX variants among themselves within ±3.
+- Mechanism (audit): run-to-run noise ≈ 90% of arm disagreement; CORTEX arms answer mostly via grep of the archive
+  (memory search alone produced 2–4 of ~50 correct answers per arm); retrieval differences are washed out.
+- Open: why grep wins → E10.
+
+## E7 · compaction survival + context re-inflation — ⏳ 2026-11-07
+- Arms: summary only (Claude Code today) / summary + grep over pre-compaction history / summary + CORTEX hybrid.
+- Re-inflation preview (run 1, partial): context at start 21.4k / 21.8k / 25.4k tokens (CORTEX +4k fixed overhead);
+  re-added median 0 / 3.8k (p90 10.1k) / 3.2k (p90 5.7k); pulled back 0 / 5.5% / 4.8% of the compacted-away text;
+  peak ≈ 5% of the pre-compaction context (median 560k) → both memory arms keep ≈ 95% of the compression.
+
+## E8 · proactive constraint — ⏳ 2026-11-07
+- D-shop run 1 (14 tasks, low power): grep .75, CORTEX keyword .68, hybrid .68, none .57.
+
+## E9 · isolation + 3-call budget (R3-A) — ⏳ 2026-11-07
+- First arm: CORTEX keyword, memory tools only, 3 calls: D-shop .722 at 15.7 s mean (free-search grep .722 at 66.5 s).
+
+## E10 · why grep beats CORTEX on free-search answers — ⏳ 2026-11-07
+- Deep failure analysis of disputed pairs (independent agent): mechanisms, the "evidence without the keyword"
+  hypothesis, agent behaviour statistics, tool output replays. Fixes are tuned on development sets only and tested on
+  fresh sets (D-compact, new corpora, public benchmarks).
+
+## Planned
+- E11 · scale: same questions, archive padded ~10× with other projects' chats.
+- E12 · public benchmarks: LongMemEval-S/M, MemoryAgentBench, LoCoMo through the same arms.
+- E13 · write-time understanding vs read-time search (see OPEN-PROBLEMS.md).
