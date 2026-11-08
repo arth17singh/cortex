@@ -33,7 +33,7 @@ def load(path):
 
 def runs():
     return {name: load(AB / name / 'summary.json') for name in
-            ('strip-kw', 'kw2', 'keys-kw', 'switch-kw', 'd2q-kw', 'boost-kw', 'pfill-kw', 'dedupe-kw', 'refill-kw', 'fusion', 'fusion2', 'best', 'strip3000', 'top600', 'topic', 'events', 'hybrid', 'hybrid-primary', 'hybrid-v9base')}
+            ('strip-kw', 'kw2', 'keys-kw', 'switch-kw', 'd2q-kw', 'boost-kw', 'pfill-kw', 'dedupe-kw', 'refill-kw', 'fusion', 'fusion2', 'best', 'strip3000', 'top600', 'topic', 'events', 'cover', 'hybrid', 'hybrid-primary', 'hybrid-v9base')}
 
 
 def pins():

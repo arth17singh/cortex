@@ -241,6 +241,7 @@ def ledger_rows(d):
         ('#27 mixed line cut (hybrid)', dci(R.get('top600'), 'v9b-hyb+best+strip3000+top600'), dci(R.get('top600'), 'v9b-hyb+best+strip3000+top600', 'LME-dev100'), 'best + 3,000 cap', 'top600'),
         ('#28 chat-topic keys as a boost (hybrid)', dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic'), dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic', 'LME-dev100'), 'best + 3,000 cap', 'topic'),
         ('#29 per-event strip (hybrid)', dci(R.get('events'), 'v9b-hyb+best+strip3000+events'), dci(R.get('events'), 'v9b-hyb+best+strip3000+events', 'LME-dev100'), 'best + 3,000 cap', 'events'),
+        ('#30 event coverage in the strip (hybrid)', dci(R.get('cover'), 'v9b-hyb+best+strip3000+cover'), dci(R.get('cover'), 'v9b-hyb+best+strip3000+cover', 'LME-dev100'), 'best + 3,000 cap', 'cover'),
         ('#28 placebo topic boost', dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic-placebo'), dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic-placebo', 'LME-dev100'), 'best + 3,000 cap', 'topic'),
         ('grep-ranked baseline', dci(kw2, 'grep-ranked'), dci(kw2, 'grep-ranked', 'LME-dev100'), 'v9 bundle', 'kw2'),
     ]
@@ -349,7 +350,8 @@ RUNCFG = {'#15d leftover-budget strip (strip-end)': ('kw2', 'v9b-kw+strip-end'),
           '#24 dense high weight 2 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+whi2'), '#24b coverage threshold 0.75 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+cov075'),
           '#24c equal weight 1 (hybrid)': ('fusion2', 'v9b-hyb+strip-fill+whi1'), '#25 best combined (hybrid)': ('best', 'v9b-hyb+best'),
           '#26 strip cap 3,000 (hybrid)': ('strip3000', 'v9b-hyb+best+strip3000'), '#27 mixed line cut (hybrid)': ('top600', 'v9b-hyb+best+strip3000+top600'),
-          '#28 chat-topic keys as a boost (hybrid)': ('topic', 'v9b-hyb+best+strip3000+topic'), '#29 per-event strip (hybrid)': ('events', 'v9b-hyb+best+strip3000+events')}
+          '#28 chat-topic keys as a boost (hybrid)': ('topic', 'v9b-hyb+best+strip3000+topic'), '#29 per-event strip (hybrid)': ('events', 'v9b-hyb+best+strip3000+events'),
+          '#30 event coverage in the strip (hybrid)': ('cover', 'v9b-hyb+best+strip3000+cover')}
 
 
 def row_status(d, label, pooled, lme):
@@ -549,6 +551,7 @@ def work_page(d, K, B):
         'Sonnet failed to return labels for 19 details in 3 events; those details are outside the gold set.',
         'Unexpected: substring matching errs mostly by over-crediting the summary (false keeps), not by missing paraphrases.',
         'The laptop slept from about 07:10 to 14:40 after the last keep-awake process (the embedding chain) exited, so the 9:00 opening of these reports happened late; the reports themselves were finished and pushed before 9:00. Next time a keep-awake process should span until the deliverable is opened.',
+        'After 14:43: event coverage in the strip (#30) was null (zero questions changed); before it ran, saved configs still pinned query embeddings to the stopped private Ollama server: the run was stopped, the address removed from every config, and the rerun checked for embedding fallbacks (none). A LongMemEval answer harness was built; its smoke build found one project failing the archive-visibility check. Work paused by the user at 15:05.',
     ])))
     body.append(section('lit', 'Literature consulted overnight', '', K.table(['Source', 'What it changed'], [
         ['Carbonell and Goldstein 1998, MMR (SIGIR; metadata verified)', 'framing for the per-chat cap (#16), which had no effect'],
@@ -694,6 +697,8 @@ def conclusions_page(d, K, B):
         ['Adaptive (shrinking) pack', ci_txt(dci(d['runs'].get('kw2'), 'v9b-kw+adapt')), '"strong match" does not mean the evidence is in the first passages; cutting lower passages loses it'],
         ['Query-association keys', ci_txt(F['keys_d']), 'fusing a key list at full weight displaces good ranks (placebo ' + ci_txt(F['placebo_d']) + ')'],
         ['Whole-token pin matcher', '13 false keeps / 3 false drops vs 19 / 1', 'fixes over-crediting but misses hyphenated and nested forms; failed its pre-registered rule'],
+        ['Event coverage in the strip (#30)', ci_txt(dci(d['runs'].get('cover'), 'v9b-hyb+best+strip3000+cover')), 'zero questions changed: the strip already held each event\'s best line; the temporal gap is line volume, not line choice'],
+        ['Per-event strip (#29) / chat-topic boost (#28)', f"{ci_txt(dci(d['runs'].get('events'), 'v9b-hyb+best+strip3000+events'))} / {ci_txt(dci(d['runs'].get('topic'), 'v9b-hyb+best+strip3000+topic'))}", 'one changed question / no gain on the low-overlap sets it targeted'],
     ])))
     b.append(section('interact', 'Interactions and redundancy (only where tested)', '', bullets([
         f"Strip placement interacts with budget saturation: mid {ci_txt(F['mid_d'])} vs end {ci_txt(F['end_d'])}; identical on LongMemEval, different only where packs are full.",
@@ -762,7 +767,8 @@ def conclusions_page(d, K, B):
         ['Strip on LongMemEval test400 (after freeze)', 'evidence seen and strict both > bundle with CI excluding 0; no category regression'],
         ['Agentic answer run, D-shop/D-hack, strip vs bundle vs grep', 'answer score Δ >= 0 with LB > -3 points; tool chars reported'],
         ['Wide strip lines / mixed cut (#27)', 'strict LME gap to grep closes with no pooled loss (pre-register strict as co-primary)'],
-        ['Event coverage in the strip (#30, xQuAD-style)', 'temporal multi-event subset of test400: evidence seen and strict both > the strip, no other type regresses'],
+        ['Larger line budget for temporal multi-event questions', 'the temporal gap is volume (grep spends 8,000 chars on lines; event coverage #30 changed nothing): test a larger strip only when the decomposer fires, on test400'],
+        ['LongMemEval answer run (dev, then test400 after the freeze)', 'harness built (tests/tools/lme_answers.py); fix archive visibility in the LongMemEval projects first; strip arm - bundle arm answer score LB > 0'],
         ['Minimum-effect clause for the keep rule', 'decide before the next round: e.g. target estimate >= +0.01 and >= 3 questions changed'],
         ['Question keys as a separate slot', 'beats placebo slot and base on low-overlap sets'],
         ['Edit-time tripwires (report idea #1)', 're-proposal rate -15 points, false alarms <= 10%'],

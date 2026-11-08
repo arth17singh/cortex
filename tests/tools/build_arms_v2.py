@@ -199,6 +199,8 @@ def main():
     ap.add_argument('--no-code', action='store_true')
     ap.add_argument('--iso', action='store_true', help='round 3: memory only (no code), one path to history per arm')
     ap.add_argument('--budget', type=int, default=0, help='hard tool-call budget per question (PreToolUse hook)')
+    ap.add_argument('--extra-env', action='append', default=[], help='K=V added to the cortex arms\' environment (v9 flags)')
+    ap.add_argument('--suffix', default='', help='appended to arm folder names (two variants of one arm side by side)')
     a = ap.parse_args()
     root = Path(a.arms).resolve()
     if REPO in [root, *root.parents]:
@@ -212,8 +214,9 @@ def main():
     title = f'{a.corpus} (test project)'
     only = set((a.only or 'none,grep,cortex-kw,cortex-emb,cortex-hybrid,v5').split(','))
     base_env = {'CORTEX_NO_STALENESS': '1'} if (a.no_code or a.iso) else {}
+    base_env.update(dict(kv.split('=', 1) for kv in a.extra_env))
     if a.iso:                                   # build every arm from a memory-only copy of the project
-        mo = root / f'_memonly-{a.corpus}'
+        mo = root / f'_memonly-{a.corpus}{a.suffix}'
         if mo.exists():
             shutil.rmtree(mo)
         memory_only(a.project, mo)
@@ -230,7 +233,7 @@ def main():
     for name, build in plan.items():
         if name not in only:
             continue
-        d = base / (name + ('-iso' if a.iso else '') + (f'-b{a.budget}' if a.budget else ''))
+        d = base / (name + ('-iso' if a.iso else '') + (f'-b{a.budget}' if a.budget else '') + a.suffix)
         if d.exists():
             shutil.rmtree(d)
         build(d)
