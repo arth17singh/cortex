@@ -145,6 +145,9 @@ def ledger_rows(d):
         ('#19 placebo question keys', dci(d2q, 'v9b-kw-nolme+d2q-placebo'), None, 'v9 bundle (no LME)', 'd2q-kw'),
         ('#19b question keys as a boost only', dci(R.get('boost-kw'), 'v9b-kw-nolme+d2q-boost'), None, 'v9 bundle (no LME)', 'boost-kw'),
         ('#19b placebo boost', dci(R.get('boost-kw'), 'v9b-kw-nolme+d2q-placebo-boost'), None, 'v9 bundle (no LME)', 'boost-kw'),
+        ('#15e leftover strip, 600-char lines', dci(R.get('refill-kw'), 'v9b-kw+strip-fill-wide'), dci(R.get('refill-kw'), 'v9b-kw+strip-fill-wide', 'LME-dev100'), 'leftover strip', 'refill-kw'),
+        ('#15f de-duplicated strip', dci(R.get('dedupe-kw'), 'v9b-kw+strip-fill-dedupe'), dci(R.get('dedupe-kw'), 'v9b-kw+strip-fill-dedupe', 'LME-dev100'), 'leftover strip', 'dedupe-kw'),
+        ('#15g de-duplicated + refilled strip', dci(R.get('refill-kw'), 'v9b-kw+strip-fill-refill'), dci(R.get('refill-kw'), 'v9b-kw+strip-fill-refill', 'LME-dev100'), 'leftover strip', 'refill-kw'),
         ('grep-ranked baseline', dci(kw2, 'grep-ranked'), dci(kw2, 'grep-ranked', 'LME-dev100'), 'v9 bundle', 'kw2'),
     ]
     rows[3] = ('fill mode (production #15d)', neg(dci(sw, 'v9b-kw')), neg(dci(sw, 'v9b-kw', 'LME-dev100')), 'v9 bundle',
@@ -246,7 +249,9 @@ RUNCFG = {'#15d leftover-budget strip (strip-end)': ('kw2', 'v9b-kw+strip-end'),
           '#16 per-chat cap (2)': ('kw2', 'v9b-kw+diverse2'), '#17 multi-event decomposition': ('kw2', 'v9b-kw+decomp'),
           '#20 as-of / current-state re-rank': ('kw2', 'v9b-kw+asof'), '#21 sufficiency-adaptive pack': ('kw2', 'v9b-kw+adapt'),
           '#22 query-association keys (held-out half)': ('keys-kw', 'v9b-kw-eval+keys-qa'), '#19 question keys (Haiku)': ('d2q-kw', 'v9b-kw-nolme+d2q'),
-          '#19b question keys as a boost only': ('boost-kw', 'v9b-kw-nolme+d2q-boost')}
+          '#19b question keys as a boost only': ('boost-kw', 'v9b-kw-nolme+d2q-boost'),
+          '#15g de-duplicated + refilled strip': ('refill-kw', 'v9b-kw+strip-fill-refill'), '#15e leftover strip, 600-char lines': ('refill-kw', 'v9b-kw+strip-fill-wide'),
+          '#15f de-duplicated strip': ('dedupe-kw', 'v9b-kw+strip-fill-dedupe')}
 
 
 def row_status(d, label, pooled, lme):
@@ -256,6 +261,12 @@ def row_status(d, label, pooled, lme):
         return 'incomplete'
     st = status_of(pooled, lme)
     rc = RUNCFG.get(label)
+    # the ledger's "neutral but cheaper" clause was applied at decision time only to #15f (03:24, -4% chars on LME)
+    if st == 'inconclusive' and rc and label.startswith('#15f') and pooled[1] <= 1e-9 and pooled[2] >= -1e-9:
+        run = d['runs'].get(rc[0])
+        base = {'dedupe-kw': 'v9b-kw+strip-fill', 'refill-kw': 'v9b-kw+strip-fill'}.get(rc[0])
+        if run and base and g(run, rc[1], 'ALL', 'chars') is not None and g(run, rc[1], 'ALL', 'chars') < g(run, base, 'ALL', 'chars'):
+            return 'keep'
     if st == 'keep' and rc:
         run = d['runs'].get(rc[0])
         sets = ('D-shop', 'D-hack', 'D-bb', 'D-bb-lit', 'D-bb-graph') if 'LME' not in label else ()
@@ -332,6 +343,7 @@ def work_page(d, K, B):
     hyp = [
         ['#14', 'Pin matcher v2 (whole-token)', 'Substring "kept by the summary" test', 'fewer false drops without more false keeps, vs 2-judge gold'],
         ['#15 / 15c / 15d', 'Matched-line strip (mid, wide, leftover)', 'Grep beats CORTEX on lexical questions (LME .791 vs .649)', 'standard rule + strict + budget-matched base; decisive in hybrid'],
+        ['#15e / 15f / 15g', 'Leftover strip: 600-char lines; de-duplicated; de-duplicated + refilled', 'Long cited lines cut at 240 chars; duplicate lines waste strip budget', 'standard rule vs the leftover strip + strict + regression veto'],
         ['#16', 'Per-chat cap of 2', 'Multi-session evidence spread over sessions', 'standard rule'],
         ['#17', 'Multi-event decomposition', 'Questions naming 2-3 events', 'standard rule'],
         ['#19', 'Haiku question keys + placebo', 'Low-overlap questions (report idea #3)', 'standard rule + strict + beat placebo'],
@@ -345,7 +357,9 @@ def work_page(d, K, B):
                         'Each was written into research/EXPERIMENTS.md with its parameters and decision rule before its result existed.',
                         K.table(['#', 'Idea', 'Problem targeted', 'Pre-registered decision'], hyp)))
     feats = [
-        ['<code>line_strip</code> + <code>CORTEX_STRIP=mid|end|fill|switch</code>', 'cortex_search.py', 'Archive lines ranked by distinct question words (then idf), with pointers; fill mode only into unused budget (<code>CORTEX_PACK_BUDGET</code>)'],
+        ['<code>line_strip</code> + <code>CORTEX_STRIP=mid|end|fill|switch</code>', 'cortex_search.py', 'Archive lines ranked by distinct question words (then idf), with pointers; fill mode only into unused budget (<code>CORTEX_PACK_BUDGET</code>); <code>CORTEX_STRIP_LINE</code>, <code>CORTEX_STRIP_DEDUPE</code>, <code>CORTEX_STRIP_REFILL</code> variants'],
+        ['<code>CORTEX_MAX_EVIDENCE</code>', 'cortex_search.py', 'Referee control: more passages into the same leftover budget (passage-fill)'],
+        ['<code>CORTEX_KEYS_MODE=boost</code>', 'cortex_search.py', 'Keys only promote passages the main ranking already found'],
         ['<code>CORTEX_DIVERSE</code>', 'cortex_search.py', 'At most k passages per chat file'],
         ['<code>cortex_decomp.py</code> / <code>CORTEX_DECOMP</code>', 'new module', 'Rules split "between A and B", "since A when B", colon lists, "A or B" into sub-queries fused by RRF'],
         ['<code>cortex_rerank.py</code> / <code>CORTEX_ASOF</code>', 'new module', 'Date-aware re-rank of the top 30 for current-state cues and explicit as-of dates'],
