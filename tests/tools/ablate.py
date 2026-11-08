@@ -17,7 +17,7 @@ over all sets and per set. Decision rule (pre-registered, research/EXPERIMENTS.m
 lower bound >= 0 and the target-set estimate > 0; drop if any pooled or target-set upper bound < 0; neutral + costlier
 = drop. Prints a markdown table; writes per-question rows and the summary to --out.
 """
-import argparse, json, os, random, re, subprocess, sys, time
+import argparse, ast, json, os, random, re, subprocess, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -54,14 +54,21 @@ def logged_alts(dirs):
     return out
 
 
-def grep_ranked(root, question, budget, S):
+def strict_frac(u, hay):
+    """Strict co-metric (pre-registered 2026-11-08): share of a cited line's non-overlapping 30-char slices that are
+    visible, so a line counts in proportion to how much of it was shown (the primary metric needs any one of 3 slices)."""
+    sl = [u[i:i + 30] for i in range(0, max(1, len(u) - 29), 30)]
+    return sum(1 for x in sl if x in hay) / len(sl)
+
+
+def grep_ranked(root, question, budget, S, alts=()):
     """Plain-grep baseline at the same budget: archive + notes lines that contain question words, ranked by how many
     distinct question words they hold (then idf), shown as grep prints them (file:line:text) until the budget is used.
     Same ranking as lme_retrieval.py's grep:ranked@budget; no alternatives (a grep agent's first pass)."""
     import grep_baseline as G, cortex_index as I, cortex_lib as L
     R = I.Reader(str(root))
     lines = G.load_lines(str(root))
-    terms = [t for t in dict.fromkeys(L.tokens(question)) if t not in S.COMMON and len(t) > 2]
+    terms = [t for t in dict.fromkeys(L.tokens(' '.join([question, *alts]))) if t not in S.COMMON and len(t) > 2]
     idf = {t: R.idf(t) for t in terms}
     match = {}
     for i, (chat, blk, _, text) in enumerate(lines):
@@ -104,19 +111,36 @@ def worker(a):
             if not us:
                 continue
             t0 = time.perf_counter()
+            p = None
             if os.environ.get('ABLATE_MODE') == 'grep-ranked':
-                out = grep_ranked(proot, q['question'], a.budget, S)
+                out = grep_ranked(proot, q['question'], a.budget, S, alts.get(q['id'], []))
             else:
                 p = S.search(proot, q['question'], alts.get(q['id'], []))
                 out = S.render(p)[:a.budget]
             ms = (time.perf_counter() - t0) * 1000
             hay = ES.norm(out)
             seen = sum(ES.seen(u, hay) for u in us) / len(us)
+            strict = sum(strict_frac(u, hay) for u in us) / len(us)
+            fact = None                               # LME co-primary: expected answer strings present in the evidence
+            try:
+                facts = [f for f in ast.literal_eval(q.get('expected_facts') or '[]') if isinstance(f, str) and f.strip()]
+            except (ValueError, SyntaxError):
+                facts = []
+            ev_text = ' '.join(us)
+            facts = [ES.norm(f) for f in facts if ES.norm(f) and ES.norm(f) in ev_text]
+            if facts:
+                fact = sum(1 for f in facts if f in hay) / len(facts)
+            strip = (p or {}).get('strip') or []
+            strip_shown = (sum(1 for x in strip if f'chat {x["chat"]} L{x["line"]}: {x["text"][:40]}' in out) / len(strip)) \
+                if strip else None
+            n_chats = len({e.get('chat') for e in (p or {}).get('evidence', []) if e.get('chat')}) if p else None
             # pointer recall within what is shown: cited ranges pointed at by a shown item (+-3 lines)
             shown_ptrs = [(c, int(x), int(y or x)) for c, x, y in re.findall(r'chat ([0-9a-f]{8}) L(\d+)(?:-(\d+))?', out)]
             prs = [r for r in (parse_ref(x) for x in refs) if r]
             hit = [any(pc == rc and pa - 3 <= hi and lo <= pb + 3 for pc, pa, pb in shown_ptrs) for rc, lo, hi in prs]
             rows.append({'set': name, 'id': q['id'], 'cat': q.get('category'), 'seen': round(seen, 4), 'any': int(seen > 0),
+                         'strict': round(strict, 4), 'fact': None if fact is None else round(fact, 4),
+                         'strip_shown': strip_shown, 'chats': n_chats,
                          'ptr': round(sum(hit) / len(hit), 4) if hit else None, 'chars': len(out), 'ms': round(ms, 1),
                          'alts': len(alts.get(q['id'], []))})
     json.dump(rows, open(a.worker_out, 'w'))
@@ -162,8 +186,8 @@ def main():
     sets = sorted({k[0] for k in base})
     lines = [f'Stage 1 (offline, budget {a.budget} chars, logged alternatives where available). Δ vs `{a.base}`: '
              'mean [95% CI] over paired questions.', '',
-             '| config | set | n | evidence seen | Δ seen | any-evidence | Δ any | pointer recall | chars | ms |',
-             '|---|---|---:|---:|---|---:|---|---:|---:|---:|']
+             '| config | set | n | evidence seen | Δ seen | strict seen | Δ strict | any-evidence | Δ any | pointer recall | chars | ms |',
+             '|---|---|---:|---:|---|---:|---|---:|---|---:|---:|---:|']
     summary = {}
     for c in want:
         for s in ['ALL'] + sets:
@@ -173,16 +197,30 @@ def main():
             cur = [res[c][k] for k in keys]
             ds = [res[c][k]['seen'] - base[k]['seen'] for k in keys]
             da = [res[c][k]['any'] - base[k]['any'] for k in keys]
+            dt = [res[c][k].get('strict', 0) - base[k].get('strict', 0) for k in keys]
+            df_ = [res[c][k]['fact'] - base[k]['fact'] for k in keys
+                   if res[c][k].get('fact') is not None and base[k].get('fact') is not None]
+            mf, lo_f, hi_f = boot(df_)
+            ss = [x['strip_shown'] for x in (res[c][k] for k in keys) if x.get('strip_shown') is not None]
+            ch = [x['chats'] for x in (res[c][k] for k in keys) if x.get('chats') is not None]
             mseen, lo_s, hi_s = boot(ds)
+            mst, lo_t, hi_t = boot(dt)
             many, lo_a, hi_a = boot(da)
             pr = [x['ptr'] for x in cur if x['ptr'] is not None]
             row = {'n': len(keys), 'seen': round(sum(x['seen'] for x in cur) / len(cur), 3),
                    'd_seen': [mseen, lo_s, hi_s], 'any': round(sum(x['any'] for x in cur) / len(cur), 3),
                    'd_any': [many, lo_a, hi_a], 'ptr': round(sum(pr) / len(pr), 3) if pr else None,
+                   'strict': round(sum(x.get('strict', 0) for x in cur) / len(cur), 3), 'd_strict': [mst, lo_t, hi_t],
+                   'any_count': sum(x['any'] for x in cur),
+                   'fact_n': len(df_), 'fact': round(sum(x['fact'] for x in cur if x.get('fact') is not None) /
+                                                    max(1, sum(1 for x in cur if x.get('fact') is not None)), 3),
+                   'd_fact': [mf, lo_f, hi_f], 'strip_shown': round(sum(ss) / len(ss), 3) if ss else None,
+                   'chats_per_pack': round(sum(ch) / len(ch), 2) if ch else None,
                    'chars': int(sum(x['chars'] for x in cur) / len(cur)), 'ms': int(sum(x['ms'] for x in cur) / len(cur))}
             summary.setdefault(c, {})[s] = row
             fmt = lambda t: '—' if c == a.base else f'{t[0]:+.3f} [{t[1]:+.3f}, {t[2]:+.3f}]'
-            lines.append(f"| {c} | {s} | {row['n']} | {row['seen']:.3f} | {fmt(row['d_seen'])} | {row['any']:.3f} | "
+            lines.append(f"| {c} | {s} | {row['n']} | {row['seen']:.3f} | {fmt(row['d_seen'])} | {row['strict']:.3f} | "
+                         f"{fmt(row['d_strict'])} | {row['any']:.3f} | "
                          f"{fmt(row['d_any'])} | {row['ptr'] if row['ptr'] is not None else '—'} | {row['chars']} | {row['ms']} |")
     md = '\n'.join(lines)
     (out / 'summary.md').write_text(md + '\n')

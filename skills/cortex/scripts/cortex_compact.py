@@ -76,14 +76,38 @@ def sentence(text, pos, width=220):
     return re.sub(r'\s+', ' ', text[max(0, a):b + 1]).strip()
 
 
+# v2 "kept by the summary" test (idea ledger #14; flag CORTEX_PIN_MATCH=v2, default v1 = raw substring). A detail
+# counts as kept only as a whole token: "300" inside "3000", "config.ts" inside "tailwind.config.ts", "examdate"
+# inside "examdatechanged" or "L300" are not the same detail. Boundaries depend on the kind: a path may sit after a
+# directory slash; a number may carry a unit after it but no digit, separator or letter before it.
+_BOUND = {
+    'path': (r'(?<![\w.@-])', r'(?![\w@-]|\.\w)'),
+    'number': (r'(?<![\w.,$₹€£])', r'(?!\d|[.,]\d)'),
+    'hash': (r'(?<![0-9a-f])', r'(?![0-9a-f])'),
+}
+_DEFAULT_BOUND = (r'(?<![\w])', r'(?![\w])')
+
+
+def summary_index(summary):
+    return {'s': norm(summary)}
+
+
+def kept_v2(kind, n, S):
+    lb, rb = _BOUND.get(kind, _DEFAULT_BOUND)
+    return re.search(lb + re.escape(n) + rb, S['s']) is not None
+
+
 def dropped(blocks, summary):
     """blocks: [(line, role, text)] of the conversation since the previous compaction; summary: its summary text.
     -> ranked items {value, kind, first, last, count, user, cue, context}"""
+    import os
     s_norm = norm(summary)
+    v2 = os.environ.get('CORTEX_PIN_MATCH', 'v1') == 'v2'
+    S = summary_index(summary) if v2 else None
     items = {}
     for k, (line, role, text) in enumerate(blocks):
         for kind, v, n, pos in specifics(text):
-            if n in s_norm:
+            if (kept_v2(kind, n, S) if v2 else n in s_norm):
                 continue
             it = items.setdefault(n, {'value': v, 'kind': kind, 'first': line, 'last': line, 'count': 0, 'user': False,
                                       'cue': False, 'context': '', 'pos': k})

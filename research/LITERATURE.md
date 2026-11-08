@@ -1746,6 +1746,15 @@ Compiled 2026-11-07 from the project's research notes (research_notes/ and repor
 - **Use in our paper:** contrast or negative result
 
 
+**[carbonell1998mmr] The use of MMR, diversity-based reranking for reordering documents and producing summaries.** Jaime Carbonell and Jade Goldstein. SIGIR 1998. DOI 10.1145/290941.291025 (metadata verified via Semantic Scholar, 2026-11-08).
+- **What it is:** Maximal marginal relevance: pick the next item by relevance minus its similarity to items already picked, trading relevance for novelty with one parameter.
+- **Key findings:**
+  - Not re-read for this entry; cited for the method only (2-page SIGIR short paper; ~2,190 citations per Semantic Scholar).
+- **Evidence level:** foundational method (no numbers used)
+- **What we learned for CORTEX:**
+  - Our per-chat cap (#16) is a crude, parameter-light relative of MMR: novelty measured by "same chat" instead of text similarity; CORTEX already drops near-duplicate passages (token overlap >= .8).
+- **Use in our paper:** method we build on (diversity in the evidence pack)
+
 ## 4. Write-time consolidation (keys, segmentation, summaries, reflection)
 
 **[lin2025sleeptime] Sleep-time compute: beyond inference scaling at test-time.** Lin et al. (co-authors from Letta). arXiv 2504.13171, Apr 2025. https://arxiv.org/html/2504.13171
