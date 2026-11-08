@@ -69,7 +69,7 @@
   <header class="space-y-4">
     <div class="flex flex-wrap items-center gap-2 text-xs">
       <span class="badge badge-soft badge-primary">Living page</span>
-      <span class="opacity-70">Updated 2026-11-08 03:30 · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
+      <span class="opacity-70">Updated 2026-11-08 04:05 · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
     </div>
     <h1 class="text-3xl sm:text-4xl font-bold leading-tight">Can a memory system beat an agent that just greps the chat history?</h1>
     <p class="text-base-content/80 max-w-3xl">The core conclusions from the literature review (334 works) and our own tests, the current CORTEX features and how
@@ -311,7 +311,7 @@
           <tr id="f-strip"><td class="font-semibold">Leftover-budget grep strip <span class="badge badge-ghost badge-xs">v9 candidate</span></td>
             <td>When the pack leaves budget unused, fill it with archive lines ranked the way grep ranks them (most question words), each with its pointer</td>
             <td>Brings grep's lexical strength inside the memory tool without displacing passages</td>
-            <td><span class="badge badge-soft badge-info badge-sm">dev · keyword</span> LongMemEval .649 → .772; beats filling the same budget with more passages by +0.109 [+0.062, +0.161]; hybrid decision pending</td></tr>
+            <td><span class="badge badge-soft badge-success badge-sm">dev · decisive hybrid: kept</span> pooled +0.056 [+0.037, +0.078]; LongMemEval .605 → .799 (+0.194 [+0.134, +0.258]); no set regresses; beats more passages in the same budget (.622)</td></tr>
           <tr id="f-dates"><td class="font-semibold">Dates on evidence <span class="badge badge-ghost badge-xs">v9</span></td>
             <td>Every evidence pointer carries its date</td>
             <td>Grep lines carry no dates, so "what is current?" needs extra reads</td>
@@ -557,7 +557,7 @@
           <tr><td>3</td><td>Line-level view fused into ranking</td><td>−0.014 [−0.036, +0.007]; D-bb literal −0.112, graph −0.048; +72 ms</td><td><span class="badge badge-soft badge-error badge-sm">drop</span></td></tr>
           <tr><td>9</td><td>Gated second search pass</td><td>−0.011 [−0.022, −0.002]; D-hack −0.087; 2× latency</td><td><span class="badge badge-soft badge-error badge-sm">drop</span></td></tr>
           <tr><td>1</td><td>Dead-grep fix + <code>memory_grep</code> + explicit-path rules</td><td>agent behaviour: needs an answer run</td><td><span class="badge badge-soft badge-warning badge-sm">stage 2 pending</span></td></tr>
-          <tr><td>15d</td><td>Leftover-budget grep strip (keyword, exploratory)</td><td>pooled +0.041 [+0.025, +0.059]; LongMemEval +0.144; vs passage-fill control +0.109 [+0.062, +0.161]; no other set changes</td><td><span class="badge badge-soft badge-info badge-sm">hybrid decides</span></td></tr>
+          <tr><td>15d</td><td>Leftover-budget grep strip — <b>decisive hybrid run</b> (pre-registered, 6 criteria)</td><td>pooled +0.056 [+0.037, +0.078]; LongMemEval +0.194 [+0.134, +0.258]; strict +0.044; no regressions; beats passage-fill control (.799 vs .622)</td><td><span class="badge badge-soft badge-success badge-sm">keep</span></td></tr>
           <tr><td>15</td><td>Strip after the top passages (keyword)</td><td>pooled +0.030; LongMemEval +0.146; D-hack −0.037, D-bb −0.035 (displaces passages)</td><td><span class="badge badge-soft badge-warning badge-sm">regressions</span></td></tr>
           <tr><td>23</td><td>Regime switch: grep lines first on strong lexical matches (keyword)</td><td>vs 15d: pooled +0.002 [−0.007, +0.013]; D-bb literal −0.025, relational −0.019</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
           <tr><td>22</td><td>Query-association keys (ACE-style learning from answered questions; held-out half)</td><td>−0.021 [−0.059, +0.016]; placebo −0.052; real − placebo +0.031 [−0.010, +0.072]</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
@@ -594,6 +594,8 @@
   <section id="updates" class="space-y-3">
     <h2 class="text-xl font-bold">Updates log</h2>
     <ul class="timeline timeline-vertical timeline-compact">
+      <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
+        <div class="timeline-end timeline-box text-sm"><b>2026-11-08 04:05</b> · <b>Decisive hybrid verdict: the leftover-budget grep strip is kept</b> (all six pre-registered criteria pass; LongMemEval .605 → .799, pooled +0.056). Still to confirm: fresh LongMemEval test400 split and an agentic answer run.</div></li>
       <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
         <div class="timeline-end timeline-box text-sm"><b>2026-11-08 03:30</b> · Haiku question keys carry real signal (+0.058 over placebo) but give no net gain fused or as a boost; de-duplicated strip is neutral and 4% cheaper; pin ranking default confirmed on judge-verified labels (.444 vs random .189). Strip helps every LongMemEval question type except single-session-assistant.</div></li>
       <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
