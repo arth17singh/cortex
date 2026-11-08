@@ -216,6 +216,8 @@ def ledger_rows(d):
         ('#25 best combined (hybrid)', dci(R.get('best'), 'v9b-hyb+best'), dci(R.get('best'), 'v9b-hyb+best', 'LME-dev100'), 'v9 bundle, hybrid', 'best'),
         ('#26 strip cap 3,000 (hybrid)', dci(R.get('strip3000'), 'v9b-hyb+best+strip3000'), dci(R.get('strip3000'), 'v9b-hyb+best+strip3000', 'LME-dev100'), 'best combined', 'strip3000'),
         ('#27 mixed line cut (hybrid)', dci(R.get('top600'), 'v9b-hyb+best+strip3000+top600'), dci(R.get('top600'), 'v9b-hyb+best+strip3000+top600', 'LME-dev100'), 'best + 3,000 cap', 'top600'),
+        ('#28 chat-topic keys as a boost (hybrid)', dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic'), dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic', 'LME-dev100'), 'best + 3,000 cap', 'topic'),
+        ('#28 placebo topic boost', dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic-placebo'), dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic-placebo', 'LME-dev100'), 'best + 3,000 cap', 'topic'),
         ('grep-ranked baseline', dci(kw2, 'grep-ranked'), dci(kw2, 'grep-ranked', 'LME-dev100'), 'v9 bundle', 'kw2'),
     ]
     rows[3] = ('fill mode (production #15d)', neg(dci(sw, 'v9b-kw')), neg(dci(sw, 'v9b-kw', 'LME-dev100')), 'v9 bundle',
@@ -322,7 +324,8 @@ RUNCFG = {'#15d leftover-budget strip (strip-end)': ('kw2', 'v9b-kw+strip-end'),
           '#15f de-duplicated strip': ('dedupe-kw', 'v9b-kw+strip-fill-dedupe'),
           '#24 dense high weight 2 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+whi2'), '#24b coverage threshold 0.75 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+cov075'),
           '#24c equal weight 1 (hybrid)': ('fusion2', 'v9b-hyb+strip-fill+whi1'), '#25 best combined (hybrid)': ('best', 'v9b-hyb+best'),
-          '#26 strip cap 3,000 (hybrid)': ('strip3000', 'v9b-hyb+best+strip3000'), '#27 mixed line cut (hybrid)': ('top600', 'v9b-hyb+best+strip3000+top600')}
+          '#26 strip cap 3,000 (hybrid)': ('strip3000', 'v9b-hyb+best+strip3000'), '#27 mixed line cut (hybrid)': ('top600', 'v9b-hyb+best+strip3000+top600'),
+          '#28 chat-topic keys as a boost (hybrid)': ('topic', 'v9b-hyb+best+strip3000+topic')}
 
 
 def row_status(d, label, pooled, lme):
@@ -440,6 +443,7 @@ def work_page(d, K, B):
         ['#25', 'Best combined configuration', 'Interaction of the kept parts', 'exploratory; components chosen on the same sets'],
         ['#26', 'Strip cap 3,000 characters', 'Idle budget left on short packs', 'standard rule + veto, on top of #25'],
         ['#27', 'Mixed line cut (top 3 strip lines up to 600 chars)', 'Strict-metric gap to grep on long cited lines', 'standard rule; LME primary and strict both >= 0'],
+        ['#28', 'Chat-topic keys as a boost + placebo', 'Low-overlap questions: route to the right conversation', 'standard rule + veto + beat placebo; target low-overlap sets'],
     ]
     body.append(section('hyp', 'Hypotheses and pre-registrations',
                         'Each was written into research/EXPERIMENTS.md with its parameters and decision rule before its result existed.',
