@@ -69,7 +69,7 @@
   <header class="space-y-4">
     <div class="flex flex-wrap items-center gap-2 text-xs">
       <span class="badge badge-soft badge-primary">Living page</span>
-      <span class="opacity-70">Updated 2026-11-08 02:35 · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
+      <span class="opacity-70">Updated 2026-11-08 03:30 · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
     </div>
     <h1 class="text-3xl sm:text-4xl font-bold leading-tight">Can a memory system beat an agent that just greps the chat history?</h1>
     <p class="text-base-content/80 max-w-3xl">The core conclusions from the literature review (334 works) and our own tests, the current CORTEX features and how
@@ -565,6 +565,10 @@
           <tr><td>17</td><td>Split multi-event questions into sub-queries (keyword)</td><td>pooled −0.007; LongMemEval −0.016</td><td><span class="badge badge-soft badge-warning badge-sm">no gain</span></td></tr>
           <tr><td>20</td><td>Current-state / "as of" date re-rank (keyword)</td><td>pooled −0.005 [−0.011, −0.0002]</td><td><span class="badge badge-soft badge-error badge-sm">negative</span></td></tr>
           <tr><td>21</td><td>Show less when the match is strong (keyword)</td><td>pooled −0.009 [−0.018, −0.003] at −8% chars</td><td><span class="badge badge-soft badge-error badge-sm">negative</span></td></tr>
+          <tr><td>19</td><td>Haiku-written question keys fused into the ranking (232 low-overlap/literal q)</td><td>+0.004 [−0.015, +0.023]; keys − placebo +0.058 [+0.028, +0.087] (real signal, no net gain)</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
+          <tr><td>19b</td><td>Question keys as a boost only (no new candidates)</td><td>−0.003 [−0.018, +0.011]; placebo boost −0.032; real − placebo +0.029 [+0.010, +0.047]</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
+          <tr><td>15f</td><td>De-duplicated strip (skip lines the pack already shows)</td><td>±0.000; −4% characters on LongMemEval</td><td><span class="badge badge-soft badge-success badge-sm">keep (neutral, cheaper)</span></td></tr>
+          <tr><td>13</td><td>Compaction pin ranking re-scored on judge-verified labels (90 details)</td><td>default .444, repeat-strong .444, user+cue .411, newest-first .400, no recency .344, random .189</td><td><span class="badge badge-soft badge-success badge-sm">default kept</span></td></tr>
           <tr><td>14</td><td>Whole-token matcher for "did the summary keep this detail"</td><td>vs judge gold (219): false keeps 19 → 13, false drops 1 → 3; pre-registered rule required fewer false drops</td><td><span class="badge badge-soft badge-error badge-sm">not kept</span></td></tr>
         </tbody>
       </table>
@@ -590,6 +594,8 @@
   <section id="updates" class="space-y-3">
     <h2 class="text-xl font-bold">Updates log</h2>
     <ul class="timeline timeline-vertical timeline-compact">
+      <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
+        <div class="timeline-end timeline-box text-sm"><b>2026-11-08 03:30</b> · Haiku question keys carry real signal (+0.058 over placebo) but give no net gain fused or as a boost; de-duplicated strip is neutral and 4% cheaper; pin ranking default confirmed on judge-verified labels (.444 vs random .189). Strip helps every LongMemEval question type except single-session-assistant.</div></li>
       <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
         <div class="timeline-end timeline-box text-sm"><b>2026-11-08 02:35</b> · Overnight keyword-mode results: leftover grep strip (+0.109 over a passage-fill control on LongMemEval), five ideas null or negative, query keys and regime switch inconclusive; pin metric corrected to .444 with judge-verified labels; vendor-claims and ACE research added. Decisive hybrid run pending.</div></li>
       <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
