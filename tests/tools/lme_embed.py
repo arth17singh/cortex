@@ -52,12 +52,16 @@ def main():
     ap.add_argument('--exact', action='store_true', help='embed the exact passage text (dates included; no sharing)')
     ap.add_argument('--limit', type=int)
     ap.add_argument('--batch', type=int, default=32)
+    ap.add_argument('--questions', help='only the projects of these question ids (e.g. questions-dev100.json)')
     a = ap.parse_args()
     if not (a.count or a.run):
         sys.exit('give --count or --run')
     import cortex_embed as X
     data = Path(a.data)
     projects = sorted(p for p in (data / 'projects').iterdir() if (p / 'memory' / '.cache' / 'index.sqlite').exists())
+    if a.questions:
+        ids = {q['id'] for q in json.load(open(a.questions))}
+        projects = [p for p in projects if p.name in ids]
     pre = X._prefix(X.DOC_PREFIX, a.model)
     unique, exact, total = {}, set(), 0           # hash -> text
     per_project = {}

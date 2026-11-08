@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dev metric for loss-aware compaction memory, judge-free: "needed-and-lost recall".
 
-usage: compaction_needed.py [--projects ~/.claude/projects] [--exclude-events tests/eval-data/compaction/events.json]
+usage: compaction_needed.py [--projects tests/eval-data/compaction-dev/snapshot (frozen; or ~/.claude/projects)] [--exclude-events tests/eval-data/compaction/events.json]
                             [--after 120] [--budget 3000] [--variant ranked|recency|random]
 
 For every real compaction NOT in the test set: needed = specifics (cortex_compact.specifics) that occur in the first
@@ -30,7 +30,7 @@ def main():
     used = {(e['chat'][:8], e['summary_line']) for e in json.load(open(a.exclude_events))}
     rows = []
     for d in sorted(glob.glob(os.path.expanduser(a.projects) + '/*/')):
-        if any(x in d for x in ('cortex', 'scratchpad', 'private-var')):
+        if any(x in os.path.basename(d.rstrip('/')) for x in ('cortex', 'scratchpad', 'private-var')):
             continue
         for f in glob.glob(d + '*.jsonl'):
             evs = C.events_in(f)

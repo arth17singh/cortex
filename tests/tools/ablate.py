@@ -3,7 +3,8 @@
 
 usage: ablate.py --base NAME --configs configs.json [--sets dev] [--budget 8000] [--out DIR] [--only a,b]
 
-configs.json: {"v8": {"CORTEX_PACK": "v8"}, "v9pack": {"CORTEX_PACK": "v9", "CORTEX_LINES": "0"}, ...}. Each config is
+configs.json: {"v8": {"CORTEX_PACK": "v8"}, "v9pack": {"CORTEX_PACK": "v9", "CORTEX_LINES": "0"}, ...}; a config with
+"ABLATE_MODE": "grep-ranked" is the plain-grep baseline at the same budget (see grep_ranked). Each config is
 run in its own process (so constants read at import time follow the config) over the development sets:
   D-shop, D-hack, D-bb semantic sets (each question searched with the alternatives the agent actually wrote in its
   first memory_search call of round 2, when one exists), the old D-bb literal dev sets (questions.json,
@@ -53,6 +54,33 @@ def logged_alts(dirs):
     return out
 
 
+def grep_ranked(root, question, budget, S):
+    """Plain-grep baseline at the same budget: archive + notes lines that contain question words, ranked by how many
+    distinct question words they hold (then idf), shown as grep prints them (file:line:text) until the budget is used.
+    Same ranking as lme_retrieval.py's grep:ranked@budget; no alternatives (a grep agent's first pass)."""
+    import grep_baseline as G, cortex_index as I, cortex_lib as L
+    R = I.Reader(str(root))
+    lines = G.load_lines(str(root))
+    terms = [t for t in dict.fromkeys(L.tokens(question)) if t not in S.COMMON and len(t) > 2]
+    idf = {t: R.idf(t) for t in terms}
+    match = {}
+    for i, (chat, blk, _, text) in enumerate(lines):
+        low = text.lower()
+        hit = {t for t in terms if t in low}
+        if hit:
+            match[i] = hit
+    ranked = sorted(match, key=lambda i: (-len(match[i]), -sum(idf[t] for t in match[i])))
+    out, used = [], 0
+    for i in ranked:
+        chat, blk, _, text = lines[i]
+        row = f'memory/chats/{chat}.txt:{text}' if chat else text
+        if used + len(row) + 1 > budget:
+            continue
+        out.append(row)
+        used += len(row) + 1
+    return '\n'.join(out)
+
+
 def worker(a):
     sys.path.insert(0, str(TOOLS))
     sys.path.insert(0, str(REPO / 'skills' / 'cortex' / 'scripts'))
@@ -76,9 +104,12 @@ def worker(a):
             if not us:
                 continue
             t0 = time.perf_counter()
-            p = S.search(proot, q['question'], alts.get(q['id'], []))
+            if os.environ.get('ABLATE_MODE') == 'grep-ranked':
+                out = grep_ranked(proot, q['question'], a.budget, S)
+            else:
+                p = S.search(proot, q['question'], alts.get(q['id'], []))
+                out = S.render(p)[:a.budget]
             ms = (time.perf_counter() - t0) * 1000
-            out = S.render(p)[:a.budget]
             hay = ES.norm(out)
             seen = sum(ES.seen(u, hay) for u in us) / len(us)
             # pointer recall within what is shown: cited ranges pointed at by a shown item (+-3 lines)

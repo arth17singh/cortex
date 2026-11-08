@@ -130,6 +130,7 @@ def main():
     ap.add_argument('--limit', type=int)
     ap.add_argument('--out', default=str(REPO / 'tests' / 'results' / '2026-11-07' / 'longmemeval-retrieval'))
     ap.add_argument('--budgets', default='6000,9000')
+    ap.add_argument('--questions', help='question file (default <data>/questions.json; tuning: questions-dev100.json)')
     a = ap.parse_args()
     for kv in a.env:
         k, v = kv.split('=', 1)
@@ -138,7 +139,7 @@ def main():
     label = a.label or '+'.join(modes)
     import cortex_search as S, cortex_lib as L, cortex_index as I
     import eval_retrieval as EV, evidence_seen as E, grep_baseline as G
-    qs = json.load(open(Path(a.data) / 'questions.json'))[:a.limit]
+    qs = json.load(open(a.questions or (Path(a.data) / 'questions.json')))[:a.limit]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     rows, t0 = [], time.time()
