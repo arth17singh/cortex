@@ -113,7 +113,7 @@ def dense(root, query, model, k=400, candidates=None):
     dids, mat = _matrix(root, model)
     if not dids:
         return []
-    q = _norm(embed(model, [_prefix(QUERY_PREFIX, model) + query], timeout=30)[0])
+    q = _norm(embed(model, [_prefix(QUERY_PREFIX, model) + query], timeout=float(os.environ.get('CORTEX_EMBED_TIMEOUT', '120')))[0])
     try:
         import numpy as np
         if isinstance(mat, list):

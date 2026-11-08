@@ -185,6 +185,16 @@ def pointer(d):
 
 # ---------------------------------------------------------------- the search
 
+def _embed_fallback(root, model, why):
+    """Record that a search ran without its semantic layer (Ollama down or slow, or no vectors yet)."""
+    try:
+        f = Path(root) / 'memory' / '.cache' / 'embed-fallback.log'
+        with open(f, 'a', encoding='utf-8') as fh:
+            fh.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{model}\t{why}\n")
+    except OSError:
+        pass
+
+
 def search(root, query, alts=(), max_evidence=8, refresh=True):
     root = Path(root)
     if refresh:
@@ -229,6 +239,8 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
         try:
             import cortex_embed as E
             dl = [d for _, d in E.dense(root, query, emb_model, k=400)]
+            if not dl:
+                _embed_fallback(root, emb_model, 'no vectors for this model')
             if dl:
                 if os.environ.get('CORTEX_EMBED_W'):
                     w = float(os.environ['CORTEX_EMBED_W'])
@@ -240,8 +252,8 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
                     hi = float(os.environ.get('CORTEX_EMBED_W_HI', '4'))
                     w = 1.0 if cov >= float(os.environ.get('CORTEX_EMBED_COV', '1.0')) else hi   # tuned on dev + bb19 only (2026-11-05)
                 lexical = rrf([lexical, dl], [1.0, w]) if os.environ.get('CORTEX_EMBED_ONLY') != '1' else dl
-        except Exception:
-            pass
+        except Exception as e:                      # keyword ranking still works; the miss is logged, not silent
+            _embed_fallback(root, emb_model, type(e).__name__ + ': ' + str(e)[:120])
     ranked = lexical
     if use_graph and lexical:
         seeds = {'s:' + s: 1.0 for s in named[:5]}
