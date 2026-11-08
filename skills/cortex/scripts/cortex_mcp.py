@@ -55,7 +55,7 @@ TOOLS = [
                      "numbers or decisions."),
      'inputSchema': {'type': 'object', 'properties': {
          'pointer': {'type': 'string', 'description': 'e.g. "54a2594a L82-90" or "memory/project/brief.md:22"'},
-         'context': {'type': 'integer', 'description': 'Neighbouring blocks to include (default 1).'}},
+         'context': {'type': 'integer', 'description': 'Neighbouring blocks to include (default 2).'}},
          'required': ['pointer']}},
     {'name': 'memory_grep',
      'description': ("Exact search of every past chat in this project and the memory notes: a word, name, number, file "
@@ -64,7 +64,9 @@ TOOLS = [
                      "is not recorded. Unlike shell grep it always sees the whole archive."),
      'inputSchema': {'type': 'object', 'properties': {
          'pattern': {'type': 'string', 'description': 'Words or a regex, e.g. "rate limit|throttl" or "port 87"'},
-         'context': {'type': 'integer', 'description': 'Lines of context around each hit (default 3, max 15).'}},
+         'context': {'type': 'integer', 'description': 'Lines of context around each hit (default 8, max 40).'},
+         'chat': {'type': 'string', 'description': 'Only this chat (its 8-character id), to read one chat closely.'},
+         'count': {'type': 'boolean', 'description': 'Only count matches per chat, with dates (a cheap overview).'}},
          'required': ['pattern']}},
     {'name': 'memory_timeline',
      'description': ("One subject's full history in this project, old to new: every decision, rejection, change and fact "
@@ -148,7 +150,8 @@ def call(name, args):
         if sw == 'read-off':
             return 'Memory reading is off for this project.', False
         import cortex_search as S
-        return S.open_pointer(root, str(args.get('pointer') or ''), int(args.get('context') or 1)), False
+        ctx = args.get('context')
+        return S.open_pointer(root, str(args.get('pointer') or ''), int(ctx if ctx is not None else 2)), False
     if name == 'memory_grep':
         if sw == 'read-off':
             return 'Memory reading is off for this project.', False
@@ -156,7 +159,9 @@ def call(name, args):
         if not pat:
             return 'memory_grep needs a pattern.', True
         import cortex_tools as T
-        return T.grep_archive(root, pat, max(0, min(15, int(args.get('context') or 3)))), False
+        ctx = args.get('context')
+        return T.grep_archive(root, pat, max(0, min(40, int(ctx if ctx is not None else 8))), chat=args.get('chat'),
+                              count=bool(args.get('count'))), False
     if name in ('memory_timeline', 'memory_brief'):
         if sw == 'read-off':
             return 'Memory reading is off for this project.', False

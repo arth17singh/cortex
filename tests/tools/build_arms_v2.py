@@ -27,7 +27,7 @@ V5_SKILL = Path.home() / '.claude' / 'skills' / 'cortex.v5-backup-2026-11-04'
 READ_ONLY = ['Bash(grep:*)', 'Bash(rg:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(sed -n:*)', 'Bash(cat:*)',
              'Bash(wc:*)', 'Bash(ls:*)', 'Bash(find:*)', 'Bash(cd:*)']
 TOOLS = ['mcp__cortex__memory_search', 'mcp__cortex__memory_open', 'mcp__cortex__memory_timeline',
-         'mcp__cortex__memory_brief']
+         'mcp__cortex__memory_brief', 'mcp__cortex__memory_grep']
 
 
 def settings(path, hooks=None, allow=(), env=None):
@@ -48,6 +48,29 @@ def code_only(src, dst):
     if md.exists():
         md.write_text(re.sub(r'\n?<!-- CORTEX:BEGIN.*?<!-- CORTEX:END -->\n?', '\n', md.read_text(encoding='utf-8'),
                              flags=re.S), encoding='utf-8')
+
+
+def assert_grep_sees_archive(arm, rel):
+    """Harness assertion: a word from the archive must grep non-empty through the same ugrep invocation Claude Code's
+    Bash `grep` uses (ignore files honoured). A v8 arm failed this silently: memory/chats/.gitignore hid every chat."""
+    d = Path(arm) / rel
+    files = sorted(d.glob('*.txt'))
+    if not files:
+        return
+    body = files[0].read_text(encoding='utf-8', errors='replace').split('\n', 2)[-1][:6000]   # skip the file header
+    words = [w for w in re.findall(r'[A-Za-z]{7,}', body) if w.lower() not in ('archive', 'redacted', 'transcript')]
+    if not words:
+        return
+    cc = os.environ.get('CLAUDE_CODE_EXECPATH') or str(Path.home() / '.local' / 'bin' / 'claude')
+    if not os.access(cc, os.X_OK):
+        print(f'  (grep assertion skipped: {cc} not found)')
+        return
+    r = subprocess.run(['zsh', '-c', f'ARGV0=ugrep "{cc}" -G --ignore-files --hidden -I --exclude-dir=.git -rn -i -c '
+                        f'"{words[0]}" {rel}/'], cwd=str(arm), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    hits = sum(int(x.rsplit(':', 1)[1]) for x in r.stdout.splitlines()                # count chat files only: an
+               if ':' in x and x.rsplit(':', 1)[0].endswith('.txt') and x.rsplit(':', 1)[1].isdigit())  # ignore file can match too
+    if hits == 0:
+        raise SystemExit(f'{arm}: Claude Code\'s grep finds nothing in {rel}/ ("{words[0]}"): an ignore file hides the archive')
 
 
 def stamp_code(arm, date):
@@ -89,6 +112,13 @@ def arm_grep(dst, project, notes, title):
 def arm_cortex(dst, project, skill, title, env):
     shutil.copytree(project, dst, symlinks=True)
     mem = dst / 'memory'
+    # what the skill under test does to an existing project on its next archive run (v9: drops the old
+    # memory/chats/.gitignore that hid the archive from Claude Code's grep); older skills are left as they were
+    arch = (skill / 'scripts' / 'cortex_archive.py').read_text(encoding='utf-8')
+    gi = mem / 'chats' / '.gitignore'
+    if 'OLD_MARK' in arch and gi.exists() and gi.read_text(encoding='utf-8', errors='replace').startswith(
+            '# chat archives stay local'):
+        gi.unlink()
     for p in mem.glob('log/backfill*'):
         p.unlink()
     shutil.copy(skill / 'reference' / 'rules.md', mem / 'RULES.md')
@@ -206,6 +236,10 @@ def main():
         build(d)
         if a.iso or a.budget:
             add_budget(d, a.budget, 'cortex' if name.startswith('cortex') else 'grep' if name == 'grep' else 'none')
+        if name.startswith('cortex'):
+            assert_grep_sees_archive(d, 'memory/chats')
+        elif name == 'grep':
+            assert_grep_sees_archive(d, 'chats')
         if a.code_date:
             stamp_code(d, a.code_date)
         n = sum(1 for p in d.rglob('*') if p.is_file())

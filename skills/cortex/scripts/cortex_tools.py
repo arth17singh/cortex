@@ -219,10 +219,11 @@ def _clip(line, rx, width=600):
     return ('…' if a else '') + line[a:a + width] + ('…' if a + width < len(line) else '')
 
 
-def grep_archive(root, pattern, context=3, max_windows=30, budget=9000, scope='all'):
+def grep_archive(root, pattern, context=8, max_windows=30, budget=9000, scope='all', chat=None, count=False):
     """Exact (case-insensitive regex; plain words if the pattern is not a valid regex) search over every archived chat
     and the curated notes, with `context` lines around each hit, newest chat blocks first, within `budget` characters.
-    It reads the files itself, so ignore files and harness grep wrappers cannot hide anything from it."""
+    It reads the files itself, so ignore files and harness grep wrappers cannot hide anything from it.
+    chat: only chats whose id starts with it (drill into one chat). count: matches per chat, no text (a cheap overview)."""
     root = Path(root)
     mem = root / 'memory'
     try:
@@ -230,10 +231,13 @@ def grep_archive(root, pattern, context=3, max_windows=30, budget=9000, scope='a
     except re.error:
         rx = re.compile(re.escape(pattern), re.I)
     files = sorted((mem / 'chats').glob('*.txt')) if scope in ('all', 'chats') else []
+    if chat:
+        files = [f for f in files if f.stem.startswith(str(chat).strip()[:8])]
+        scope = 'chats'
     if scope in ('all', 'notes'):
         files += [f for f in sorted(mem.rglob('*.md')) if not any(x in SKIP_PARTS for x in f.relative_to(mem).parts)
                   and f.name not in ('RULES.md', 'PROTOCOL.md', 'LEDGER.md')]
-    wins, total, nfiles = [], 0, 0
+    wins, total, nfiles, per = [], 0, 0, []
     for f in files:
         try:
             lines = f.read_text(encoding='utf-8', errors='replace').split('\n')
@@ -261,6 +265,16 @@ def grep_archive(root, pattern, context=3, max_windows=30, budget=9000, scope='a
             body = '\n'.join(('> ' if j == i else '  ') + _clip(lines[j], rx) for j in range(a, b) if lines[j].strip())
             wins.append((date if chat else '', label, body))
         nfiles += hit_file
+        if hit_file:
+            n_here = sum(1 for ln in lines if rx.search(ln))
+            dates = [t[1] for t, ln in zip(tags, lines) if t[1] and rx.search(ln)]
+            per.append((f.stem if chat or f.parent.name == 'chats' else f.relative_to(root).as_posix(), n_here,
+                        min(dates) if dates else '', max(dates) if dates else ''))
+    if count and total:
+        per.sort(key=lambda x: -x[1])
+        return (f'memory_grep "{pattern}": {total} matching lines in {nfiles} files (count mode):\n' +
+                '\n'.join(f'  {name}: {n} lines' + (f' · {a} .. {b}' if a else '') for name, n, a, b in per[:40]) +
+                '\n(Drill in with chat=<id> for the text.)')
     if not total:
         return (f'memory_grep "{pattern}": no line matches in {len(files)} files. Try other words (names, numbers, '
                 'synonyms), or memory_search, which matches meaning rather than exact words.')
@@ -286,7 +300,7 @@ def main():
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--all', action='store_true')
     ap.add_argument('--root')
-    ap.add_argument('--context', type=int, default=3)
+    ap.add_argument('--context', type=int, default=8)
     a = ap.parse_args()
     root = L.find_root(a.root, explicit=bool(a.root))
     if not root:
