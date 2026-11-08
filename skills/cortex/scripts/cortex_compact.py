@@ -37,6 +37,19 @@ KINDS = [
 CUE = re.compile(r'\b(?:decid|reject|instead|don\'?t|do not|must|never|always|chose|switch|revert|fix|broke|fail|error|'
                  r'wrong|actually|correct|prefer|keep|drop|remove|rename|final|exact)\w*', re.I)
 STOP = {'e.g', 'i.e', 'etc', 'http', 'https', 'true', 'false', 'null', 'none', 'todo'}
+# same masking as the chat archive (extract_transcript.py), plus credentials inside connection strings: pins come from
+# the raw transcript, so nothing secret may reach the pin text or its cache file
+SECRET = re.compile(r'AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w+'
+                    r'|xox[abpr]-[\w-]+|AIza[0-9A-Za-z_-]{35}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*'
+                    r'|(?i:(?:secret|passw(?:or)?d|token|api[_-]?key|access[_-]?key)\w*\s*[=:]\s*)\S+'
+                    r'|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}')
+CONN = re.compile(r'(://[^:/\s@]+:)[^@\s]+@')
+SKIP_MSG = ('<system-reminder>', '<task-notification>', 'Base directory for this skill', '<local-command')
+NOISE = ('/private/tmp/', '/tmp/', 'tool-results', '.claude/projects', 'shell-snapshots', '[redacted]')
+
+
+def red(s):
+    return SECRET.sub('[redacted]', CONN.sub(r'\1[redacted]@', s or ''))
 TAG = re.compile(r'^\[L(\d+) (\S+(?: \d\d:\d\d)?) ([A-Z]+)')
 
 
@@ -51,7 +64,7 @@ def specifics(text):
             v = next((g for g in m.groups() if g), None) if m.groups() else m.group(0)
             v = (v or m.group(0)).strip()
             n = norm(v)
-            if len(n) < 3 or n in STOP or n.isdigit() and len(n) < 3:
+            if len(n) < 3 or n in STOP or n.isdigit() and len(n) < 3 or any(x in v for x in NOISE):
                 continue
             out.append((kind, v, n, m.start()))
     return out
@@ -85,10 +98,13 @@ def dropped(blocks, summary):
                 it['context'] = ctx
     n = max(1, len(blocks))
     weight = {'path': 1.3, 'backtick': 1.2, 'number': 1.1, 'error': 1.2, 'quoted': 1.0, 'ident': 1.0, 'url': .9, 'hash': .6}
+    import os
+    wu, wc, wr, wn = (float(os.environ.get(k, d)) for k, d in (('CORTEX_PIN_USER', '1.35'), ('CORTEX_PIN_CUE', '1.25'),
+                                                               ('CORTEX_PIN_RECENCY', '1.0'), ('CORTEX_PIN_REPEAT', '0.5')))
     for it in items.values():
         rec = (it['pos'] + 1) / n
-        it['score'] = weight.get(it['kind'], 1.0) * (1 + .5 * min(it['count'], 6) / 6) * (.5 + rec) * \
-            (1.35 if it['user'] else 1.0) * (1.25 if it['cue'] else 1.0)
+        it['score'] = weight.get(it['kind'], 1.0) * (1 + wn * min(it['count'], 6) / 6) * (.5 + wr * rec) * \
+            (wu if it['user'] else 1.0) * (wc if it['cue'] else 1.0)
     return sorted(items.values(), key=lambda x: -x['score'])
 
 
@@ -118,7 +134,7 @@ def from_transcript(path, upto=None):
         return [], ''
     si = sums[-1]
     prev = sums[-2] if len(sums) > 1 else -1
-    summ = _text(json.loads(lines[si]))
+    summ = red(_text(json.loads(lines[si])))
     blocks = []
     for i in range(prev + 1, si):
         try:
@@ -127,9 +143,42 @@ def from_transcript(path, upto=None):
             continue
         if o.get('type') in ('user', 'assistant') and not o.get('isCompactSummary'):
             t = _text(o)
-            if t.strip():
-                blocks.append((i + 1, 'USER' if o['type'] == 'user' else 'ASSISTANT', t))
+            if t.strip() and not any(m in t[:400] for m in SKIP_MSG):
+                blocks.append((i + 1, 'USER' if o['type'] == 'user' else 'ASSISTANT', red(t)))
     return blocks, summ
+
+
+def session_pins(root, transcript_path, chat, blocked=(), budget=4000, cache_dir=None):
+    """The block the SessionStart hook (source "compact") injects: specifics the latest summary dropped, plus earlier
+    compactions' pins that this summary still lacks (a detail lost at compaction 1 is not in summary 2 either: only
+    ~21% of specifics carried by a summary survive the next one). Ledger skipped/paused ranges are never read."""
+    blocks, summ = from_transcript(transcript_path)
+    if not summ:
+        return ''
+    blocks = [b for b in blocks if not any(a <= b[0] <= z for a, z in blocked)]
+    items = dropped(blocks, summ)
+    cdir = Path(cache_dir) if cache_dir else Path(root) / 'memory' / '.cache' / 'pins'
+    cf = cdir / f'{chat}.json'
+    try:
+        prev = json.loads(cf.read_text(encoding='utf-8')) if cf.exists() else []
+    except (OSError, ValueError):
+        prev = []
+    s_norm, have = norm(summ), {norm(i['value']) for i in items}
+    for p in prev:
+        n = norm(p.get('value', ''))
+        if n and n not in s_norm and n not in have:
+            p['score'] = float(p.get('score', 1.0)) * .8          # older losses fade slowly unless they recur
+            items.append(p)
+            have.add(n)
+    items.sort(key=lambda x: -float(x.get('score', 0)))
+    try:
+        cdir.mkdir(parents=True, exist_ok=True)
+        keep = [{k: it.get(k) for k in ('value', 'kind', 'last', 'count', 'user', 'cue', 'context', 'score', 'pos')}
+                for it in items[:200]]
+        cf.write_text(json.dumps(keep, ensure_ascii=False), encoding='utf-8')
+    except OSError:
+        pass
+    return render(items, chat, budget)
 
 
 def _text(o):

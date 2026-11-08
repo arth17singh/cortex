@@ -546,6 +546,18 @@ def session_start(data, root):
                 if back:
                     lines.append(back)
                     v8_note = 're-anchored this chat\'s decisions'
+                state, rng = ledger_row(root, sid)
+                if state != 'excluded' and tp:          # v9: the specifics this summary dropped, with line pointers
+                    try:
+                        import cortex_compact as K
+                        import cortex_lib as L
+                        pins = K.session_pins(root, tp, sid[:8], L.blocked_ranges(rng, 10 ** 9),
+                                              budget=int(os.environ.get('CORTEX_PIN_BUDGET', '4000')))
+                        if pins:
+                            lines.append(pins)
+                            v8_note = (v8_note + ' · ' if v8_note else '') + 'pinned what the summary dropped'
+                    except Exception:
+                        pass
             else:                                         # catch me up: what changed since the last session here
                 mark = Path(tempfile.gettempdir()) / 'cortex-hook' / (re.sub(r'[^A-Za-z0-9]', '-', str(root))[-100:] + '.last')
                 try:
