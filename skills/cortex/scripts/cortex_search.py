@@ -311,6 +311,45 @@ STRIP_CHARS = int(os.environ.get('CORTEX_STRIP_CHARS', '1800'))
 STRIP_LINE = int(os.environ.get('CORTEX_STRIP_LINE', '240'))
 
 
+def line_strip_cover(root, R, groups, all_terms, whole, budget=STRIP_CHARS):
+    """#30: the best line for each named event first (event words, then full-question words, then idf), then the
+    normal full-question ranking; the full question keeps referents like "it" in play."""
+    q = [t for t in dict.fromkeys(all_terms) if t not in COMMON and len(t) > 2]
+    if not q:
+        return []
+    idf = {t: R.idf(t) for t in q}
+    rxq = re.compile('|'.join(sorted((re.escape(t) for t in q), key=len, reverse=True)))
+    heads = []
+    for ev in groups:
+        es = [t for t in dict.fromkeys(ev) if t not in COMMON and len(t) > 2]
+        if not es:
+            continue
+        rxe = re.compile('|'.join(sorted((re.escape(t) for t in es), key=len, reverse=True)))
+        best = None
+        for chat, rows in _archive_lines(root):
+            for n, low, raw in rows:
+                fe = set(rxe.findall(low))
+                if not fe or any(c == chat and a <= n <= b for c, a, b in whole):
+                    continue
+                fq = set(rxq.findall(low))
+                key = (len(fe), len(fq), sum(idf.get(t, 0) for t in fq))
+                if best is None or key > best[0]:
+                    best = (key, chat, n, raw)
+        if best:
+            heads.append({'chat': best[1], 'line': best[2], 'text': ' '.join(best[3].split())[:STRIP_LINE]})
+    out, used, seen = [], 0, set()
+    for x in heads + line_strip(root, R, all_terms, whole, budget):
+        if x['text'] in seen:
+            continue
+        cost = len(x['text']) + len(x['chat']) + 16
+        if used + cost > budget:
+            continue
+        seen.add(x['text'])
+        out.append(x)
+        used += cost
+    return out
+
+
 def line_strip_events(root, R, groups, whole, budget=STRIP_CHARS):
     """#29: one grep-style ranking per named event, interleaved round-robin, so every event gets its own lines."""
     per = [line_strip(root, R, ts, whole, budget) for ts in groups]
@@ -544,11 +583,16 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
         evidence = evidence_first(R, evidence, current + rejected, spans, L.tokens(' '.join(queries)), max_evidence)
     strip_mode = os.environ.get('CORTEX_STRIP', '0')
     events = []
-    if strip_mode != '0' and os.environ.get('CORTEX_STRIP_EVENTS') == '1':
+    if strip_mode != '0' and os.environ.get('CORTEX_STRIP_EVENTS') in ('1', 'cover'):
         import cortex_decomp as D
         events = D.decompose(query)
     whole = [(e['chat'], e['line'], e['line_to']) for e in evidence if e.get('full')]
-    strip = line_strip_events(root, R, [L.tokens(x) for x in events], whole,
+    sbudget = STRIP_CHARS * (2 if os.environ.get('CORTEX_STRIP_REFILL') == '1' else 1)
+    if len(events) >= 2 and os.environ.get('CORTEX_STRIP_EVENTS') == 'cover':
+        strip = line_strip_cover(root, R, [L.tokens(x) for x in events], all_terms, whole, sbudget)
+    else:
+        strip = None
+    strip = strip if strip is not None else line_strip_events(root, R, [L.tokens(x) for x in events], whole,
                               STRIP_CHARS * (2 if os.environ.get('CORTEX_STRIP_REFILL') == '1' else 1)) if len(events) >= 2 else \
         line_strip(root, R, all_terms, [(e['chat'], e['line'], e['line_to']) for e in evidence if e.get('full')],
                        budget=int(os.environ.get('CORTEX_STRIP_STRONG', '3600')) if strip_mode == 'switch' else
