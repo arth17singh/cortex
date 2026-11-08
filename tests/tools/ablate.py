@@ -100,8 +100,8 @@ def worker(a):
             continue
         alts = logged_alts(alt_dirs)
         split = os.environ.get('ABLATE_SPLIT')
-        if split and root is None:
-            continue                                          # #22: LongMemEval has no cross-question reuse
+        if (split or os.environ.get('ABLATE_NO_LME')) and root is None:
+            continue                                          # #19/#22: no keys for LongMemEval projects
         for q in json.load(open(qfile)):
             refs = q.get('refs') or []
             if not refs:

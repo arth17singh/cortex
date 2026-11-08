@@ -53,6 +53,7 @@ def main():
     ap.add_argument('--limit', type=int)
     ap.add_argument('--batch', type=int, default=32)
     ap.add_argument('--questions', help='only the projects of these question ids (e.g. questions-dev100.json)')
+    ap.add_argument('--shard', default='', help='i/n: embed only every n-th text starting at i (parallel workers)')
     a = ap.parse_args()
     if not (a.count or a.run):
         sys.exit('give --count or --run')
@@ -77,10 +78,13 @@ def main():
                       'saved_by_sharing': total - len(unique), 'unique_chars': sum(len(t) for t in unique.values())}))
     if a.count:
         return
-    cache = sqlite3.connect(data / f'embed-cache-{a.model.replace(":", "_").replace("/", "_")}.sqlite')
+    cache = sqlite3.connect(data / f'embed-cache-{a.model.replace(":", "_").replace("/", "_")}.sqlite', timeout=120)
     cache.execute('CREATE TABLE IF NOT EXISTS v(h TEXT PRIMARY KEY, v BLOB)')
     have = {h for (h,) in cache.execute('SELECT h FROM v')}
     todo = [(h, t) for h, t in unique.items() if h not in have][:a.limit]
+    if a.shard:
+        si, sn = (int(x) for x in a.shard.split('/'))
+        todo = [x for k, x in enumerate(todo) if k % sn == si]
     t0 = time.time()
     for i in range(0, len(todo), a.batch):
         part = todo[i:i + a.batch]
@@ -91,7 +95,7 @@ def main():
             print(f'{i + len(part)}/{len(todo)} ({(i + len(part)) / max(1e-9, time.time() - t0):.1f}/s)', flush=True)
     vec = dict(cache.execute('SELECT h, v FROM v'))
     for p, items in per_project.items():
-        conn = sqlite3.connect(p / 'memory' / '.cache' / 'index.sqlite')
+        conn = sqlite3.connect(p / 'memory' / '.cache' / 'index.sqlite', timeout=120)
         X.ensure_table(conn)
         with conn:
             conn.executemany('INSERT OR REPLACE INTO vec(did, model, v) VALUES (?,?,?)',

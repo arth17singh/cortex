@@ -69,7 +69,7 @@
   <header class="space-y-4">
     <div class="flex flex-wrap items-center gap-2 text-xs">
       <span class="badge badge-soft badge-primary">Living page</span>
-      <span class="opacity-70">Updated 2026-11-08 · CORTEX v9 in development (branch v8, after commit 79e1a58) · fresh test sets not yet run</span>
+      <span class="opacity-70">Updated 2026-11-08 02:35 · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
     </div>
     <h1 class="text-3xl sm:text-4xl font-bold leading-tight">Can a memory system beat an agent that just greps the chat history?</h1>
     <p class="text-base-content/80 max-w-3xl">The core conclusions from the literature review (334 works) and our own tests, the current CORTEX features and how
@@ -124,8 +124,8 @@
       </div></div>
       <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
         <div class="stat-title whitespace-normal">Lost details recovered after compaction</div>
-        <div class="stat-value text-3xl">.532</div>
-        <div class="stat-desc whitespace-normal">repair pins at ~1k tokens · summary alone 0 · random order .253 · dev</div>
+        <div class="stat-value text-3xl">.444</div>
+        <div class="stat-desc whitespace-normal">pins at ~1k tokens, judge-verified (40/90) · old substring metric said .552 · summary alone 0 · dev</div>
       </div></div>
     </div>
   </section>
@@ -308,6 +308,10 @@
             <td>Shows the top passages whole, each record's source passage, and the next turn; records capped</td>
             <td>More evidence text in the same budget, so fewer extra reads</td>
             <td><span class="badge badge-soft badge-info badge-sm">dev</span> +0.077 [+0.059, +0.098] evidence seen vs the v8 pack · kept</td></tr>
+          <tr id="f-strip"><td class="font-semibold">Leftover-budget grep strip <span class="badge badge-ghost badge-xs">v9 candidate</span></td>
+            <td>When the pack leaves budget unused, fill it with archive lines ranked the way grep ranks them (most question words), each with its pointer</td>
+            <td>Brings grep's lexical strength inside the memory tool without displacing passages</td>
+            <td><span class="badge badge-soft badge-info badge-sm">dev · keyword</span> LongMemEval .649 → .772; beats filling the same budget with more passages by +0.109 [+0.062, +0.161]; hybrid decision pending</td></tr>
           <tr id="f-dates"><td class="font-semibold">Dates on evidence <span class="badge badge-ghost badge-xs">v9</span></td>
             <td>Every evidence pointer carries its date</td>
             <td>Grep lines carry no dates, so "what is current?" needs extra reads</td>
@@ -331,7 +335,7 @@
           <tr id="f-compact"><td class="font-semibold">Loss-aware compaction <span class="badge badge-ghost badge-xs">v9</span></td>
             <td>PreCompact hook tells the summarizer which specifics to keep; after compaction, SessionStart re-shows the specifics it dropped (≤ 4k chars, line pointers), carried across later compactions</td>
             <td>Grep can't know what was lost</td>
-            <td><span class="badge badge-soft badge-info badge-sm">dev</span> .532 of needed-and-lost details vs 0 (summary) and .253 (random) · answers pending</td></tr>
+            <td><span class="badge badge-soft badge-info badge-sm">dev</span> .444 of judge-verified needed-and-lost details (40/90) vs 0 (summary) · answers pending</td></tr>
           <tr id="f-reanchor"><td class="font-semibold">Compaction re-anchor</td>
             <td>Re-injects this chat's decisions, rejections and open items after compaction</td>
             <td>Same blind spot as above</td>
@@ -391,6 +395,14 @@
         <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">More context can hurt</h3><span class="badge lit-badge badge-sm">literature</span></div>
         <p class="text-sm">Irrelevant memory alone cost 0.7–3.4 points (VibeMemBench). An LLM-written context file lowered Claude Code from 73.2% to 65.2% on CTXbench (developer-written 70.3%). Focused ~300-token prompts beat ~113k-token ones for every model tested.</p>
       </div></div>
+      <div class="card bg-base-200 border border-primary/40"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Lexical lines and semantic passages are complementary</h3><span class="badge badge-soft badge-info badge-sm">dev · keyword</span></div>
+        <p class="text-sm">Grep's line ranking wins on lexical questions (LongMemEval .811 vs .649) and collapses on low-overlap ones (.03–.10). Putting grep-ranked lines into the budget CORTEX's pack leaves unused closes most of the lexical gap (.772–.793) without touching the semantic lead. Grep still shows more of the exact evidence text on LongMemEval (strict metric −0.075), so "beats grep" is not claimed.</p>
+      </div></div>
+      <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
+        <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Add evidence in its own slot; fusing noisy rankings costs</h3><span class="badge badge-outline badge-sm">heuristic</span></div>
+        <p class="text-sm">Every idea that fused an extra ranked list into the main ranking at full weight lost (line view, second pass, query keys), and a placebo list alone cost −0.052. The one positive idea adds a separate slot and displaces nothing. Treated as a design heuristic from one night, not a law.</p>
+      </div></div>
       <div class="card bg-base-200 border border-base-content/10 md:col-span-2"><div class="card-body p-4 gap-1">
         <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">The only production A/B for coding memory checks memories before using them</h3><span class="badge lit-badge badge-sm">literature · vendor</span></div>
         <p class="text-sm">GitHub Copilot's memory re-checks each memory's code citations before use: PR merge rate 90% vs 83% without memory.</p>
@@ -440,8 +452,7 @@
       </div></div>
       <div class="card bg-base-200 border border-base-content/10"><div class="card-body p-4 gap-1">
         <div class="flex items-center justify-between gap-2"><h3 class="font-semibold">Pins recover half of what was needed</h3><span class="badge badge-soft badge-info badge-sm">dev metric</span></div>
-        <p class="text-sm">On 48 real compactions outside the test set: <b>.532</b> of the dropped details that the work used again were in the pins (random order .253, newest-first .506, summary alone 0).
-          <span class="opacity-75">Matching is being corrected: substring matching wrongly counts ~14 of 298 details as kept; paraphrases are being checked with an independent judge.</span></p>
+        <p class="text-sm">On real compactions outside the test set, with "lost" verified by two independent judges (Haiku and Sonnet agree on 219 of 279 details): pins recover <b>.444</b> (40 of 90) of the lost details the work used again; the old substring metric said .552. <span class="opacity-75">Substring matching mostly over-credits the summary (12.9% of its "kept" were lost); it rarely misses paraphrases (1.4%).</span></p>
       </div></div>
     </div>
     <p class="text-sm opacity-80 max-w-3xl">Not yet shown: whether pins improve answers (the 199-question compaction test runs after the v9 freeze), and the effect of the steer, which only new compactions can show.</p>
@@ -479,6 +490,7 @@
         </tbody>
       </table>
     </div>
+    <div class="alert alert-soft alert-warning text-sm"><span><b>Vendor scores are not comparable.</b> "95% on LongMemEval" claims (e.g. Sibyl Labs) are on the Oracle variant, where only the evidence sessions are given and GPT-4o with no memory system scores 87%; on the standard S variant GPT-4o scores 61%. Other 90–97% vendor numbers change by 10+ points with the reader model, and none has an independent re-run on a shared harness.</span></div>
     <div class="alert alert-soft alert-info text-sm"><span><b>Harness artefacts changed results several times</b>: primers leaking into one arm only, a self-test replacing answers, false staleness flags from copied file dates, tool schemas loaded too late, a silent fall-back from embeddings to keywords, and the dead grep. Each was found, fixed and re-run.</span></div>
   </section>
 
@@ -545,10 +557,19 @@
           <tr><td>3</td><td>Line-level view fused into ranking</td><td>−0.014 [−0.036, +0.007]; D-bb literal −0.112, graph −0.048; +72 ms</td><td><span class="badge badge-soft badge-error badge-sm">drop</span></td></tr>
           <tr><td>9</td><td>Gated second search pass</td><td>−0.011 [−0.022, −0.002]; D-hack −0.087; 2× latency</td><td><span class="badge badge-soft badge-error badge-sm">drop</span></td></tr>
           <tr><td>1</td><td>Dead-grep fix + <code>memory_grep</code> + explicit-path rules</td><td>agent behaviour: needs an answer run</td><td><span class="badge badge-soft badge-warning badge-sm">stage 2 pending</span></td></tr>
+          <tr><td>15d</td><td>Leftover-budget grep strip (keyword, exploratory)</td><td>pooled +0.041 [+0.025, +0.059]; LongMemEval +0.144; vs passage-fill control +0.109 [+0.062, +0.161]; no other set changes</td><td><span class="badge badge-soft badge-info badge-sm">hybrid decides</span></td></tr>
+          <tr><td>15</td><td>Strip after the top passages (keyword)</td><td>pooled +0.030; LongMemEval +0.146; D-hack −0.037, D-bb −0.035 (displaces passages)</td><td><span class="badge badge-soft badge-warning badge-sm">regressions</span></td></tr>
+          <tr><td>23</td><td>Regime switch: grep lines first on strong lexical matches (keyword)</td><td>vs 15d: pooled +0.002 [−0.007, +0.013]; D-bb literal −0.025, relational −0.019</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
+          <tr><td>22</td><td>Query-association keys (ACE-style learning from answered questions; held-out half)</td><td>−0.021 [−0.059, +0.016]; placebo −0.052; real − placebo +0.031 [−0.010, +0.072]</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
+          <tr><td>16</td><td>At most 2 passages per chat (keyword)</td><td>pooled −0.006; no effect on LongMemEval (cap never binds); D-hack −0.016</td><td><span class="badge badge-soft badge-warning badge-sm">no gain</span></td></tr>
+          <tr><td>17</td><td>Split multi-event questions into sub-queries (keyword)</td><td>pooled −0.007; LongMemEval −0.016</td><td><span class="badge badge-soft badge-warning badge-sm">no gain</span></td></tr>
+          <tr><td>20</td><td>Current-state / "as of" date re-rank (keyword)</td><td>pooled −0.005 [−0.011, −0.0002]</td><td><span class="badge badge-soft badge-error badge-sm">negative</span></td></tr>
+          <tr><td>21</td><td>Show less when the match is strong (keyword)</td><td>pooled −0.009 [−0.018, −0.003] at −8% chars</td><td><span class="badge badge-soft badge-error badge-sm">negative</span></td></tr>
+          <tr><td>14</td><td>Whole-token matcher for "did the summary keep this detail"</td><td>vs judge gold (219): false keeps 19 → 13, false drops 1 → 3; pre-registered rule required fewer false drops</td><td><span class="badge badge-soft badge-error badge-sm">not kept</span></td></tr>
         </tbody>
       </table>
     </div>
-    <p class="text-xs opacity-70">All stage-1 results so far are keyword-only; the hybrid (embeddings) re-check of the accepted bundle is queued.</p>
+    <p class="text-xs opacity-70">Overnight rows are keyword-mode and exploratory; the decisive hybrid run (keyword + embeddings) has one pre-registered primary comparison (leftover strip vs the bundle, with a regression veto and the passage-fill control).</p>
   </section>
 
   <!-- ============ OPEN ============ -->
@@ -560,7 +581,8 @@
       <li>Proactive effects below ~20 points: the 27-task set is too small; 100–160 tasks are needed.</li>
       <li>Whether LLM-written keys only flatter LLM-written questions: report key/question word overlap; confirm on test400 and real prompts.</li>
       <li>LongMemEval-S, all four arms judge-free (grep, keyword, embeddings, hybrid), v8 vs v9: waiting for the passage embeddings (~4 h).</li>
-      <li>The pin metric's matcher: substring matching is being replaced with whole-token + equivalent-form matching, checked by an independent judge.</li>
+      <li>Whether the leftover strip survives the decisive hybrid run and, later, the fresh LongMemEval test400 split; and whether it helps an agent that iterates (offline grep-ranked lines are a one-pass proxy).</li>
+      <li>Question keys written by Haiku (#19) for the three dev archives: generated overnight, scoring pending.</li>
     </ul>
   </section>
 
@@ -568,6 +590,8 @@
   <section id="updates" class="space-y-3">
     <h2 class="text-xl font-bold">Updates log</h2>
     <ul class="timeline timeline-vertical timeline-compact">
+      <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
+        <div class="timeline-end timeline-box text-sm"><b>2026-11-08 02:35</b> · Overnight keyword-mode results: leftover grep strip (+0.109 over a passage-fill control on LongMemEval), five ideas null or negative, query keys and regime switch inconclusive; pin metric corrected to .444 with judge-verified labels; vendor-claims and ACE research added. Decisive hybrid run pending.</div></li>
       <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
         <div class="timeline-end timeline-box text-sm"><b>2026-11-08</b> · Page created from the research report, the findings record and the v9 ledger. Pin-ranking tuning added (#13). Matcher audit: substring matching wrongly keeps ~14 of 298 dev details.</div></li>
     </ul>
