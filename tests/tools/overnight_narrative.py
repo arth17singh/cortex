@@ -133,6 +133,29 @@ def msm(run, cfg):
     return sum(vals) / len(vals)
 
 
+def lme_hybrid_by_category(K):
+    """LongMemEval dev by question type, hybrid: bundle, best (+3,000 cap), mixed cut, grep-ranked (from the rows)."""
+    import collections
+    base = _REPO_DIR / 'tests' / 'results' / 'ablation'
+    def rows(run, cfg):
+        return {r['id']: r for r in _json_mod.load(open(base / run / f'{cfg}.rows.json')) if r['set'] == 'LME-dev100'}
+    try:
+        b, best, mix, gr = rows('hybrid', 'v9b-hyb'), rows('strip3000', 'v9b-hyb+best+strip3000'), rows('top600', 'v9b-hyb+best+strip3000+top600'), rows('hybrid', 'grep-ranked')
+    except (OSError, ValueError):
+        return '<p>INCOMPLETE</p>'
+    by = collections.defaultdict(list)
+    for i in b:
+        if i in best and i in mix and i in gr:
+            by[b[i]['cat']].append(i)
+    out = []
+    for c, ids in sorted(by.items(), key=lambda x: -len(x[1])):
+        m = lambda R, k: sum(R[i][k] for i in ids) / len(ids)
+        out.append([E(c), str(len(ids)), f"{m(b, 'seen'):.3f}", f"{m(best, 'seen'):.3f}", f"{m(mix, 'seen'):.3f}", f"{m(gr, 'seen'):.3f}",
+                    f"{m(mix, 'strict'):.3f}", f"{m(gr, 'strict'):.3f}"])
+    return K.table(['LongMemEval question type (hybrid)', 'n', 'bundle', 'best', 'best + mixed cut', 'grep', 'strict: mixed cut', 'strict: grep'],
+                   out, num_cols=(1, 2, 3, 4, 5, 6, 7))
+
+
 def section(id_, title, lead, body):
     return f'<section id="{id_}"><h2>{E(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else '') + body + '</section>'
 
@@ -636,7 +659,9 @@ def conclusions_page(d, K, B):
     if bst and 'v9b-hyb+best' in bst:
         hy_rows.insert(5, ['<b>best combined</b>: + strip, refill, dense weight 2', num(g(bst, 'v9b-hyb+best')), num(g(bst, 'v9b-hyb+best', 'LME-dev100')),
                            num(g(bst, 'v9b-hyb+best', 'D-shop')), num(g(bst, 'v9b-hyb+best', 'D-hack')), ci_txt(dci(bst, 'v9b-hyb+best'))])
-    b.append(section('lme', 'LongMemEval-S dev100: all arms, judge-free', 'Question text only, packs as rendered (no truncation); 100 dev questions; the 400-question test split was not touched.', lme_table(d, K)))
+    b.append(section('lme', 'LongMemEval-S dev100: all arms, judge-free', 'Question text only, packs as rendered (no truncation); 100 dev questions; the 400-question test split was not touched.',
+                     lme_table(d, K) + '<h3>Where grep still leads (8,000-char referee, by question type)</h3>' + lme_hybrid_by_category(K)
+                     + '<p>The best configuration now matches or beats grep on every LongMemEval question type except temporal reasoning, where questions name two or three separate events and grep\'s line ranking surfaces each event\'s line; that is the next research target (rule-based decomposition, #17, did not solve it).</p>'))
     b.append(section('hybrid', 'Decisive run: keyword + local embeddings (hybrid)',
                      'The shipped search mode. Δ vs the v9 bundle in hybrid mode, paired bootstrap 95% CI, same 8,000-character budget.',
                      K.table(['Method', 'Pooled', 'LongMemEval', 'D-shop', 'D-hack', 'Δ pooled vs bundle'], hy_rows, num_cols=(1, 2, 3, 4, 5))
