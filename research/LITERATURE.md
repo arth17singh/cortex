@@ -1801,6 +1801,24 @@ Compiled 2026-11-07 from the project's research notes (research_notes/ and repor
   - Our per-chat cap (#16) is a crude, parameter-light relative of MMR: novelty measured by "same chat" instead of text similarity; CORTEX already drops near-duplicate passages (token overlap >= .8).
 - **Use in our paper:** method we build on (diversity in the evidence pack)
 
+**[decomprag2025] Question decomposition for retrieval-augmented generation.** Authors not verified. arXiv 2507.00355, 2025. https://arxiv.org/abs/2507.00355
+- **What it is:** LLM decomposition of multi-hop questions into sub-questions, retrieval per sub-question, then merge and rerank.
+- **Key findings:**
+  - Reported MRR@10 +36.7% overall, but decomposition alone adds only about +4.4 points Hits@4; the merge-and-rerank step carries most of the gain (secondary-only, verify before citing).
+- **Evidence level:** secondary-only
+- **What we learned for CORTEX:**
+  - Matches our failures: rule-based decomposition fused into the ranking (#17) and per-event strips (#29) lose referents; keeping the full question as the base list and only guaranteeing per-event coverage (xQuAD-style) is the next design.
+- **Use in our paper:** related work (decomposition for multi-event questions)
+
+**[santos2010xquad] xQuAD: explicit query aspect diversification.** Santos, Macdonald and Ounis. WWW 2010 (metadata not re-verified in this session).
+- **What it is:** Classic search-result diversification that re-ranks a base list so each explicit sub-aspect of the query is covered, weighted by aspect importance.
+- **Key findings:**
+  - Not re-read; cited for the method only.
+- **Evidence level:** foundational method (metadata to verify before citing)
+- **What we learned for CORTEX:**
+  - The retrieval-side answer to multi-event questions: guarantee each named event a share of the strip while keeping the full-question ranking (referents intact).
+- **Use in our paper:** method we build on (proposed #30)
+
 ## 4. Write-time consolidation (keys, segmentation, summaries, reflection)
 
 **[lin2025sleeptime] Sleep-time compute: beyond inference scaling at test-time.** Lin et al. (co-authors from Letta). arXiv 2504.13171, Apr 2025. https://arxiv.org/html/2504.13171
