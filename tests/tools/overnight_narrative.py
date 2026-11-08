@@ -53,6 +53,29 @@ def paired(run, a, b, n=4000, seed=0):
     return (sum(xs) / len(xs), bs[int(.025 * n)], bs[int(.975 * n)])
 
 
+def lme_by_category(K):
+    """LongMemEval dev evidence seen by question type: bundle, + leftover strip, grep-ranked (keyword rows)."""
+    import collections
+    base = _REPO_DIR / 'tests' / 'results' / 'ablation'
+    try:
+        b = {r['id']: r for r in _json_mod.load(open(base / 'switch-kw' / 'v9b-kw.rows.json')) if r['set'] == 'LME-dev100'}
+        f = {r['id']: r for r in _json_mod.load(open(base / 'switch-kw' / 'v9b-kw+strip-fill.rows.json')) if r['set'] == 'LME-dev100'}
+        g = {r['id']: r for r in _json_mod.load(open(base / 'kw2' / 'grep-ranked.rows.json')) if r['set'] == 'LME-dev100'}
+    except (OSError, ValueError):
+        return '<p>INCOMPLETE</p>'
+    by = collections.defaultdict(list)
+    for i in b:
+        if i in f and i in g:
+            by[b[i]['cat']].append(i)
+    rows = []
+    for c, ids in sorted(by.items(), key=lambda x: -len(x[1])):
+        m = lambda R, k: sum(R[i][k] for i in ids) / len(ids)
+        rows.append([E(c), str(len(ids)), f"{m(b, 'seen'):.3f}", f"{m(f, 'seen'):.3f}", f"{m(g, 'seen'):.3f}",
+                     f"{m(b, 'strict'):.3f}", f"{m(f, 'strict'):.3f}", f"{m(g, 'strict'):.3f}"])
+    return K.table(['LongMemEval question type', 'n', 'bundle', '+ strip', 'grep', 'strict: bundle', 'strict: + strip', 'strict: grep'],
+                   rows, num_cols=(1, 2, 3, 4, 5, 6, 7))
+
+
 def section(id_, title, lead, body):
     return f'<section id="{id_}"><h2>{E(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else '') + body + '</section>'
 
@@ -462,7 +485,8 @@ def conclusions_page(d, K, B):
         ['Dates on pointers (accepted 2026-11-07)', '±0.000 (capability for current-state reasoning)', 'keyword referee'],
         ['Leftover-budget grep strip (candidate)', f"{ci_txt(neg(dci(d['runs'].get('switch-kw'), 'v9b-kw')))} pooled; LongMemEval {ci_txt(neg(dci(d['runs'].get('switch-kw'), 'v9b-kw', 'LME-dev100')))}", 'keyword referee; decisive hybrid: ' + status.upper()],
     ])))
-    b.append(section('why', 'Why the leftover strip worked', '', bullets([
+    b.append(section('why', 'Why the leftover strip worked', 'Keyword mode, LongMemEval-S dev, by question type (from the per-question rows):', lme_by_category(K) + bullets([
+        'It helps every question type except single-session-assistant, where answers sit in long assistant turns that passages already show whole (there CORTEX beats grep).',
         'Unit granularity: an evidence line is the unit the question\'s words land in; a 600-char window of a long passage often misses it. Finer retrieval units beat passages in prior work too (Dense X Retrieval).',
         'It uses budget that was idle: LongMemEval packs averaged ~5.8k of 8k characters, so nothing the pack already showed was removed; on full packs the strip adds nothing and costs nothing.',
         'It is not just more text: the same budget filled with more passages moved LongMemEval by about one point; the strip moved it by about eleven.',

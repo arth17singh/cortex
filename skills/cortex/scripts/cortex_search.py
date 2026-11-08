@@ -625,6 +625,9 @@ def render(p):
         if p.get('strip_mode') == 'fill':                  # #15d: grep-ranked lines only into budget the pack left unused
             budget = int(os.environ.get('CORTEX_PACK_BUDGET', '8000'))
             used = sum(len(x) + 1 for x in out) + 420      # + the two footer lines below
+            if os.environ.get('CORTEX_STRIP_DEDUPE') == '1':   # #15f: skip lines the pack already shows
+                shown = ' '.join(' '.join(x.split()).lower() for x in out)
+                strip = strip[:1] + [l for l in strip[1:] if ' '.join(l.split(': ', 1)[-1].split()).lower()[:60] not in shown]
             keep = []
             for line in strip:
                 if used + len(line) + 1 > budget:
