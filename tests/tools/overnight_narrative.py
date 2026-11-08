@@ -76,6 +76,25 @@ def lme_by_category(K):
                    rows, num_cols=(1, 2, 3, 4, 5, 6, 7))
 
 
+def lme_table(d, K):
+    L = d.get('lme4') or {}
+    order = [('grep:ranked@6000', 'v8-kw'), ('grep:ranked@9000', 'v8-kw'), ('grep:rarest-3', 'v8-kw'), ('grep:all-words', 'v8-kw'),
+             ('v8 keyword', 'v8-kw'), ('v8 hybrid', 'v8-hyb'), ('v8 embeddings', 'v8-emb'), ('v9 keyword', 'v9-kw'),
+             ('v9 hybrid', 'v9-hyb'), ('v9 embeddings', 'v9-emb'), ('v9 hybrid + leftover strip', 'v9-hyb-strip'),
+             ('best combined (strip, refill, dense weight 2)', 'v9-best')]
+    rows = []
+    for name, label in order:
+        r = L.get(label)
+        if not r:
+            rows.append([E(name), 'INCOMPLETE', '', '', ''])
+            continue
+        res = r['results']
+        key = name if name.startswith('grep') else next(iter(k for k in res if not k.startswith('grep')), None)
+        a = (res.get(key) or {}).get('ALL')
+        rows.append([E(name)] + ([f"{a['evidence_seen']:.3f}", f"{a['recall2']:.3f}", f"{a['any2']:.3f}", f"{a['chars_mean']:,.0f}"] if a else ['INCOMPLETE', '', '', '']))
+    return K.table(['Method', 'Evidence seen', 'Recall (±2 lines)', 'Any evidence (±2)', 'Chars'], rows, num_cols=(1, 2, 3, 4))
+
+
 def section(id_, title, lead, body):
     return f'<section id="{id_}"><h2>{E(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else '') + body + '</section>'
 
@@ -404,7 +423,8 @@ def work_page(d, K, B):
     pf = load_pfill()
     runs_html += f'<details><summary>Passage-fill control — <code>pfill-kw</code></summary>{B.results_table(pf, "v9b-kw-pfill", list(pf) if pf else [])}</details>'
     body.append(section('results', 'Results', 'Δ is always config minus its comparison, per question, then averaged; positive = more cited evidence visible.',
-                        forest_all(d, K) + per_set_bars(d, K, 'Evidence seen per development set (keyword mode, 8,000 chars)') + runs_html))
+                        forest_all(d, K) + per_set_bars(d, K, 'Evidence seen per development set (keyword mode, 8,000 chars)')
+                        + '<h3>LongMemEval-S dev100, all arms (judge-free)</h3>' + lme_table(d, K) + runs_html))
     vrows = ''.join(f'<li>{"✓" if ok else "✕"} {E(t)}</li>' for t, ok in checks) if status != 'incomplete' else f'<li>{E(checks[0])}</li>'
     body.append(section('decisions', 'Decisions', 'Exploratory ledger reading for every idea, and the decisive verdict for the one pre-registered primary comparison.',
                         ledger_table(d, K) + card('Decisive hybrid comparison: v9 bundle + leftover strip vs v9 bundle', f'<ul>{vrows}</ul>', K.badge(status))))
@@ -486,7 +506,7 @@ def conclusions_page(d, K, B):
     F = facts(d)
     status, checks, nums = hybrid_verdict(d)
     pins = F['pins']
-    nav = [('findings', 'Findings'), ('summary', 'Summary'), ('best', 'Best configuration'), ('vsgrep', 'vs grep'), ('hybrid', 'Hybrid run'),
+    nav = [('findings', 'Findings'), ('summary', 'Summary'), ('best', 'Best configuration'), ('vsgrep', 'vs grep'), ('lme', 'LongMemEval'), ('hybrid', 'Hybrid run'),
            ('contrib', 'Contributions'), ('why', 'Why it worked'), ('failed', 'Why others failed'),
            ('interact', 'Interactions'), ('cost', 'Costs'), ('arch', 'Architecture'), ('lit', 'Literature'),
            ('insights', 'Insights'), ('reliability', 'Reliability'), ('limits', 'What is not shown'),
@@ -542,6 +562,7 @@ def conclusions_page(d, K, B):
     if bst and 'v9b-hyb+best' in bst:
         hy_rows.insert(5, ['<b>best combined</b>: + strip, refill, dense weight 2', num(g(bst, 'v9b-hyb+best')), num(g(bst, 'v9b-hyb+best', 'LME-dev100')),
                            num(g(bst, 'v9b-hyb+best', 'D-shop')), num(g(bst, 'v9b-hyb+best', 'D-hack')), ci_txt(dci(bst, 'v9b-hyb+best'))])
+    b.append(section('lme', 'LongMemEval-S dev100: all arms, judge-free', 'Question text only, packs as rendered (no truncation); 100 dev questions; the 400-question test split was not touched.', lme_table(d, K)))
     b.append(section('hybrid', 'Decisive run: keyword + local embeddings (hybrid)',
                      'The shipped search mode. Δ vs the v9 bundle in hybrid mode, paired bootstrap 95% CI, same 8,000-character budget.',
                      K.table(['Method', 'Pooled', 'LongMemEval', 'D-shop', 'D-hack', 'Δ pooled vs bundle'], hy_rows, num_cols=(1, 2, 3, 4, 5))
