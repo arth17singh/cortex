@@ -11,6 +11,8 @@ work that can be re-run on standard datasets and written up as peer-reviewed pap
 | [FINDINGS.md](FINDINGS.md) | The claims that survived, each with its evidence and its limits; negative results included |
 | [OPEN-PROBLEMS.md](OPEN-PROBLEMS.md) | What we don't know yet and the hypotheses queued to test |
 | [PAPER.md](PAPER.md) | Paper outline: contributions, related work, method, experiments, threats to validity |
+| [LITERATURE.md](LITERATURE.md) | Every paper and serious source we read: citation, key findings with numbers, evidence level, what we learned, how it is used in our paper; positioning and the 15 most important works |
+| [references.bib](references.bib) | BibTeX for every entry in LITERATURE.md |
 | `results/` | Aggregate numbers per experiment (CSV/JSON; no question text, no private content) |
 
 Rules for this folder:
@@ -18,6 +20,8 @@ Rules for this folder:
   `tests/eval-data/` and `tests/results/` (git-ignored) on the researcher's machine.
 - Every number links to the experiment that produced it, the commit it ran at, and its sample size and interval.
 - Negative and null results are recorded with the same care as wins.
+- Every paper or source read gets an entry in LITERATURE.md and references.bib in the same session; numbers taken only
+  from abstracts or search summaries are marked "secondary-only, verify before citing".
 - A result counts as a finding only if its 95% interval excludes zero, it was measured on a set not used to tune the
   system, and the judge's error rate on that set is reported.
 
