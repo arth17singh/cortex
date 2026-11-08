@@ -586,6 +586,11 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
     if strip_mode != '0' and os.environ.get('CORTEX_STRIP_EVENTS') in ('1', 'cover'):
         import cortex_decomp as D
         events = D.decompose(query)
+    me_room = int(os.environ.get('CORTEX_STRIP_ME', '0') or 0)   # #33: multi-event questions get line room
+    me_fire = False
+    if me_room and strip_mode == 'fill' and not events:
+        import cortex_decomp as D
+        me_fire = len(D.decompose(query)) >= 2
     whole = [(e['chat'], e['line'], e['line_to']) for e in evidence if e.get('full')]
     sbudget = STRIP_CHARS * (2 if os.environ.get('CORTEX_STRIP_REFILL') == '1' else 1)
     if len(events) >= 2 and os.environ.get('CORTEX_STRIP_EVENTS') == 'cover':
@@ -598,6 +603,9 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
                        budget=int(os.environ.get('CORTEX_STRIP_STRONG', '3600')) if strip_mode == 'switch' else
                        STRIP_CHARS * (2 if os.environ.get('CORTEX_STRIP_REFILL') == '1' else 1)) \
         if strip_mode in ('mid', 'end', 'fill', 'switch') else []
+    if me_fire:                       # #33: >= 2 named events: up to CORTEX_STRIP_ME chars of lines right after the
+        strip = line_strip(root, R, all_terms, whole, budget=me_room)   # passages shown whole (they may push lower
+        strip_mode = 'mid'                                               # passages out); every other question: fill
     for r in current + rejected:
         r['_flags'] = staleness(root, r['statement'] + ' ' + (r.get('why') or ''), r.get('recorded_at') or r.get('valid_from'))
         r['_untrusted'] = bool(INJECTION.search(r['statement']))
