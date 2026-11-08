@@ -181,6 +181,48 @@ def session_pins(root, transcript_path, chat, blocked=(), budget=4000, cache_dir
     return render(items, chat, budget)
 
 
+def blocks_since_last_compaction(path):
+    """[(line, role, text)] after the latest compaction summary (or from the start): what a compaction about to happen
+    will replace. Redacted and filtered like from_transcript()."""
+    lines = Path(path).read_text(encoding='utf-8', errors='replace').split('\n')
+    sums = [i for i, l in enumerate(lines) if '"isCompactSummary":true' in l]
+    start = sums[-1] + 1 if sums else 0
+    out = []
+    for i in range(start, len(lines)):
+        try:
+            o = json.loads(lines[i])
+        except ValueError:
+            continue
+        if o.get('type') in ('user', 'assistant') and not o.get('isCompactSummary'):
+            t = _text(o)
+            if t.strip() and not any(m in t[:400] for m in SKIP_MSG):
+                out.append((i + 1, 'USER' if o['type'] == 'user' else 'ASSISTANT', red(t)))
+    return out
+
+
+def steer(transcript_path, blocked=(), budget=3500, max_items=40):
+    """PreCompact stdout = instructions for the compaction summary (Claude Code hooks reference). Ask the summariser to
+    keep, verbatim and with their transcript line, the specifics later turns are most likely to need, plus rejected
+    options with reasons and the user's corrections, which summaries keep least (measured: 13% of user-said specifics,
+    12% of the words of decision/rejection sentences)."""
+    blocks = [b for b in blocks_since_last_compaction(transcript_path) if not any(a <= b[0] <= z for a, z in blocked)]
+    if not blocks:
+        return ''
+    items = dropped(blocks, '')[:max_items]
+    head = ('CORTEX project memory asks this summary to keep, word for word and each with its transcript line as '
+            '"(L<n>)": every option the user rejected and why; every correction or preference the user stated; '
+            'exact file paths, commands, numbers, versions, error texts and names still relevant to the work; and these '
+            'specifics, most important first:')
+    out, used = [head], len(head)
+    for it in items:
+        line = f'- `{it["value"][:80]}` (L{it["last"]})'
+        if used + len(line) > budget:
+            break
+        out.append(line)
+        used += len(line) + 1
+    return '\n'.join(out)
+
+
 def _text(o):
     c = (o.get('message') or {}).get('content')
     if isinstance(c, str):

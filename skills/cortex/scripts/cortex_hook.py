@@ -721,8 +721,29 @@ def main():
             session_start(data, root)
         elif event == 'Stop':
             stop(data, root)
+        elif event == 'PreCompact':
+            pre_compact(data, root)
     except Exception:
         pass
+
+
+def pre_compact(data, root):
+    """v9: stdout becomes instructions for the compaction summary: keep the specifics, rejections and corrections that
+    summaries drop most, with transcript lines. Silent when CORTEX is off, in v5 projects, and for excluded chats."""
+    sid, tp = data.get('session_id', ''), data.get('transcript_path', '')
+    if not tp or not _is_v7(root):
+        return
+    switch, _ = memory_switch(root, sid)
+    if switch == 'off':
+        return
+    state, rng = ledger_row(root, sid)
+    if state == 'excluded':
+        return
+    import cortex_compact as K
+    import cortex_lib as L
+    text = K.steer(tp, L.blocked_ranges(rng, 10 ** 9), budget=int(os.environ.get('CORTEX_STEER_BUDGET', '3500')))
+    if text:
+        print(text)
 
 
 if __name__ == '__main__':

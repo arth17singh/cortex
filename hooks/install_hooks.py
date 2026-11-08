@@ -5,6 +5,8 @@ usage: install_hooks.py <settings.json> <path-to-cortex_hook.py> [--remove]
 
 Installs the v8 set (all scripts live next to cortex_hook.py):
   SessionStart      cortex_hook.py     chat id, recording mode, catch-up brief, archive catch-up, re-anchor after compaction
+                                       (+ pins: the specifics the compaction summary dropped, with line pointers)
+  PreCompact        cortex_hook.py     asks the summary to keep exact specifics, rejections and corrections
   UserPromptSubmit  cortex_inject.py   relevant memory and other chats' news with each message
   PreToolUse        cortex_guard.py    protects script-owned files, adds provenance to writes
   PostToolUse       cortex_guard.py    lints memory edits
@@ -20,6 +22,7 @@ from pathlib import PurePosixPath, Path
 CORTEX_SCRIPTS = ('cortex_hook.py', 'cortex_inject.py', 'cortex_guard.py', 'cortex_capture.py')
 PLAN = [  # (event, matcher or None, script, timeout)
     ('SessionStart', None, 'cortex_hook.py', 20),
+    ('PreCompact', None, 'cortex_hook.py', 10),
     ('UserPromptSubmit', None, 'cortex_inject.py', 10),
     ('PreToolUse', 'Edit|Write|MultiEdit|Bash|Read|Grep|Glob|mcp__cortex__memory_record', 'cortex_guard.py', 5),
     ('PostToolUse', 'Edit|Write|MultiEdit|Bash', 'cortex_guard.py', 5),

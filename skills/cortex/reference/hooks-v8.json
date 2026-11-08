@@ -61,6 +61,17 @@
           }
         ]
       }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 {{SKILL_DIR}}/scripts/cortex_hook.py",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
