@@ -84,7 +84,9 @@ def tool_stats(stream, arm):
                 e = json.loads(line)
             except ValueError:
                 continue
-            for b in (e.get('message') or {}).get('content') or [] if isinstance(e, dict) else []:
+            m = e.get('message') if isinstance(e, dict) else None       # some events carry a string message
+            content = m.get('content') if isinstance(m, dict) else None
+            for b in content if isinstance(content, list) else []:
                 if not isinstance(b, dict):
                     continue
                 if b.get('type') == 'tool_use':
