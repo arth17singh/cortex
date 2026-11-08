@@ -1103,7 +1103,7 @@ Compiled 2026-11-07 from the project's research notes (research_notes/ and repor
   - CORTEX v8 uses FTS5 candidates rescored with own BM25 (internal).
 - **Use in our paper:** method we build on (FTS5 candidate retrieval)
 
-**[trivedi2022ircot] IRCoT: interleaving retrieval with chain-of-thought (as reported in HippoRAG).** Trivedi et al. (not given in notes). not given in notes (numbers via HippoRAG). no URL in notes
+**[trivedi2022ircot] IRCoT: Interleaving Retrieval with Chain-of-Thought Reasoning for Knowledge-Intensive Multi-Step Questions.** Trivedi et al. arXiv 2212.10509 (2022; ACL 2023 per common citation, verify). https://arxiv.org/abs/2212.10509 (numbers below partly via HippoRAG)
 - **What it is:** Iterative LLM-driven retrieval with chain-of-thought; the notes cite only HippoRAG's runs of it.
 - **Key findings:**
   - IRCoT + BM25 R@5 vs single-step BM25: MuSiQue 44.7 vs 41.2; 2Wiki 75.6 vs 61.9; HotpotQA 79.0 vs 72.2.
@@ -1854,6 +1854,17 @@ Compiled 2026-11-07 from the project's research notes (research_notes/ and repor
   - Zero-shot LLM expansion out of domain yields only about +2-20% relative nDCG@10 over BM25, tempering expectations for write-time keys on our sets.
 - **Use in our paper:** method we build on (document expansion)
 
+
+**[doc2queryplusplus2025] Doc2Query++: topic-guided LLM document expansion.** Authors not given in notes. arXiv 2510.09557, October 2025. https://arxiv.org/html/2510.09557v1
+- **What it is:** LLM document expansion (LLaMA-3.1-8B-Instruct, 30 queries per document, 3 per prompt) steered by BERTopic topics and 10 LLM-selected keywords; for dense retrieval, text and queries live in two indexes fused with alpha 0.5.
+- **Key findings:**
+  - BM25 nDCG@10, original / docT5query / Doc2Query-- / zero-shot LLM / Doc2Query++: NFCorpus .3223/.3338/.3334/.3221/.3415; SCIDOCS .1430/.1495/.1487/.1398/.1568; FiQA .2466/.2786/.2771/.2828/.2972; ArguAna .3437/.3475/.3312/.3558/.3561; SciFact .6776/.6927/.6893/.6878/.6945.
+  - Unguided zero-shot LLM expansion ties or loses to plain BM25 (NFCorpus .3221 vs .3223; SCIDOCS below); guided expansion gains are small for BM25 (+1 to +5 points nDCG@10).
+  - Cost per document not reported (~10 generation calls + 1 keyword call implied); one LLM, one dense model, five BEIR subsets.
+- **Evidence level:** self-reported (single paper, small BEIR subsets)
+- **What we learned for CORTEX:**
+  - Generated keys must be steered (here: topics/keywords; for us: avoid the passage's own rare words) or they add nothing for BM25; keep keys in a separate index fused with the text, never appended to it (matches our E-proto finding that appended fact keys hurt).
+- **Use in our paper:** method we build on (anticipatory question keys as separate key rows)
 **[lightmem2025] LightMem: lightweight and efficient memory-augmented generation.** Authors not named in the notes. arXiv 2510.18866, 2025. https://arxiv.org/html/2510.18866
 - **What it is:** Topic segmentation using LLMLingua-2 attention peaks plus similarity drops on user turns, compression, and an optional offline (sleep-time) update.
 - **Key findings:**
