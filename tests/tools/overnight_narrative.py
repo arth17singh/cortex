@@ -240,6 +240,7 @@ def ledger_rows(d):
         ('#26 strip cap 3,000 (hybrid)', dci(R.get('strip3000'), 'v9b-hyb+best+strip3000'), dci(R.get('strip3000'), 'v9b-hyb+best+strip3000', 'LME-dev100'), 'best combined', 'strip3000'),
         ('#27 mixed line cut (hybrid)', dci(R.get('top600'), 'v9b-hyb+best+strip3000+top600'), dci(R.get('top600'), 'v9b-hyb+best+strip3000+top600', 'LME-dev100'), 'best + 3,000 cap', 'top600'),
         ('#28 chat-topic keys as a boost (hybrid)', dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic'), dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic', 'LME-dev100'), 'best + 3,000 cap', 'topic'),
+        ('#29 per-event strip (hybrid)', dci(R.get('events'), 'v9b-hyb+best+strip3000+events'), dci(R.get('events'), 'v9b-hyb+best+strip3000+events', 'LME-dev100'), 'best + 3,000 cap', 'events'),
         ('#28 placebo topic boost', dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic-placebo'), dci(R.get('topic'), 'v9b-hyb+best+strip3000+topic-placebo', 'LME-dev100'), 'best + 3,000 cap', 'topic'),
         ('grep-ranked baseline', dci(kw2, 'grep-ranked'), dci(kw2, 'grep-ranked', 'LME-dev100'), 'v9 bundle', 'kw2'),
     ]
@@ -348,7 +349,7 @@ RUNCFG = {'#15d leftover-budget strip (strip-end)': ('kw2', 'v9b-kw+strip-end'),
           '#24 dense high weight 2 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+whi2'), '#24b coverage threshold 0.75 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+cov075'),
           '#24c equal weight 1 (hybrid)': ('fusion2', 'v9b-hyb+strip-fill+whi1'), '#25 best combined (hybrid)': ('best', 'v9b-hyb+best'),
           '#26 strip cap 3,000 (hybrid)': ('strip3000', 'v9b-hyb+best+strip3000'), '#27 mixed line cut (hybrid)': ('top600', 'v9b-hyb+best+strip3000+top600'),
-          '#28 chat-topic keys as a boost (hybrid)': ('topic', 'v9b-hyb+best+strip3000+topic')}
+          '#28 chat-topic keys as a boost (hybrid)': ('topic', 'v9b-hyb+best+strip3000+topic'), '#29 per-event strip (hybrid)': ('events', 'v9b-hyb+best+strip3000+events')}
 
 
 def row_status(d, label, pooled, lme):
@@ -467,6 +468,7 @@ def work_page(d, K, B):
         ['#26', 'Strip cap 3,000 characters', 'Idle budget left on short packs', 'standard rule + veto, on top of #25'],
         ['#27', 'Mixed line cut (top 3 strip lines up to 600 chars)', 'Strict-metric gap to grep on long cited lines', 'standard rule; LME primary and strict both >= 0'],
         ['#28', 'Chat-topic keys as a boost + placebo', 'Low-overlap questions: route to the right conversation', 'standard rule + veto + beat placebo; target low-overlap sets'],
+        ['#29', 'Per-event strip (decomposed events get their own lines)', 'Temporal multi-event gap to grep', 'standard rule + veto; Δ on fired questions (passed by the letter: one question)'],
     ]
     body.append(section('hyp', 'Hypotheses and pre-registrations',
                         'Each was written into research/EXPERIMENTS.md with its parameters and decision rule before its result existed.',
@@ -724,6 +726,7 @@ def conclusions_page(d, K, B):
         'Pooled CIs are dominated by LongMemEval for strip ideas (93 of 325 questions; other sets unchanged by construction); per-set CIs are reported.',
         'More than twenty configurations were compared; decisions use one pre-registered primary comparison, others are labelled exploratory. Deviation: the 01:30 amendment decided only the "mid" strip; after the keyword pilot showed mid regressing, the leftover ("fill") strip became the single primary comparison at 02:20, before any hybrid result.',
         'The decisive hybrid run used the same 325 development questions as the exploratory keyword runs: it is a pre-registered decision on dev data, not an independent replication.',
+        'The keep rule passes changes whose lower bound is exactly 0 because most paired differences are tied (e.g. #29: one question changed); a minimum-effect clause is proposed for future rounds, not applied retroactively.',
         'Low-overlap sets were written by LLM agents and filtered to share at most one rare word with their evidence: grep is near zero there by construction.',
         'Evidence seen is a proxy for answer quality (validated on round-2 answers as a step function), not answer accuracy itself.',
     ])))

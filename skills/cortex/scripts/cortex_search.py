@@ -311,6 +311,22 @@ STRIP_CHARS = int(os.environ.get('CORTEX_STRIP_CHARS', '1800'))
 STRIP_LINE = int(os.environ.get('CORTEX_STRIP_LINE', '240'))
 
 
+def line_strip_events(root, R, groups, whole, budget=STRIP_CHARS):
+    """#29: one grep-style ranking per named event, interleaved round-robin, so every event gets its own lines."""
+    per = [line_strip(root, R, ts, whole, budget) for ts in groups]
+    out, used, seen = [], 0, set()
+    for k in range(max((len(x) for x in per), default=0)):
+        for lst in per:
+            if k < len(lst) and lst[k]['text'] not in seen:
+                cost = len(lst[k]['text']) + len(lst[k]['chat']) + 16
+                if used + cost > budget:
+                    continue
+                seen.add(lst[k]['text'])
+                out.append(lst[k])
+                used += cost
+    return out
+
+
 def line_strip(root, R, terms, whole, budget=STRIP_CHARS):
     """Grep's ranking as its own strip (idea ledger #15): archive lines holding the most distinct question words (then
     their idf), each with its pointer, outside the passages already shown whole. The passage ranking is left untouched
@@ -527,7 +543,14 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
     if v9:
         evidence = evidence_first(R, evidence, current + rejected, spans, L.tokens(' '.join(queries)), max_evidence)
     strip_mode = os.environ.get('CORTEX_STRIP', '0')
-    strip = line_strip(root, R, all_terms, [(e['chat'], e['line'], e['line_to']) for e in evidence if e.get('full')],
+    events = []
+    if strip_mode != '0' and os.environ.get('CORTEX_STRIP_EVENTS') == '1':
+        import cortex_decomp as D
+        events = D.decompose(query)
+    whole = [(e['chat'], e['line'], e['line_to']) for e in evidence if e.get('full')]
+    strip = line_strip_events(root, R, [L.tokens(x) for x in events], whole,
+                              STRIP_CHARS * (2 if os.environ.get('CORTEX_STRIP_REFILL') == '1' else 1)) if len(events) >= 2 else \
+        line_strip(root, R, all_terms, [(e['chat'], e['line'], e['line_to']) for e in evidence if e.get('full')],
                        budget=int(os.environ.get('CORTEX_STRIP_STRONG', '3600')) if strip_mode == 'switch' else
                        STRIP_CHARS * (2 if os.environ.get('CORTEX_STRIP_REFILL') == '1' else 1)) \
         if strip_mode in ('mid', 'end', 'fill', 'switch') else []
