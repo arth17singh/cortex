@@ -758,7 +758,9 @@ def conclusions_page(d, K, B):
     b.append(section('roadmap', 'Roadmap and pre-registered next experiments', '', K.table(['Experiment', 'Pre-registered acceptance'], [
         ['Strip on LongMemEval test400 (after freeze)', 'evidence seen and strict both > bundle with CI excluding 0; no category regression'],
         ['Agentic answer run, D-shop/D-hack, strip vs bundle vs grep', 'answer score Δ >= 0 with LB > -3 points; tool chars reported'],
-        ['Wide strip lines', 'strict LME gap to grep closes with no pooled loss'],
+        ['Wide strip lines / mixed cut (#27)', 'strict LME gap to grep closes with no pooled loss (pre-register strict as co-primary)'],
+        ['Event coverage in the strip (#30, xQuAD-style)', 'temporal multi-event subset of test400: evidence seen and strict both > the strip, no other type regresses'],
+        ['Minimum-effect clause for the keep rule', 'decide before the next round: e.g. target estimate >= +0.01 and >= 3 questions changed'],
         ['Question keys as a separate slot', 'beats placebo slot and base on low-overlap sets'],
         ['Edit-time tripwires (report idea #1)', 're-proposal rate -15 points, false alarms <= 10%'],
     ])))
