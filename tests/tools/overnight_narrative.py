@@ -153,6 +153,10 @@ def ledger_rows(d):
         ('#15e leftover strip, 600-char lines', dci(R.get('refill-kw'), 'v9b-kw+strip-fill-wide'), dci(R.get('refill-kw'), 'v9b-kw+strip-fill-wide', 'LME-dev100'), 'leftover strip', 'refill-kw'),
         ('#15f de-duplicated strip', dci(R.get('dedupe-kw'), 'v9b-kw+strip-fill-dedupe'), dci(R.get('dedupe-kw'), 'v9b-kw+strip-fill-dedupe', 'LME-dev100'), 'leftover strip', 'dedupe-kw'),
         ('#15g de-duplicated + refilled strip', dci(R.get('refill-kw'), 'v9b-kw+strip-fill-refill'), dci(R.get('refill-kw'), 'v9b-kw+strip-fill-refill', 'LME-dev100'), 'leftover strip', 'refill-kw'),
+        ('#24 dense high weight 2 (hybrid)', dci(R.get('fusion'), 'v9b-hyb+strip-fill+whi2'), dci(R.get('fusion'), 'v9b-hyb+strip-fill+whi2', 'LME-dev100'), 'hybrid + strip', 'fusion'),
+        ('#24b coverage threshold 0.75 (hybrid)', dci(R.get('fusion'), 'v9b-hyb+strip-fill+cov075'), dci(R.get('fusion'), 'v9b-hyb+strip-fill+cov075', 'LME-dev100'), 'hybrid + strip', 'fusion'),
+        ('#24c equal weight 1 (hybrid)', dci(R.get('fusion2'), 'v9b-hyb+strip-fill+whi1'), dci(R.get('fusion2'), 'v9b-hyb+strip-fill+whi1', 'LME-dev100'), 'hybrid + strip + weight 2', 'fusion2'),
+        ('#25 best combined (hybrid)', dci(R.get('best'), 'v9b-hyb+best'), dci(R.get('best'), 'v9b-hyb+best', 'LME-dev100'), 'v9 bundle, hybrid', 'best'),
         ('grep-ranked baseline', dci(kw2, 'grep-ranked'), dci(kw2, 'grep-ranked', 'LME-dev100'), 'v9 bundle', 'kw2'),
     ]
     rows[3] = ('fill mode (production #15d)', neg(dci(sw, 'v9b-kw')), neg(dci(sw, 'v9b-kw', 'LME-dev100')), 'v9 bundle',
@@ -256,7 +260,9 @@ RUNCFG = {'#15d leftover-budget strip (strip-end)': ('kw2', 'v9b-kw+strip-end'),
           '#22 query-association keys (held-out half)': ('keys-kw', 'v9b-kw-eval+keys-qa'), '#19 question keys (Haiku)': ('d2q-kw', 'v9b-kw-nolme+d2q'),
           '#19b question keys as a boost only': ('boost-kw', 'v9b-kw-nolme+d2q-boost'),
           '#15g de-duplicated + refilled strip': ('refill-kw', 'v9b-kw+strip-fill-refill'), '#15e leftover strip, 600-char lines': ('refill-kw', 'v9b-kw+strip-fill-wide'),
-          '#15f de-duplicated strip': ('dedupe-kw', 'v9b-kw+strip-fill-dedupe')}
+          '#15f de-duplicated strip': ('dedupe-kw', 'v9b-kw+strip-fill-dedupe'),
+          '#24 dense high weight 2 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+whi2'), '#24b coverage threshold 0.75 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+cov075'),
+          '#24c equal weight 1 (hybrid)': ('fusion2', 'v9b-hyb+strip-fill+whi1'), '#25 best combined (hybrid)': ('best', 'v9b-hyb+best')}
 
 
 def row_status(d, label, pooled, lme):
@@ -299,7 +305,7 @@ def forest_all(d, K):
         if 'grep' in label:
             continue
         rows.append((label.split(' (')[0], pooled, row_status(d, label, pooled, lme)))
-    return K.forest(rows, 'Pooled change in evidence seen per idea (keyword mode, paired bootstrap 95% CI)',
+    return K.forest(rows, 'Pooled change in evidence seen per idea (dev sets; keyword mode unless marked hybrid; paired bootstrap 95% CI)',
                     'Δ evidence seen vs the comparison config (0 = no change)')
 
 
@@ -532,6 +538,10 @@ def conclusions_page(d, K, B):
                                   ('v9 bundle, hybrid', 'v9b-hyb'), ('+ leftover strip', 'v9b-hyb+strip-fill'),
                                   ('+ de-duplicated, refilled strip', 'v9b-hyb+strip-fill-refill'),
                                   ('+ more passages instead (control)', 'v9b-hyb-pfill'))]
+    bst = d['runs'].get('best')
+    if bst and 'v9b-hyb+best' in bst:
+        hy_rows.insert(5, ['<b>best combined</b>: + strip, refill, dense weight 2', num(g(bst, 'v9b-hyb+best')), num(g(bst, 'v9b-hyb+best', 'LME-dev100')),
+                           num(g(bst, 'v9b-hyb+best', 'D-shop')), num(g(bst, 'v9b-hyb+best', 'D-hack')), ci_txt(dci(bst, 'v9b-hyb+best'))])
     b.append(section('hybrid', 'Decisive run: keyword + local embeddings (hybrid)',
                      'The shipped search mode. Δ vs the v9 bundle in hybrid mode, paired bootstrap 95% CI, same 8,000-character budget.',
                      K.table(['Method', 'Pooled', 'LongMemEval', 'D-shop', 'D-hack', 'Δ pooled vs bundle'], hy_rows, num_cols=(1, 2, 3, 4, 5))
