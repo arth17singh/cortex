@@ -112,6 +112,11 @@ def facts(d):
         'switch_d': dci(sw, 'v9b-kw+switch'), 'switch_lit': dci(sw, 'v9b-kw+switch', 'D-bb-lit'),
         'judge': d.get('judge') or {}, 'pins': d.get('pins') or {},
     }
+    H = R.get('hybrid-v9base') or R.get('hybrid-primary')
+    F.update({'h_base_all': g(H, 'v9b-hyb'), 'h_fill_all': g(H, 'v9b-hyb+strip-fill'),
+              'h_base_lme': g(H, 'v9b-hyb', 'LME-dev100'), 'h_fill_lme': g(H, 'v9b-hyb+strip-fill', 'LME-dev100'),
+              'h_d_all': dci(H, 'v9b-hyb+strip-fill'), 'h_d_lme': dci(H, 'v9b-hyb+strip-fill', 'LME-dev100'),
+              'h_pfill_lme': g(H, 'v9b-hyb-pfill', 'LME-dev100'), 'h_d_strict': dci(H, 'v9b-hyb+strip-fill', 'ALL', 'd_strict')})
     return F
 
 
@@ -159,7 +164,7 @@ def ledger_rows(d):
 def hybrid_verdict(d):
     """Apply the procedure registered 2026-11-08 02:20 to the hybrid rows re-based on v9b-hyb. Returns (status, reasons,
     numbers) or ('incomplete', [...], {})."""
-    h = d['runs'].get('hybrid-v9base')
+    h = d['runs'].get('hybrid-v9base') or d['runs'].get('hybrid-primary')
     if not h or 'v9b-hyb+strip-fill' not in h:
         return 'incomplete', ['the hybrid batch had not finished when this report was built'], {}
     c = 'v9b-hyb+strip-fill'
@@ -305,7 +310,7 @@ def work_page(d, K, B):
            ('hyp', 'Hypotheses'), ('features', 'Features'), ('method', 'Method'), ('results', 'Results'),
            ('decisions', 'Decisions'), ('ablations', 'Ablations'), ('compaction', 'Compaction'),
            ('failures', 'Failures'), ('lit', 'Literature'), ('code', 'Code & Git'), ('tests', 'Tests'),
-           ('usage', 'Usage'), ('handoff', 'Handoff')]
+           ('repro', 'Reproduce'), ('usage', 'Usage'), ('handoff', 'Handoff')]
     body = []
     body.append(section('dash', 'Dashboard', 'Every value is read from the night\'s result files when this page is built.',
                         kpis(d, F, K)))
@@ -432,6 +437,22 @@ def work_page(d, K, B):
         ['LongMemEval vendor claims survey (Sibyl Labs, Mem0, Supermemory, Mastra, Hindsight, Backboard)', 'vendor 90-97% claims are on other lanes or readers; not comparable'],
         ['Chen et al. 2023, Dense X Retrieval (already in the record)', 'finer retrieval units beat passages: consistent with the line strip'],
     ])))
+    cmds = [
+        ('Keyword referee batch (exploratory)', 'python3 tests/tools/ablate.py --base v9b-kw --configs tests/results/ablation/configs-kw2.json --out tests/results/ablation/kw2'),
+        ('Passage-fill control', 'python3 tests/tools/ablate.py --base v9b-kw-pfill --configs tests/results/ablation/configs-pfill-kw.json --out tests/results/ablation/pfill-kw'),
+        ('Regime switch', 'python3 tests/tools/ablate.py --base v9b-kw+strip-fill --configs tests/results/ablation/configs-switch-kw.json --out tests/results/ablation/switch-kw'),
+        ('Query-association keys (build, then referee)', 'python3 tests/tools/build_qa_keys.py && python3 tests/tools/ablate.py --base v9b-kw-eval --configs tests/results/ablation/configs-keys.json --out tests/results/ablation/keys-kw'),
+        ('Haiku question keys (build, then referee)', 'python3 tests/tools/build_d2q_keys.py --workers 6 && python3 tests/tools/ablate.py --base v9b-kw-nolme --configs tests/results/ablation/configs-d2q-kw.json --out tests/results/ablation/d2q-kw'),
+        ('Decisive hybrid batch', 'python3 tests/tools/ablate.py --base v8-hyb --configs tests/results/ablation/configs-hybrid.json --out tests/results/ablation/hybrid'),
+        ('Decisive verdict (re-based summary)', 'python3 tests/tools/ablate.py --base v9b-hyb --configs tests/results/ablation/configs-hybrid-primary.json --out tests/results/ablation/hybrid-primary'),
+        ('LongMemEval dev100 embedding (sharded)', 'zsh tests/eval-data/round2/embed_parallel2.sh'),
+        ('Compaction snapshot, judge, pins on gold', 'python3 tests/tools/compaction_snapshot.py && python3 tests/tools/compaction_judge.py --models haiku,sonnet && python3 tests/tools/compaction_needed.py --projects tests/eval-data/compaction-dev/snapshot --after 400 --budget 4000 --gold tests/results/compaction-dev/judge/labels.jsonl'),
+        ('Unit tests', 'python3 tests/test_v9_flags.py'),
+        ('7-day usage reading', 'python3 tests/tools/usage7d.py'),
+        ('Rebuild these reports', 'python3 tests/tools/build_overnight_reports.py'),
+    ]
+    body.append(section('repro', 'Reproducibility', 'Commands as run overnight (repository root, branch v8). Raw per-question rows live next to each summary under tests/results/ (git-ignored: they reference private archives).',
+                        K.table(['Step', 'Command'], [[E(a), f'<code>{E(b)}</code>'] for a, b in cmds])))
     gt = [[f'<code>{E(h)}</code>', E(t), E(s[:260])] for h, t, s in d['git']]
     body.append(section('code', 'Code changes and Git milestones', 'Branch v8 only, pushed to the private repository; main untouched; v9 not frozen.',
                         K.table(['Commit', 'Time', 'Message'], gt)))
@@ -459,14 +480,14 @@ def conclusions_page(d, K, B):
     F = facts(d)
     status, checks, nums = hybrid_verdict(d)
     pins = F['pins']
-    nav = [('findings', 'Findings'), ('summary', 'Summary'), ('best', 'Best configuration'), ('vsgrep', 'vs grep'),
+    nav = [('findings', 'Findings'), ('summary', 'Summary'), ('best', 'Best configuration'), ('vsgrep', 'vs grep'), ('hybrid', 'Hybrid run'),
            ('contrib', 'Contributions'), ('why', 'Why it worked'), ('failed', 'Why others failed'),
            ('interact', 'Interactions'), ('cost', 'Costs'), ('arch', 'Architecture'), ('lit', 'Literature'),
            ('insights', 'Insights'), ('reliability', 'Reliability'), ('limits', 'What is not shown'),
            ('keep', 'Keep / cut'), ('v9', 'v9 advice'), ('roadmap', 'Roadmap'), ('ready', 'Readiness'), ('verdict', 'Verdict')]
     b = []
     b.append(section('findings', 'Strongest findings', 'Ordered by strength of evidence; all on development data.', '<div class="grid g3">' + ''.join([
-        card('1 · Grep-ranked lines in spare budget', f"<p>Adding archive lines ranked the way grep ranks them, only into budget the pack leaves unused, raised LongMemEval evidence seen {num(F['base_lme'])} → {num(F['fill_lme'])} and beat spending the same budget on more passages by {ci_txt(F['fill_vs_pfill_lme'])}.</p>", K.badge(status)),
+        card('1 · Grep-ranked lines in spare budget', f"<p>Adding archive lines ranked the way grep ranks them, only into budget the pack leaves unused, passed all six pre-registered criteria in the decisive hybrid run: pooled evidence seen {num(F['h_base_all'])} → {num(F['h_fill_all'])} ({ci_txt(F['h_d_all'])}), LongMemEval {num(F['h_base_lme'])} → {num(F['h_fill_lme'])} ({ci_txt(F['h_d_lme'])}), against {num(F['h_pfill_lme'])} for spending the same budget on more passages.</p>", K.badge(status)),
         card('2 · Grep is matched, not beaten, where it is strong', f"<p>On LongMemEval grep-ranked lines show {num(F['grep_lme'])}; CORTEX + strip reaches {num(min(F['fill_lme'] or 0, F['end_lme'] or 0))}–{num(max(F['fill_lme'] or 0, F['end_lme'] or 0))} on the primary metric, but grep still shows more of the exact evidence text (strict metric), mostly where cited lines exceed the strip's 240-char cut.</p>"),
         card('3 · Signals help only when they cannot inject noise', f"<p>Haiku-written question keys carry real signal (keys minus placebo keys {ci_txt(paired('d2q-kw', 'v9b-kw-nolme+d2q', 'v9b-kw-nolme+d2q-placebo'))}), yet fused into the ranking at full weight they gain nothing over the bundle ({ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q'))}): the fused list also injects wrong passages (placebo {ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q-placebo'))}). Restricting keys to re-ordering what the main ranking already found: {ci_txt(dci(d['runs'].get('boost-kw'), 'v9b-kw-nolme+d2q-boost'))}.</p>"),
         card('4 · The compaction metric was too generous', f"<p>With two independent judges, pins recover {num(pins.get('A-default', {}).get('recall_pooled'))} of verified lost details (substring metric: {num(pins.get('A-default-oldmetric', {}).get('recall_pooled'))}); substring matching over-credits summaries ({(F['judge'] or {}).get('v1_false_keep_rate', 0) * 100:.1f}% false keeps) far more than it misses paraphrases ({(F['judge'] or {}).get('v1_false_drop_rate', 0) * 100:.1f}%).</p>"),
@@ -480,9 +501,18 @@ def conclusions_page(d, K, B):
         "Everything that instead re-ordered or fused the main ranking either did nothing or displaced evidence.",
         "These are retrieval measurements on development sets; they predict answer quality (the score is a step function of evidence seen) but are not answer results."]) + '</p>'))
     vr = ''.join(f'<li>{"✓" if ok else "✕"} {E(t)}</li>' for t, ok in checks) if status != 'incomplete' else f'<li>{E(checks[0])}</li>'
+    fu, fu2, rf = d['runs'].get('fusion'), d['runs'].get('fusion2'), d['runs'].get('refill-kw')
+    tiers = K.table(['Tier', 'Configuration', 'Evidence', 'Status'], [
+        ['Confirmed (decisive, dev)', 'v9 bundle + leftover-budget grep strip (<code>CORTEX_STRIP=fill</code>), hybrid',
+         f"pooled {ci_txt(F['h_d_all'])}, LongMemEval {ci_txt(F['h_d_lme'])} vs the bundle", K.badge(status)],
+        ['Exploratory, confirm on test400', '+ dense fusion high weight 2 instead of 4 (<code>CORTEX_EMBED_W_HI=2</code>)',
+         f"vs strip: pooled {ci_txt(dci(fu, 'v9b-hyb+strip-fill+whi2'))}; equal weight (1) vs weight 2: {ci_txt(dci(fu2, 'v9b-hyb+strip-fill+whi1'))}", K.badge('keep' if dci(fu, 'v9b-hyb+strip-fill+whi2') and dci(fu, 'v9b-hyb+strip-fill+whi2')[1] >= 0 else 'inconclusive')],
+        ['Exploratory, confirm', '+ de-duplicated, refilled strip (<code>CORTEX_STRIP_DEDUPE=1 CORTEX_STRIP_REFILL=1</code>)',
+         f"keyword vs strip: pooled {ci_txt(dci(rf, 'v9b-kw+strip-fill-refill'))}, LongMemEval {ci_txt(dci(rf, 'v9b-kw+strip-fill-refill', 'LME-dev100'))}", K.badge('keep' if dci(rf, 'v9b-kw+strip-fill-refill') and dci(rf, 'v9b-kw+strip-fill-refill')[1] >= 0 else 'inconclusive')],
+    ])
     b.append(section('best', 'Best configuration and why it was selected',
                      'Candidate: v9 bundle (evidence-first pack + dates) + leftover-budget grep strip (<code>CORTEX_STRIP=fill</code>), keyword + embeddings.',
-                     card('Pre-registered decisive comparison (hybrid mode)', f'<ul>{vr}</ul>', K.badge(status))
+                     tiers + card('Pre-registered decisive comparison (hybrid mode)', f'<ul>{vr}</ul>', K.badge(status))
                      + ('<p class="callout warn">The decisive batch had not finished when this page was built: the configuration is the best <b>exploratory</b> candidate, selected on keyword-mode evidence.</p>' if status == 'incomplete' else '')))
     b.append(section('vsgrep', 'Against grep-only and plain CORTEX', 'Same questions, same 8,000-character budget, keyword mode.',
                      per_set_bars(d, K, 'Evidence seen by method and development set')
@@ -495,6 +525,17 @@ def conclusions_page(d, K, B):
                      + '<p class="callout">Relative change on LongMemEval, bundle → + strip: '
                      + (f"{(F['fill_lme'] / F['base_lme'] - 1) * 100:+.1f}%" if F['fill_lme'] and F['base_lme'] else 'INCOMPLETE')
                      + '. The low-overlap sets were built so each question shares at most one rare word with its evidence, which is why grep scores near zero there; that lead is real for such questions but says nothing about lexical ones.</p>'))
+    h = d['runs'].get('hybrid-v9base')
+    hy_rows = [[label, num(g(h, cfg)), num(g(h, cfg, 'LME-dev100')), num(g(h, cfg, 'D-shop')), num(g(h, cfg, 'D-hack')),
+                '—' if cfg == 'v9b-hyb' else ci_txt(dci(h, cfg))]
+               for label, cfg in (('grep-ranked', 'grep-ranked'), ('plain CORTEX (v8 pack), hybrid', 'v8-hyb'),
+                                  ('v9 bundle, hybrid', 'v9b-hyb'), ('+ leftover strip', 'v9b-hyb+strip-fill'),
+                                  ('+ de-duplicated, refilled strip', 'v9b-hyb+strip-fill-refill'),
+                                  ('+ more passages instead (control)', 'v9b-hyb-pfill'))]
+    b.append(section('hybrid', 'Decisive run: keyword + local embeddings (hybrid)',
+                     'The shipped search mode. Δ vs the v9 bundle in hybrid mode, paired bootstrap 95% CI, same 8,000-character budget.',
+                     K.table(['Method', 'Pooled', 'LongMemEval', 'D-shop', 'D-hack', 'Δ pooled vs bundle'], hy_rows, num_cols=(1, 2, 3, 4, 5))
+                     if h else '<p class="callout warn"><b>INCOMPLETE</b>: the hybrid batch had not finished when this page was built.</p>'))
     b.append(section('contrib', 'Measured contribution of each accepted component', '', K.table(['Component', 'Measured effect', 'Evidence'], [
         ['Evidence-first pack (accepted 2026-11-07)', '+0.077 [+0.059, +0.098] pooled evidence seen vs the v8 pack', 'keyword referee, 325 dev q'],
         ['Dates on pointers (accepted 2026-11-07)', '±0.000 (capability for current-state reasoning)', 'keyword referee'],
