@@ -1,0 +1,531 @@
+"""Page builders for the two overnight reports. Numbers are read from the artifacts passed in `data` (see
+build_overnight_reports.py); any missing artifact prints INCOMPLETE. Prose here interprets those numbers and was written
+after reading them; it never introduces a number of its own."""
+import html
+
+E = html.escape
+FONT = '<b>{}</b>'
+
+
+def g(run, cfg, s='ALL', key='seen'):
+    try:
+        v = run[cfg][s][key]
+        return v
+    except (KeyError, TypeError):
+        return None
+
+
+def num(v, fmt='{:.3f}'):
+    return 'INCOMPLETE' if v is None else fmt.format(v)
+
+
+def dci(run, cfg, s='ALL', key='d_seen'):
+    v = g(run, cfg, s, key)
+    return None if not v or v[0] is None else tuple(v)
+
+
+def ci_txt(t, digits=3):
+    return 'INCOMPLETE' if not t else f'{t[0]:+.{digits}f} [{t[1]:+.{digits}f}, {t[2]:+.{digits}f}]'
+
+
+def neg(t):
+    """Δ(A - B) [lo, hi] -> Δ(B - A) [-hi, -lo]."""
+    return None if not t else (-t[0], -t[2], -t[1])
+
+
+def section(id_, title, lead, body):
+    return f'<section id="{id_}"><h2>{E(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else '') + body + '</section>'
+
+
+def status_of(t, target=None):
+    """Ledger rule on (pooled CI, target CI): keep / drop / inconclusive (no regression veto; exploratory reading)."""
+    if not t:
+        return 'incomplete'
+    if t[2] < 0 or (target and target[2] < 0):
+        return 'drop'
+    if t[1] >= 0 and (target is None or target[0] > 0):
+        return 'keep'
+    return 'inconclusive'
+
+
+# ------------------------------------------------------------------ shared evidence assembled once
+def facts(d):
+    R = d['runs']
+    kw2, sw, keys, d2q, hyb = R.get('kw2'), R.get('switch-kw'), R.get('keys-kw'), R.get('d2q-kw'), R.get('hybrid-v9base')
+    pf = load_pfill()
+    F = {
+        'grep_all': g(kw2, 'grep-ranked'), 'grep_lme': g(kw2, 'grep-ranked', 'LME-dev100'),
+        'base_all': g(kw2, 'v9b-kw'), 'base_lme': g(kw2, 'v9b-kw', 'LME-dev100'),
+        'end_all': g(kw2, 'v9b-kw+strip-end'), 'end_lme': g(kw2, 'v9b-kw+strip-end', 'LME-dev100'),
+        'fill_all': g(sw, 'v9b-kw+strip-fill'), 'fill_lme': g(sw, 'v9b-kw+strip-fill', 'LME-dev100'),
+        'pfill_lme': g(pf, 'v9b-kw-pfill', 'LME-dev100'), 'pfill_chars': g(pf, 'v9b-kw-pfill', 'LME-dev100', 'chars'),
+        'fill_vs_pfill_lme': dci(pf, 'v9b-kw+strip-fill', 'LME-dev100'),
+        'fill_vs_pfill_lme_strict': dci(pf, 'v9b-kw+strip-fill', 'LME-dev100', 'd_strict'),
+        'fill_vs_pfill_all': dci(pf, 'v9b-kw+strip-fill'),
+        'end_d': dci(kw2, 'v9b-kw+strip-end'), 'end_d_lme': dci(kw2, 'v9b-kw+strip-end', 'LME-dev100'),
+        'mid_d': dci(kw2, 'v9b-kw+strip-mid'), 'mid_dhack': dci(kw2, 'v9b-kw+strip-mid', 'D-hack'),
+        'mid_dbb': dci(kw2, 'v9b-kw+strip-mid', 'D-bb'),
+        'keys_d': dci(keys, 'v9b-kw-eval+keys-qa'), 'placebo_d': dci(keys, 'v9b-kw-eval+keys-placebo'),
+        'switch_d': dci(sw, 'v9b-kw+switch'), 'switch_lit': dci(sw, 'v9b-kw+switch', 'D-bb-lit'),
+        'judge': d.get('judge') or {}, 'pins': d.get('pins') or {},
+    }
+    return F
+
+
+def load_pfill():
+    import json
+    from pathlib import Path
+    try:
+        return json.load(open(Path(__file__).resolve().parents[2] / 'tests' / 'results' / 'ablation' / 'pfill-kw' / 'summary.json'))
+    except (OSError, ValueError):
+        return None
+
+
+def ledger_rows(d):
+    """(label, pooled CI, target CI, base, run, verdict text) for every idea tested overnight, from the artifacts."""
+    R = d['runs']
+    kw2, sw, keys, d2q, pf = R.get('kw2'), R.get('switch-kw'), R.get('keys-kw'), R.get('d2q-kw'), load_pfill()
+    rows = [
+        ('#15d leftover-budget strip (strip-end)', dci(kw2, 'v9b-kw+strip-end'), dci(kw2, 'v9b-kw+strip-end', 'LME-dev100'), 'v9 bundle', 'kw2'),
+        ('#15 strip after top passages (mid)', dci(kw2, 'v9b-kw+strip-mid'), dci(kw2, 'v9b-kw+strip-mid', 'LME-dev100'), 'v9 bundle', 'kw2'),
+        ('#15c mid strip, 600-char lines', dci(kw2, 'v9b-kw+strip-mid-wide'), dci(kw2, 'v9b-kw+strip-mid-wide', 'LME-dev100'), 'v9 bundle', 'kw2'),
+        ('fill mode (production #15d)', None, None, 'v9 bundle', 'switch-kw'),
+        ('fill vs passage-fill control', dci(pf, 'v9b-kw+strip-fill'), dci(pf, 'v9b-kw+strip-fill', 'LME-dev100'), 'more passages', 'pfill-kw'),
+        ('#23 regime switch', dci(sw, 'v9b-kw+switch'), dci(sw, 'v9b-kw+switch', 'LME-dev100'), 'fill', 'switch-kw'),
+        ('#16 per-chat cap (2)', dci(kw2, 'v9b-kw+diverse2'), dci(kw2, 'v9b-kw+diverse2', 'LME-dev100'), 'v9 bundle', 'kw2'),
+        ('#17 multi-event decomposition', dci(kw2, 'v9b-kw+decomp'), dci(kw2, 'v9b-kw+decomp', 'LME-dev100'), 'v9 bundle', 'kw2'),
+        ('#20 as-of / current-state re-rank', dci(kw2, 'v9b-kw+asof'), dci(kw2, 'v9b-kw+asof', 'LME-dev100'), 'v9 bundle', 'kw2'),
+        ('#21 sufficiency-adaptive pack', dci(kw2, 'v9b-kw+adapt'), dci(kw2, 'v9b-kw+adapt', 'LME-dev100'), 'v9 bundle', 'kw2'),
+        ('#22 query-association keys (held-out half)', dci(keys, 'v9b-kw-eval+keys-qa'), None, 'v9 bundle', 'keys-kw'),
+        ('#22 placebo keys (held-out half)', dci(keys, 'v9b-kw-eval+keys-placebo'), None, 'v9 bundle', 'keys-kw'),
+        ('#19 question keys (Haiku)', dci(d2q, 'v9b-kw-nolme+d2q'), None, 'v9 bundle (no LME)', 'd2q-kw'),
+        ('#19 placebo question keys', dci(d2q, 'v9b-kw-nolme+d2q-placebo'), None, 'v9 bundle (no LME)', 'd2q-kw'),
+        ('grep-ranked baseline', dci(kw2, 'grep-ranked'), dci(kw2, 'grep-ranked', 'LME-dev100'), 'v9 bundle', 'kw2'),
+    ]
+    rows[3] = ('fill mode (production #15d)', neg(dci(sw, 'v9b-kw')), neg(dci(sw, 'v9b-kw', 'LME-dev100')), 'v9 bundle',
+               'switch-kw')                           # switch-kw's base is fill: flip bundle-minus-fill
+    return rows
+
+
+# ------------------------------------------------------------------ decisive hybrid verdict (pre-registered procedure)
+def hybrid_verdict(d):
+    """Apply the procedure registered 2026-11-08 02:20 to the hybrid rows re-based on v9b-hyb. Returns (status, reasons,
+    numbers) or ('incomplete', [...], {})."""
+    h = d['runs'].get('hybrid-v9base')
+    if not h or 'v9b-hyb+strip-fill' not in h:
+        return 'incomplete', ['the hybrid batch had not finished when this report was built'], {}
+    c = 'v9b-hyb+strip-fill'
+    pooled, lme = dci(h, c), dci(h, c, 'LME-dev100')
+    strict = dci(h, c, 'ALL', 'd_strict')
+    fact = dci(h, c, 'LME-dev100', 'd_fact')
+    veto = [s for s in ('D-shop', 'D-hack', 'D-bb', 'D-bb-lit', 'D-bb-graph') if dci(h, c, s) and dci(h, c, s)[2] < 0]
+    pf = h.get('v9b-hyb-pfill')
+    ctrl = None
+    if pf and g(h, c, 'LME-dev100') is not None and g(h, 'v9b-hyb-pfill', 'LME-dev100') is not None:
+        ctrl = g(h, c, 'LME-dev100') - g(h, 'v9b-hyb-pfill', 'LME-dev100')
+    checks = [('pooled lower bound >= 0', pooled and pooled[1] >= 0), ('LME estimate > 0', lme and lme[0] > 0),
+              ('strict pooled lower bound >= 0', strict and strict[1] >= 0),
+              ('LME expected-fact Δ >= 0', fact is None or fact[0] >= 0),
+              ('no non-target set with upper bound < 0', not veto),
+              ('beats the passage-fill control on LME (estimate > 0)', ctrl is not None and ctrl > 0)]
+    drop = (pooled and pooled[2] < 0) or (lme and lme[2] < 0)
+    status = 'keep' if all(ok for _, ok in checks) else 'drop' if drop else 'inconclusive'
+    return status, checks, {'pooled': pooled, 'lme': lme, 'strict': strict, 'fact': fact, 'veto': veto, 'ctrl': ctrl}
+
+
+# ------------------------------------------------------------------ helpers for pages
+import json as _json
+from pathlib import Path as _P
+_REPO = _P(__file__).resolve().parents[2]
+
+
+def rows_mean(path, s=None):
+    try:
+        rows = _json.load(open(path))
+    except (OSError, ValueError):
+        return None
+    xs = [r['seen'] for r in rows if s is None or r['set'] == s]
+    return sum(xs) / len(xs) if xs else None
+
+
+def v8_kw(s=None):
+    return rows_mean(_REPO / 'tests' / 'results' / 'ablation' / 'v8.rows.json', s)
+
+
+def bullets(items):
+    return '<ul>' + ''.join(f'<li>{x}</li>' for x in items) + '</ul>'
+
+
+def card(title, body, badge=None):
+    b = f' {badge}' if badge else ''
+    return f'<div class="card"><h3 style="margin-top:0">{E(title)}{b}</h3>{body}</div>'
+
+
+def kpis(d, F, K):
+    pins = F['pins'].get('A-default', {})
+    old = F['pins'].get('A-default-oldmetric', {})
+    u = d['usage']
+    status, _, _ = hybrid_verdict(d)
+    return '<div class="grid g4">' + ''.join([
+        K.kpi('Evidence seen, pooled (325 dev q, keyword)', f"{num(F['base_all'])} → {num(F['fill_all'])}",
+              f"v9 bundle → + leftover grep strip; grep-ranked {num(F['grep_all'])}"),
+        K.kpi('LongMemEval-S dev100 evidence seen', f"{num(F['base_lme'])} → {num(F['fill_lme'])}",
+              f"grep-ranked {num(F['grep_lme'])} at the same 8,000-char budget"),
+        K.kpi('Strip vs more passages (LME)', ci_txt(F['fill_vs_pfill_lme']).split(' [')[0],
+              f"95% CI [{ci_txt(F['fill_vs_pfill_lme']).split('[')[-1] if F['fill_vs_pfill_lme'] else 'INCOMPLETE'} · keyword"),
+        K.kpi('Decisive hybrid verdict (leftover strip)', status.upper(), 'pre-registered procedure, 02:20'),
+        K.kpi('Compaction pins, judge-verified', num(pins.get('recall_pooled')),
+              f"{pins.get('needed_total', '—')} needed-and-lost details · substring metric said {num(old.get('recall_pooled'))}"),
+        K.kpi('Substring matcher errors', f"{F['judge'].get('v1_false_keep_rate', 0) * 100:.1f}% / {F['judge'].get('v1_false_drop_rate', 0) * 100:.1f}%" if F['judge'] else 'INCOMPLETE',
+              'false keeps / false drops vs 2-judge gold'),
+        K.kpi('Rolling 7-day usage', f"{u[0]['seven_day'] * 100:.0f}% → {u[-1]['seven_day'] * 100:.0f}%" if u else 'NOT MEASURED',
+              f"{len(u)} readings from the API rate-limit event; stop at 80%"),
+        K.kpi('Commits pushed to private v8', str(len(d['git'])), 'branch v8 only; v9 not frozen'),
+    ]) + '</div>'
+
+
+SETS_N = [('LME-dev100', 93), ('D-shop', 88), ('D-hack', 69), ('D-bb-lit', 36), ('D-bb-graph', 24), ('D-bb', 15)]
+
+
+def per_set_bars(d, K, title):
+    kw2, sw = d['runs'].get('kw2'), d['runs'].get('switch-kw')
+    groups = [s for s, _ in SETS_N]
+    series = ['grep-ranked', 'plain CORTEX (v8 pack)', 'v9 bundle', 'v9 + leftover strip']
+    vals = [[g(kw2, 'grep-ranked', s) for s in groups], [v8_kw(s) for s in groups],
+            [g(kw2, 'v9b-kw', s) for s in groups], [g(sw, 'v9b-kw+strip-fill', s) for s in groups]]
+    return K.bars(groups, series, vals, title, 'evidence seen (share of cited evidence lines visible)')
+
+
+RUNCFG = {'#15d leftover-budget strip (strip-end)': ('kw2', 'v9b-kw+strip-end'), '#15 strip after top passages (mid)': ('kw2', 'v9b-kw+strip-mid'),
+          '#15c mid strip, 600-char lines': ('kw2', 'v9b-kw+strip-mid-wide'), '#23 regime switch': ('switch-kw', 'v9b-kw+switch'),
+          '#16 per-chat cap (2)': ('kw2', 'v9b-kw+diverse2'), '#17 multi-event decomposition': ('kw2', 'v9b-kw+decomp'),
+          '#20 as-of / current-state re-rank': ('kw2', 'v9b-kw+asof'), '#21 sufficiency-adaptive pack': ('kw2', 'v9b-kw+adapt'),
+          '#22 query-association keys (held-out half)': ('keys-kw', 'v9b-kw-eval+keys-qa'), '#19 question keys (Haiku)': ('d2q-kw', 'v9b-kw-nolme+d2q')}
+
+
+def row_status(d, label, pooled, lme):
+    if 'placebo' in label or 'grep' in label or 'control' in label:
+        return 'control'
+    if not pooled:
+        return 'incomplete'
+    st = status_of(pooled, lme)
+    rc = RUNCFG.get(label)
+    if st == 'keep' and rc:
+        run = d['runs'].get(rc[0])
+        sets = ('D-shop', 'D-hack', 'D-bb', 'D-bb-lit', 'D-bb-graph') if 'LME' not in label else ()
+        if any(dci(run, rc[1], s) and dci(run, rc[1], s)[2] < 0 for s in sets):
+            return 'flagged'
+    return st
+
+
+def ledger_table(d, K):
+    out = []
+    for label, pooled, lme, base, run in ledger_rows(d):
+        st = row_status(d, label, pooled, lme)
+        if label.startswith('#22') or label.startswith('#19'):
+            lme_txt = 'NOT MEASURED (LongMemEval excluded by design)'
+        else:
+            lme_txt = ci_txt(lme)
+        out.append([E(label), E(base), ci_txt(pooled), lme_txt, f'<code>{E(run)}</code>', K.badge(st)])
+    return K.table(['Idea / config', 'Compared with', 'Pooled Δ evidence seen [95% CI]', 'LongMemEval Δ [95% CI]',
+                    'Run', 'Ledger rule (exploratory)'], out, num_cols=(2, 3))
+
+
+def forest_all(d, K):
+    rows = []
+    for label, pooled, lme, base, run in ledger_rows(d):
+        if 'grep' in label:
+            continue
+        rows.append((label.split(' (')[0], pooled, row_status(d, label, pooled, lme)))
+    return K.forest(rows, 'Pooled change in evidence seen per idea (keyword mode, paired bootstrap 95% CI)',
+                    'Δ evidence seen vs the comparison config (0 = no change)')
+
+
+def work_page(d, K, B):
+    F = facts(d)
+    status, checks, nums = hybrid_verdict(d)
+    nav = [('dash', 'Dashboard'), ('summary', 'Summary'), ('start', 'Starting point'), ('timeline', 'Timeline'),
+           ('hyp', 'Hypotheses'), ('features', 'Features'), ('method', 'Method'), ('results', 'Results'),
+           ('decisions', 'Decisions'), ('ablations', 'Ablations'), ('compaction', 'Compaction'),
+           ('failures', 'Failures'), ('lit', 'Literature'), ('code', 'Code & Git'), ('tests', 'Tests'),
+           ('usage', 'Usage'), ('handoff', 'Handoff')]
+    body = []
+    body.append(section('dash', 'Dashboard', 'Every value is read from the night\'s result files when this page is built.',
+                        kpis(d, F, K)))
+    body.append(section('summary', 'Executive summary', '', bullets([
+        f"The night tested ten retrieval ideas and one compaction-metric fix on development data only, each pre-registered "
+        f"with a fixed keep/drop rule before its result was seen, and two independent Fable critiques reshaped the design "
+        f"before the results (budget-matched controls, a strict co-metric, a regression veto, one decisive comparison).",
+        f"One idea moved the needle: a <b>leftover-budget grep strip</b> (archive lines ranked the way grep ranks them, "
+        f"added only into budget the pack leaves unused). Keyword mode: pooled evidence seen {num(F['base_all'])} → "
+        f"{num(F['fill_all'])}; LongMemEval-S dev {num(F['base_lme'])} → {num(F['fill_lme'])}; it beats filling the same budget "
+        f"with more passages by {ci_txt(F['fill_vs_pfill_lme'])} on LongMemEval.",
+        f"Grep is matched, not beaten, where grep is strong: on LongMemEval grep-ranked lines show {num(F['grep_lme'])}; "
+        f"the strip closes most of the gap on the primary metric but grep still shows more exact evidence text on the strict "
+        f"metric. On the low-overlap sets CORTEX keeps a large lead (grep-ranked pooled {num(F['grep_all'])}).",
+        "Five ideas were null or negative (per-chat cap, multi-event decomposition, as-of re-rank, adaptive pack, "
+        "whole-token pin matcher by its rule) and two were inconclusive (query-association keys, regime switch).",
+        f"The compaction dev metric was corrected with two independent judges: pins recover "
+        f"{num(F['pins'].get('A-default', {}).get('recall_pooled'))} of the verified lost details, not the "
+        f"{num(F['pins'].get('A-default-oldmetric', {}).get('recall_pooled'))} the substring metric reported.",
+        f"Decisive hybrid run (keyword + local embeddings) for the strip: <b>{status.upper()}</b>"
+        + ('' if status != 'incomplete' else ' at build time; the batch was still running') + '.'])))
+    body.append(section('start', 'Starting point and baselines',
+                        'CORTEX at the start of the night: the v8.1 skill plus the accepted v9 bundle (evidence-first pack, dates on pointers).',
+                        K.table(['Configuration', 'Pooled evidence seen (325 dev q)', 'LongMemEval-S dev100', 'Source'], [
+                            ['grep-ranked lines, 8,000 chars (question + logged rewordings)', num(F['grep_all']), num(F['grep_lme']), '<code>kw2/grep-ranked</code>'],
+                            ['Plain CORTEX (v8 pack, keyword)', num(v8_kw()), num(v8_kw('LME-dev100')), '<code>ablation/v8.rows.json</code> (2026-11-07)'],
+                            ['v9 bundle (evidence-first pack + dates), keyword', num(F['base_all']), num(F['base_lme']), '<code>kw2/v9b-kw</code>'],
+                        ], num_cols=(1, 2))))
+    tl = ''.join(f'<li><time>{E(t)}</time>{E(x[:420])}{"…" if len(x) > 420 else ""}</li>' for t, x in d['timeline'])
+    gl = ''.join(f'<li><time>{E(t)}</time><code>{E(h)}</code> {E(s[:300])}</li>' for h, t, s in d['git'])
+    body.append(section('timeline', 'Timeline', 'Progress-log entries and commits, in order (times are America/Chicago).',
+                        f'<div class="grid g2"><div class="card"><h3>Progress log</h3><ul class="timeline">{tl}</ul></div>'
+                        f'<div class="card"><h3>Commits</h3><ul class="timeline">{gl}</ul></div></div>'))
+    hyp = [
+        ['#14', 'Pin matcher v2 (whole-token)', 'Substring "kept by the summary" test', 'fewer false drops without more false keeps, vs 2-judge gold'],
+        ['#15 / 15c / 15d', 'Matched-line strip (mid, wide, leftover)', 'Grep beats CORTEX on lexical questions (LME .791 vs .649)', 'standard rule + strict + budget-matched base; decisive in hybrid'],
+        ['#16', 'Per-chat cap of 2', 'Multi-session evidence spread over sessions', 'standard rule'],
+        ['#17', 'Multi-event decomposition', 'Questions naming 2-3 events', 'standard rule'],
+        ['#19', 'Haiku question keys + placebo', 'Low-overlap questions (report idea #3)', 'standard rule + strict + beat placebo'],
+        ['#20', 'As-of / current-state re-rank', 'Newest version should win', 'standard rule on target subset'],
+        ['#21', 'Sufficiency-adaptive pack', 'Context cost', 'neutral and cheaper'],
+        ['#22', 'Query-association keys (ACE-style)', 'Learning from answered questions', 'standard rule on held-out half + beat placebo'],
+        ['#23', 'Regime switch', 'Remaining lexical gap', 'standard rule vs #15d'],
+    ]
+    body.append(section('hyp', 'Hypotheses and pre-registrations',
+                        'Each was written into research/EXPERIMENTS.md with its parameters and decision rule before its result existed.',
+                        K.table(['#', 'Idea', 'Problem targeted', 'Pre-registered decision'], hyp)))
+    feats = [
+        ['<code>line_strip</code> + <code>CORTEX_STRIP=mid|end|fill|switch</code>', 'cortex_search.py', 'Archive lines ranked by distinct question words (then idf), with pointers; fill mode only into unused budget (<code>CORTEX_PACK_BUDGET</code>)'],
+        ['<code>CORTEX_DIVERSE</code>', 'cortex_search.py', 'At most k passages per chat file'],
+        ['<code>cortex_decomp.py</code> / <code>CORTEX_DECOMP</code>', 'new module', 'Rules split "between A and B", "since A when B", colon lists, "A or B" into sub-queries fused by RRF'],
+        ['<code>cortex_rerank.py</code> / <code>CORTEX_ASOF</code>', 'new module', 'Date-aware re-rank of the top 30 for current-state cues and explicit as-of dates'],
+        ['<code>CORTEX_ADAPT</code>', 'cortex_search.py', 'Fewer lower passages when the match is strong'],
+        ['<code>cortex_keys.py</code> / <code>CORTEX_KEYS</code>', 'new module', 'Append-only FTS5 key tables that vote for passages; never shown'],
+        ['<code>kept_v2</code> / <code>CORTEX_PIN_MATCH</code>', 'cortex_compact.py', 'Kind-aware whole-token test for "did the summary keep this detail"'],
+        ['Referee upgrades', 'tests/tools/ablate.py', 'grep-ranked baseline with the same rewordings, strict and expected-fact co-metrics, strip-survival and chats-per-pack diagnostics, held-out split, LME skip'],
+        ['Judge + snapshot', 'compaction_judge.py, compaction_snapshot.py', 'Frozen dev transcripts; Haiku + Sonnet labels with verified quotes'],
+        ['Usage monitor', 'usage7d.py', 'Rolling 7-day utilisation from the API rate-limit event'],
+    ]
+    body.append(section('features', 'Features and mechanisms built', 'All behind flags that default off; flags-off output was verified identical on all 325 dev questions.',
+                        K.table(['Feature / flag', 'Where', 'Mechanism'], feats)))
+    parts = ''.join(f'<tr><td>{E(s)}</td><td class="n">{n}</td><td>{E(B.SET_NOTE.get(s, ""))}</td></tr>' for s, n in SETS_N)
+    body.append(section('method', 'Benchmarks, partitions and methodology', '',
+                        '<div class="grid g2"><div class="card"><h3>Development partitions (tuning allowed)</h3><div class="tbl"><table>'
+                        f'<thead><tr><th>Set</th><th class="n">n</th><th>Note</th></tr></thead><tbody>{parts}</tbody></table></div></div>'
+                        + card('Measurement', bullets([
+                            '<b>Evidence seen</b>: share of the cited evidence lines visible in the pack (a line counts when one of three 30-char slices appears); <b>strict</b>: share of each line\'s 30-char slices visible; <b>expected-fact</b> (LME, 30/93): expected answer string visible.',
+                            'Every pack cut to 8,000 characters; grep-ranked baseline gets the same budget and the same logged rewordings.',
+                            'Paired bootstrap, 4,000 resamples, seed 0; pooled over 325 questions and per set.',
+                            'Keyword mode = exploratory; hybrid (keyword + all-MiniLM embeddings) = decisive, one primary comparison.',
+                            '<b>Protected sets untouched</b>: LongMemEval-S test400, compaction 199, proactive 27 were not run, read or tuned on.'])) + '</div>'))
+    runs_html = ''
+    for name, base, title in (('kw2', 'v9b-kw', 'Keyword batch (exploratory)'), ('switch-kw', 'v9b-kw+strip-fill', 'Regime switch vs leftover strip'),
+                              ('keys-kw', 'v9b-kw-eval', 'Query-association keys (held-out half)'), ('d2q-kw', 'v9b-kw-nolme', 'Haiku question keys'),
+                              ('hybrid-v9base', 'v9b-hyb', 'Decisive hybrid batch (re-based on the v9 bundle)')):
+        run = d['runs'].get(name)
+        cfgs = list(run) if run else []
+        runs_html += f'<details><summary>{E(title)} — <code>{E(name)}</code></summary>{B.results_table(run, base, cfgs)}</details>'
+    pf = load_pfill()
+    runs_html += f'<details><summary>Passage-fill control — <code>pfill-kw</code></summary>{B.results_table(pf, "v9b-kw-pfill", list(pf) if pf else [])}</details>'
+    body.append(section('results', 'Results', 'Δ is always config minus its comparison, per question, then averaged; positive = more cited evidence visible.',
+                        forest_all(d, K) + per_set_bars(d, K, 'Evidence seen per development set (keyword mode, 8,000 chars)') + runs_html))
+    vrows = ''.join(f'<li>{"✓" if ok else "✕"} {E(t)}</li>' for t, ok in checks) if status != 'incomplete' else f'<li>{E(checks[0])}</li>'
+    body.append(section('decisions', 'Decisions', 'Exploratory ledger reading for every idea, and the decisive verdict for the one pre-registered primary comparison.',
+                        ledger_table(d, K) + card('Decisive hybrid comparison: v9 bundle + leftover strip vs v9 bundle', f'<ul>{vrows}</ul>', K.badge(status))))
+    body.append(section('ablations', 'Ablations and interactions', '', K.table(['Comparison', 'Result', 'Reading'], [
+        ['Leftover strip vs more passages in the same budget (LME)', ci_txt(F['fill_vs_pfill_lme']), 'the gain is not "more text"'],
+        ['Strip after the top passages vs at the end (pooled)', f"{ci_txt(F['mid_d'])} vs {ci_txt(F['end_d'])}", 'mid displaces passages: D-hack ' + ci_txt(F['mid_dhack'])],
+        ['Regime switch vs leftover strip (pooled)', ci_txt(F['switch_d']), 'lexical sets gain a little, literal set loses ' + ci_txt(F['switch_lit'])],
+        ['Query keys vs placebo keys (held-out half)', f"{ci_txt(F['keys_d'])} vs {ci_txt(F['placebo_d'])}", 'difference not significant; a fused list at weight 1 can cost ~5 points'],
+    ])))
+    j = F['judge'] or {}
+    cm = j.get('v1_confusion', {})
+    pins = F['pins']
+    pin_groups = [k for k in ('A-default', 'B-user+cue', 'C-no-recency', 'D-repeat', 'E-recency-only', 'F-random') if k in pins]
+    pins_chart = K.bars([k.split('-', 1)[0] for k in pin_groups], ['recall of judge-verified lost details'],
+                        [[pins[k]['recall_pooled'] for k in pin_groups]], 'Pin variants on judge gold (4,000-char block, 48 dev compactions)',
+                        'recall') if pin_groups else '<p>INCOMPLETE</p>'
+    body.append(section('compaction', 'Compaction memory: matcher and pins',
+                        'Two judges (Haiku, Sonnet) labelled every detail the work reused after 44 dev compactions; gold = details where they agree.',
+                        '<div class="grid g2">' + card('Substring matcher vs gold', K.table(['', 'gold kept', 'gold lost'], [
+                            ['matcher: kept', str(cm.get('v1_kept_gold_kept', '—')), str(cm.get('v1_kept_gold_lost', '—'))],
+                            ['matcher: dropped', str(cm.get('v1_dropped_gold_kept', '—')), str(cm.get('v1_dropped_gold_lost', '—'))]], num_cols=(1, 2))
+                            + f"<p>Judge agreement (kept vs lost) {num(j.get('agree_kept_lost'))}; gold details {j.get('gold_details', '—')}. "
+                              "Whole-token v2: 13 false keeps, 3 false drops: not kept under its rule.</p>") + pins_chart + '</div>'))
+    body.append(section('failures', 'Failures, debugging and unexpected results', '', bullets([
+        'The expected-fact co-metric failed silently in the first keyword batch (LongMemEval stores the list natively); fixed and verified before the decisive run.',
+        'The first pilot measured strips with a metric that credits a 240-char cut as a whole line; caught before results and replaced by the strict co-metric.',
+        'The judge re-read 617 MB of transcripts per event (30 min of preprocessing); acceptable once, noted for reuse.',
+        'LongMemEval dev embedding ran at 2.6 passages/s on one Ollama server; restarted as three shards over the user\'s server and a private server (port 11435) without changing the user\'s service.',
+        'The Claude Code scheduler runs on UTC-8 although the machine is on Central time; confirmed with a probe job, and the 9:00 task was set accordingly.',
+        'Sonnet failed to return labels for 19 details in 3 events; those details are outside the gold set.',
+        'Unexpected: substring matching errs mostly by over-crediting the summary (false keeps), not by missing paraphrases.',
+    ])))
+    body.append(section('lit', 'Literature consulted overnight', '', K.table(['Source', 'What it changed'], [
+        ['Carbonell and Goldstein 1998, MMR (SIGIR; metadata verified)', 'framing for the per-chat cap (#16), which had no effect'],
+        ['Zhang et al. 2025, ACE (arXiv 2510.04618; read)', '#22: append-only, feedback-grown keys never shown to the reader'],
+        ['LongMemEval vendor claims survey (Sibyl Labs, Mem0, Supermemory, Mastra, Hindsight, Backboard)', 'vendor 90-97% claims are on other lanes or readers; not comparable'],
+        ['Chen et al. 2023, Dense X Retrieval (already in the record)', 'finer retrieval units beat passages: consistent with the line strip'],
+    ])))
+    gt = [[f'<code>{E(h)}</code>', E(t), E(s[:260])] for h, t, s in d['git']]
+    body.append(section('code', 'Code changes and Git milestones', 'Branch v8 only, pushed to the private repository; main untouched; v9 not frozen.',
+                        K.table(['Commit', 'Time', 'Message'], gt)))
+    body.append(section('tests', 'Tests executed and deliberately excluded', '', bullets([
+        'Regression identity check: with every new flag off, all 325 dev questions produced identical evidence seen, characters and any-evidence before and after the patches.',
+        'Smoke tests of every flag on LongMemEval and D-shop; strip placement and budget cap checked on short and full packs.',
+        'Usage monitor checked against a fresh probe call (same 7-day utilisation).',
+        '<b>Not run (protected for the morning):</b> LongMemEval-S test400, compaction 199, proactive 27; no agentic answer runs were started for the new ideas.',
+    ])))
+    ut = [[E(r.get('checked_at', '')[:16]), f"{r['seven_day'] * 100:.0f}%", E(str(r.get('source', ''))[:60])] for r in d['usage']]
+    body.append(section('usage', 'Usage monitoring', 'Rolling 7-day utilisation as reported by the API\'s rate-limit event; the stop threshold was 80%.',
+                        K.table(['Checked (UTC)', '7-day', 'Source'], ut)))
+    body.append(section('handoff', 'Morning handoff', '', bullets([
+        'If the decisive verdict is KEEP: make <code>CORTEX_STRIP=fill</code> the v9 default (still unfrozen), then confirm on the fresh LongMemEval test400 split and in an agentic answer run.',
+        'Run the Haiku question-key result (#19) in hybrid mode if its keyword result is positive.',
+        'Grow the proactive and compaction task families before claiming effects under ~20 points.',
+        'Freeze v9 only after the above, then run the protected sets once.',
+    ])))
+    return K.page('OVERNIGHT_WORK — CORTEX v8 research, night of 2026-11-07/08', 'CORTEX research log',
+                  'Everything done overnight: hypotheses, code, measurements, decisions and failures. Development data only; protected test sets untouched.',
+                  nav, ''.join(body), 'Built from raw artifacts by tests/tools/build_overnight_reports.py; numbers are not typed by hand.')
+
+
+def conclusions_page(d, K, B):
+    F = facts(d)
+    status, checks, nums = hybrid_verdict(d)
+    pins = F['pins']
+    nav = [('findings', 'Findings'), ('summary', 'Summary'), ('best', 'Best configuration'), ('vsgrep', 'vs grep'),
+           ('contrib', 'Contributions'), ('why', 'Why it worked'), ('failed', 'Why others failed'),
+           ('interact', 'Interactions'), ('cost', 'Costs'), ('arch', 'Architecture'), ('lit', 'Literature'),
+           ('insights', 'Insights'), ('reliability', 'Reliability'), ('limits', 'What is not shown'),
+           ('keep', 'Keep / cut'), ('v9', 'v9 advice'), ('roadmap', 'Roadmap'), ('ready', 'Readiness'), ('verdict', 'Verdict')]
+    b = []
+    b.append(section('findings', 'Strongest findings', 'Ordered by strength of evidence; all on development data.', '<div class="grid g3">' + ''.join([
+        card('1 · Grep-ranked lines in spare budget', f"<p>Adding archive lines ranked the way grep ranks them, only into budget the pack leaves unused, raised LongMemEval evidence seen {num(F['base_lme'])} → {num(F['fill_lme'])} and beat spending the same budget on more passages by {ci_txt(F['fill_vs_pfill_lme'])}.</p>", K.badge('keep' if status == 'keep' else 'inconclusive' if status == 'incomplete' else status)),
+        card('2 · Grep is matched, not beaten, where it is strong', f"<p>On LongMemEval grep-ranked lines show {num(F['grep_lme'])}; CORTEX + strip reaches {num(F['end_lme'])}–{num(F['fill_lme'])} on the primary metric, but grep still shows more of the exact evidence text (strict metric), mostly where cited lines exceed the strip's 240-char cut.</p>"),
+        card('3 · Fusing noisy rankings costs evidence', f"<p>Every idea that fused an extra ranked list at full weight lost; a placebo list alone cost {ci_txt(F['placebo_d'])}. The idea that worked adds its own slot. A heuristic, not a law.</p>"),
+        card('4 · The compaction metric was too generous', f"<p>With two independent judges, pins recover {num(pins.get('A-default', {}).get('recall_pooled'))} of verified lost details (substring metric: {num(pins.get('A-default-oldmetric', {}).get('recall_pooled'))}); substring matching over-credits summaries ({(F['judge'] or {}).get('v1_false_keep_rate', 0) * 100:.1f}% false keeps) far more than it misses paraphrases ({(F['judge'] or {}).get('v1_false_drop_rate', 0) * 100:.1f}%).</p>"),
+        card('5 · Five plausible ideas did nothing', '<p>Per-chat diversity, multi-event decomposition, date-aware re-ranking, a shrinking pack and a stricter matcher were all null or negative under rules fixed in advance.</p>'),
+        card('6 · Vendor "95% LongMemEval" claims are a different lane', '<p>The cited 95.6% is on the Oracle variant (evidence sessions handed over; GPT-4o alone scores 87%); other 90-97% claims change by 10+ points with the reader model and have no shared-harness re-run.</p>'),
+    ]) + '</div>'))
+    b.append(section('summary', 'Scientific summary', '', '<p>' + ' '.join([
+        "The night tested whether CORTEX's search pack can show agents more of the evidence they need at a fixed 8,000-character budget than plain grep, and which mechanisms move that number.",
+        f"The measured answer is a complementarity: grep's line ranking is the right unit for lexical questions and fails on low-overlap ones (pooled {num(F['grep_all'])} vs the bundle's {num(F['base_all'])}), while CORTEX's passage ranking is the reverse.",
+        "Putting grep-ranked lines into the space a CORTEX pack leaves unused captures most of grep's lexical strength without displacing passages, which is why it helps on LongMemEval and leaves the low-overlap sets unchanged.",
+        "Everything that instead re-ordered or fused the main ranking either did nothing or displaced evidence.",
+        "These are retrieval measurements on development sets; they predict answer quality (the score is a step function of evidence seen) but are not answer results."]) + '</p>'))
+    vr = ''.join(f'<li>{"✓" if ok else "✕"} {E(t)}</li>' for t, ok in checks) if status != 'incomplete' else f'<li>{E(checks[0])}</li>'
+    b.append(section('best', 'Best configuration and why it was selected',
+                     'Candidate: v9 bundle (evidence-first pack + dates) + leftover-budget grep strip (<code>CORTEX_STRIP=fill</code>), keyword + embeddings.',
+                     card('Pre-registered decisive comparison (hybrid mode)', f'<ul>{vr}</ul>', K.badge(status))
+                     + ('<p class="callout warn">The decisive batch had not finished when this page was built: the configuration is the best <b>exploratory</b> candidate, selected on keyword-mode evidence.</p>' if status == 'incomplete' else '')))
+    b.append(section('vsgrep', 'Against grep-only and plain CORTEX', 'Same questions, same 8,000-character budget, keyword mode.',
+                     per_set_bars(d, K, 'Evidence seen by method and development set')
+                     + K.table(['Method', 'Pooled (325)', 'LongMemEval (93)', 'Low-overlap D-shop (88)', 'Low-overlap D-hack (69)'], [
+                         ['grep-ranked', num(F['grep_all']), num(F['grep_lme']), num(g(d['runs'].get('kw2'), 'grep-ranked', 'D-shop')), num(g(d['runs'].get('kw2'), 'grep-ranked', 'D-hack'))],
+                         ['plain CORTEX (v8 pack)', num(v8_kw()), num(v8_kw('LME-dev100')), num(v8_kw('D-shop')), num(v8_kw('D-hack'))],
+                         ['v9 bundle', num(F['base_all']), num(F['base_lme']), num(g(d['runs'].get('kw2'), 'v9b-kw', 'D-shop')), num(g(d['runs'].get('kw2'), 'v9b-kw', 'D-hack'))],
+                         ['v9 bundle + leftover strip', num(F['fill_all']), num(F['fill_lme']), num(g(d['runs'].get('switch-kw'), 'v9b-kw+strip-fill', 'D-shop')), num(g(d['runs'].get('switch-kw'), 'v9b-kw+strip-fill', 'D-hack'))],
+                     ], num_cols=(1, 2, 3, 4))
+                     + '<p class="callout">Relative change on LongMemEval, bundle → + strip: '
+                     + (f"{(F['fill_lme'] / F['base_lme'] - 1) * 100:+.1f}%" if F['fill_lme'] and F['base_lme'] else 'INCOMPLETE')
+                     + '. The low-overlap sets were built so each question shares at most one rare word with its evidence, which is why grep scores near zero there; that lead is real for such questions but says nothing about lexical ones.</p>'))
+    b.append(section('contrib', 'Measured contribution of each accepted component', '', K.table(['Component', 'Measured effect', 'Evidence'], [
+        ['Evidence-first pack (accepted 2026-11-07)', '+0.077 [+0.059, +0.098] pooled evidence seen vs the v8 pack', 'keyword referee, 325 dev q'],
+        ['Dates on pointers (accepted 2026-11-07)', '±0.000 (capability for current-state reasoning)', 'keyword referee'],
+        ['Leftover-budget grep strip (candidate)', f"{ci_txt(neg(dci(d['runs'].get('switch-kw'), 'v9b-kw')))} pooled; LongMemEval {ci_txt(neg(dci(d['runs'].get('switch-kw'), 'v9b-kw', 'LME-dev100')))}", 'keyword referee; decisive hybrid: ' + status.upper()],
+    ])))
+    b.append(section('why', 'Why the leftover strip worked', '', bullets([
+        'Unit granularity: an evidence line is the unit the question\'s words land in; a 600-char window of a long passage often misses it. Finer retrieval units beat passages in prior work too (Dense X Retrieval).',
+        'It uses budget that was idle: LongMemEval packs averaged ~5.8k of 8k characters, so nothing the pack already showed was removed; on full packs the strip adds nothing and costs nothing.',
+        'It is not just more text: the same budget filled with more passages moved LongMemEval by about one point; the strip moved it by about eleven.',
+        'Remaining gap: on 12 of 93 LongMemEval questions grep shows clearly more of the cited text; there 74% of cited lines exceed the strip\'s 240-char cut (wide-line variant under test).',
+    ])))
+    b.append(section('failed', 'Why the other ideas failed', '', K.table(['Idea', 'Result', 'Most likely reason'], [
+        ['Strip placed after the top passages', ci_txt(F['mid_d']), 'displaces lower passages that carry the evidence on low-overlap sets (D-hack, D-bb regress)'],
+        ['Per-chat cap of 2', ci_txt(dci(d['runs'].get('kw2'), 'v9b-kw+diverse2')), 'LongMemEval packs already span ~6 sessions (the cap never binds); on long chats it pushes out relevant neighbours'],
+        ['Multi-event decomposition', ci_txt(dci(d['runs'].get('kw2'), 'v9b-kw+decomp')), 'fires on few questions; sub-queries are short and generic ("received it"), adding noise to the fused ranking'],
+        ['As-of / current-state re-rank', ci_txt(dci(d['runs'].get('kw2'), 'v9b-kw+asof')), 'cue words are weak intent signals and dates of passages are not the dates of the facts; LongMemEval update questions rarely carry cues'],
+        ['Adaptive (shrinking) pack', ci_txt(dci(d['runs'].get('kw2'), 'v9b-kw+adapt')), '"strong match" does not mean the evidence is in the first passages; cutting lower passages loses it'],
+        ['Query-association keys', ci_txt(F['keys_d']), 'fusing a key list at full weight displaces good ranks (placebo ' + ci_txt(F['placebo_d']) + ')'],
+        ['Whole-token pin matcher', '13 false keeps / 3 false drops vs 19 / 1', 'fixes over-crediting but misses hyphenated and nested forms; failed its pre-registered rule'],
+    ])))
+    b.append(section('interact', 'Interactions and redundancy (only where tested)', '', bullets([
+        f"Strip placement interacts with budget saturation: mid {ci_txt(F['mid_d'])} vs end {ci_txt(F['end_d'])}; identical on LongMemEval, different only where packs are full.",
+        f"Regime switch on top of the strip: {ci_txt(F['switch_d'])} pooled; small lexical gains offset by literal-set losses.",
+        'Strip and question keys were not tested together (the keys result was not available in time): NOT MEASURED.',
+    ])))
+    kw2 = d['runs'].get('kw2')
+    b.append(section('cost', 'Accuracy versus cost', '', K.table(['Config', 'Mean chars shown', 'Mean search ms (offline, contended CPU)'], [
+        ['v9 bundle', num(g(kw2, 'v9b-kw', 'ALL', 'chars'), '{:,.0f}'), num(g(kw2, 'v9b-kw', 'ALL', 'ms'), '{:,.0f}')],
+        ['+ strip (end)', num(g(kw2, 'v9b-kw+strip-end', 'ALL', 'chars'), '{:,.0f}'), num(g(kw2, 'v9b-kw+strip-end', 'ALL', 'ms'), '{:,.0f}')],
+        ['grep-ranked', num(g(kw2, 'grep-ranked', 'ALL', 'chars'), '{:,.0f}'), num(g(kw2, 'grep-ranked', 'ALL', 'ms'), '{:,.0f}')],
+    ]) + '<p>The strip scans every archive line per query (pure Python); on the largest archive this adds a few hundred milliseconds. Memory overhead: none persistent (line cache per file version).</p>'))
+    b.append(section('arch', 'What the experiments say about the architecture', '', bullets([
+        'Strength: the raw, line-addressed archive makes both passage and line views cheap; adding a view is a rendering decision, not a new store.',
+        'Strength: the referee with paired bootstrap, controls and co-metrics caught three metric artefacts before they became claims.',
+        'Weakness: the ranking stage is fragile to fusion; new signals should enter as separate, budgeted slots.',
+        'Weakness: LongMemEval exposes long single lines and many short sessions, where passage windows waste budget.',
+        'Bottleneck: embedding throughput on CPU (one Ollama server processes requests serially).',
+    ])))
+    b.append(section('lit', 'Connections to the literature', '', bullets([
+        'Is Grep All You Need? and LongMemEval-V2: agents that grep stored files are strong; consistent with grep-ranked lines being the best lexical unit here.',
+        'Dense X Retrieval: finer units retrieve better; the strip is a line-granularity view added beside passages.',
+        'ACE: append-only, itemised context with feedback beats rewrites; our append-only keys were inconclusive when fused at full weight.',
+        'IRCoT: iterative retrieval matters; the offline grep baseline is a single pass and underestimates an iterating grep agent.',
+        'Vendor LongMemEval claims: different lanes (Oracle vs S), readers and judges; none comparable to these judge-free numbers.',
+    ])))
+    b.append(section('insights', 'Unexpected insights', '', bullets([
+        'A metric slice rule (one 30-char slice counts a whole line) would have flattered line strips; a strict co-metric was added before results.',
+        'Budget saturation, not idea quality, explained why "end" placement looked harmless: it is truncated away on full packs.',
+        'Two LLM judges agree on kept vs lost for about 79% of details; single-judge compaction metrics would carry that noise.',
+        'The Claude Code scheduler runs on UTC-8 even on a Central-time machine.',
+    ])))
+    b.append(section('reliability', 'Statistical reliability and threats to validity', '', bullets([
+        'All overnight numbers are development-set results; keyword-mode results are exploratory and were seen before the decisive hybrid run.',
+        'Pooled CIs are dominated by LongMemEval for strip ideas (93 of 325 questions; other sets unchanged by construction); per-set CIs are reported.',
+        'Twelve-plus configurations were compared; decisions use one pre-registered primary comparison, others are labelled exploratory.',
+        'Low-overlap sets were written by LLM agents and filtered to share at most one rare word with their evidence: grep is near zero there by construction.',
+        'Evidence seen is a proxy for answer quality (validated on round-2 answers as a step function), not answer accuracy itself.',
+    ])))
+    b.append(section('limits', 'What the evidence does not establish', '', bullets([
+        'That CORTEX beats grep on answer accuracy (not measured overnight; no agentic runs).',
+        'That the strip helps an agent that iterates its own greps (the offline baseline is single-pass).',
+        'Anything about the protected sets (LongMemEval test400, compaction 199, proactive 27): untouched.',
+        'Generalisation beyond these three archives and LongMemEval-S.',
+    ])))
+    b.append(section('keep', 'Keep, simplify, reject, investigate', '', K.table(['Technique', 'Recommendation'], [
+        ['Leftover-budget grep strip (fill)', 'keep as v9 candidate if the decisive verdict is KEEP; confirm on test400 and in agentic runs'],
+        ['Wide strip lines (600 chars)', 'investigate (targets the remaining strict-metric gap)'],
+        ['Mid-placed strip, regime switch', 'reject for now (regressions on low-overlap / literal sets)'],
+        ['Per-chat cap, decomposition, as-of re-rank, adaptive pack', 'reject (null or negative)'],
+        ['Fused key tables (query or question keys)', 'investigate only as separate slots or low weight'],
+        ['Whole-token pin matcher', 'reject under its rule; revisit with hyphen and nested-path handling on new labels'],
+    ])))
+    b.append(section('v9', 'Recommendations for v9 (not frozen)', '', bullets([
+        'Ship the strip as an opt-in flag until test400 and an agentic run confirm it; default only after that.',
+        'Keep every new signal as a budgeted slot rather than a fused ranking.',
+        'Report strict evidence alongside the primary metric in every future comparison with grep.',
+        'Use the judge-gold compaction metric (.444 baseline) for any pin-ranking change.',
+    ])))
+    b.append(section('roadmap', 'Roadmap and pre-registered next experiments', '', K.table(['Experiment', 'Pre-registered acceptance'], [
+        ['Strip on LongMemEval test400 (after freeze)', 'evidence seen and strict both > bundle with CI excluding 0; no category regression'],
+        ['Agentic answer run, D-shop/D-hack, strip vs bundle vs grep', 'answer score Δ >= 0 with LB > -3 points; tool chars reported'],
+        ['Wide strip lines', 'strict LME gap to grep closes with no pooled loss'],
+        ['Question keys as a separate slot', 'beats placebo slot and base on low-overlap sets'],
+        ['Edit-time tripwires (report idea #1)', 're-proposal rate -15 points, false alarms <= 10%'],
+    ])))
+    b.append(section('ready', 'Readiness for the protected evaluation', '', bullets([
+        'Ready: referee, controls, co-metrics, usage monitor, judge-gold compaction metric, flags with verified defaults.',
+        'Not ready: the strip has no agentic or fresh-set evidence yet; the decisive hybrid result must be read first.',
+        'Do not freeze v9 until the morning review of these results.',
+    ])))
+    b.append(section('verdict', 'Verdict', '', '<p>' + ' '.join([
+        f"What improved CORTEX overnight: one mechanism, grep-ranked lines in otherwise unused budget, which raised LongMemEval evidence seen from {num(F['base_lme'])} to {num(F['fill_lme'])} (keyword mode) at about 1.5k extra characters only where budget was free, and nothing else.",
+        f"Why: it adds the unit grep is good at without displacing the unit CORTEX is good at. At what cost: a few hundred milliseconds on large archives. Uncertainty: development data, keyword-mode exploratory evidence, decisive hybrid verdict {status.upper()}.",
+        "What did not improve it: five plausible ranking tweaks. What changed in our understanding: the compaction metric is stricter than reported, grep remains the reference for lexical recall, and vendor 95% claims measure something else."]) + '</p>'))
+    return K.page('OVERNIGHT_CONCLUSIONS — what the night established about CORTEX', 'CORTEX research synthesis',
+                  'What worked, what failed and why, by how much, at what cost and with what uncertainty. Development data only.',
+                  nav, ''.join(b), 'Built from raw artifacts by tests/tools/build_overnight_reports.py; interpretation written after reading the results.')

@@ -10,7 +10,8 @@ SERIES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100']          # categorical slo
 SERIES_DARK = ['#3987e5', '#d95926', '#199e70', '#c98500']
 STATUS = {'keep': ('#0ca30c', '✓', 'KEEP'), 'drop': ('#d03b3b', '✕', 'DROP'),
           'inconclusive': ('#fab219', '?', 'INCONCLUSIVE'), 'incomplete': ('#898781', '…', 'INCOMPLETE'),
-          'not-measured': ('#898781', '–', 'NOT MEASURED'), 'built': ('#ec835a', '◆', 'BUILT, UNMEASURED')}
+          'not-measured': ('#898781', '–', 'NOT MEASURED'), 'built': ('#ec835a', '◆', 'BUILT, UNMEASURED'),
+          'control': ('#6f6d68', '○', 'CONTROL'), 'flagged': ('#ec835a', '!', 'REGRESSION FLAGGED')}
 
 CSS = """
 :root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#6f6d68;--line:#e1e0d9;--axis:#c3c2b7;
@@ -19,7 +20,7 @@ CSS = """
 @media (prefers-color-scheme:dark){:root{--bg:#0d0d0d;--card:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#9a988f;
 --line:#2c2c2a;--axis:#383835;--accent:#3987e5;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;
 --shadow:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
+*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--accent)}code,kbd,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
 header.top{background:linear-gradient(135deg,#0e1b2e 0%,#17325a 60%,#1f4e8c 100%);color:#f4f6fb;padding:44px 0 36px}
@@ -36,7 +37,7 @@ main h3{font-size:17px;margin:18px 0 6px}.lead{color:var(--ink2);max-width:900px
 .g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .grid>*{min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
-.kpi .label{color:var(--ink2);font-size:13px}.kpi .value{font-size:30px;font-weight:650;line-height:1.15;margin:4px 0}
+.kpi .label{color:var(--ink2);font-size:13px}.kpi .value{font-size:clamp(20px,2.3vw,30px);font-weight:650;line-height:1.15;margin:4px 0;overflow-wrap:anywhere}
 .kpi .sub{color:var(--muted);font-size:12.5px}
 .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;
 border:1px solid currentColor;white-space:nowrap}.badge i{font-style:normal}
@@ -111,10 +112,12 @@ def forest(rows, title, xlabel, width=760):
                        f'<line x1="{x(a):.1f}" x2="{x(b):.1f}" y1="{y:.1f}" y2="{y:.1f}" stroke="{c}" stroke-width="2.4" stroke-linecap="round"/>'
                        f'<circle cx="{x(m):.1f}" cy="{y:.1f}" r="5.5" fill="{c}" stroke="var(--card)" stroke-width="2"/></g>')
         else:
-            out.append(f'<text x="{x(0) + 8:.1f}" y="{y + 4:.1f}" style="font-size:11px">NOT MEASURED</text>')
+            out.append(f'<text x="{x(0) + 8:.1f}" y="{y + 4:.1f}" style="font-size:11px">{"INCOMPLETE" if status == "incomplete" else "NOT MEASURED"}</text>')
     out.append(f'<text x="{(left + width - right) / 2:.1f}" y="{h - 3}" text-anchor="middle">{E(xlabel)}</text></svg>')
-    tv = table(['Item', 'Δ [95% CI]', 'Decision'], [[E(l), fmt_ci(t), badge(s)] for l, t, s in rows], num_cols=(1,))
-    return (f'<figure class="card chart"><figcaption>{E(title)}</figcaption>{"".join(out)}'
+    tv = table(['Item', 'Δ [95% CI]', 'Decision'], [[E(l), fmt_ci(t) if t else ('INCOMPLETE' if s == 'incomplete' else 'NOT MEASURED'), badge(s)] for l, t, s in rows], num_cols=(1,))
+    used = list(dict.fromkeys(s for _, _, s in rows))
+    legend = '<p style="margin:6px 0 0;font-size:12px">' + ' '.join(badge(s) for s in used) + '</p>'
+    return (f'<figure class="card chart"><figcaption>{E(title)}</figcaption>{"".join(out)}{legend}'
             f'<details><summary>Table view</summary>{tv}</details></figure>')
 
 

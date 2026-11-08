@@ -84,7 +84,7 @@ def main():
     todo = [(h, t) for h, t in unique.items() if h not in have][:a.limit]
     if a.shard:
         si, sn = (int(x) for x in a.shard.split('/'))
-        todo = [x for k, x in enumerate(todo) if k % sn == si]
+        todo = [x for x in todo if int(x[0][:8], 16) % sn == si]      # by text hash: stable across restarts
     t0 = time.time()
     for i in range(0, len(todo), a.batch):
         part = todo[i:i + a.batch]
