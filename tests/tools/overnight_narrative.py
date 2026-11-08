@@ -95,6 +95,16 @@ def lme_table(d, K):
     return K.table(['Method', 'Evidence seen', 'Recall (±2 lines)', 'Any evidence (±2)', 'Chars'], rows, num_cols=(1, 2, 3, 4))
 
 
+def lme_seen(d, mode, label):
+    r = (d.get('lme4') or {}).get(label)
+    if not r:
+        return None
+    res = r['results']
+    key = mode if mode.startswith('grep') else next(iter(k for k in res if not k.startswith('grep')), None)
+    a = (res.get(key) or {}).get('ALL')
+    return a['evidence_seen'] if a else None
+
+
 def section(id_, title, lead, body):
     return f'<section id="{id_}"><h2>{E(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else '') + body + '</section>'
 
@@ -339,25 +349,36 @@ def work_page(d, K, B):
     body = []
     body.append(section('dash', 'Dashboard', 'Every value is read from the night\'s result files when this page is built.',
                         kpis(d, F, K)))
+    H = d['runs'].get('hybrid-v9base') or {}
+    bst = d['runs'].get('best')
     body.append(section('summary', 'Executive summary', '', bullets([
-        f"The night tested ten retrieval ideas and one compaction-metric fix on development data only, each pre-registered "
-        f"with a fixed keep/drop rule before its result was seen, and two independent Fable critiques reshaped the design "
-        f"before the results (budget-matched controls, a strict co-metric, a regression veto, one decisive comparison).",
-        f"One idea moved the needle: a <b>leftover-budget grep strip</b> (archive lines ranked the way grep ranks them, "
-        f"added only into budget the pack leaves unused). Keyword mode: pooled evidence seen {num(F['base_all'])} → "
-        f"{num(F['fill_all'])}; LongMemEval-S dev {num(F['base_lme'])} → {num(F['fill_lme'])}; it beats filling the same budget "
-        f"with more passages by {ci_txt(F['fill_vs_pfill_lme'])} on LongMemEval.",
-        f"Grep is matched, not beaten, where grep is strong: on LongMemEval grep-ranked lines show {num(F['grep_lme'])}; "
-        f"the strip closes most of the gap on the primary metric but grep still shows more exact evidence text on the strict "
-        f"metric. On the low-overlap sets CORTEX keeps a large lead (grep-ranked pooled {num(F['grep_all'])}).",
-        "Five ideas were null or negative (per-chat cap, multi-event decomposition, as-of re-rank, adaptive pack, "
-        "whole-token pin matcher by its rule); four were inconclusive (query-association keys, Haiku question keys fused "
-        "or as a boost, regime switch); a de-duplicated strip was neutral and 4% cheaper.",
+        "Eleven ideas (twenty-plus configurations) and one compaction-metric correction were tested on development data "
+        "only, each pre-registered with a fixed keep/drop rule before its result was seen; two independent Fable critiques "
+        "reshaped the design before the results (budget-matched controls, a strict co-metric, a regression veto, one "
+        "decisive comparison).",
+        f"<b>One mechanism moved the needle and passed the decisive test</b>: a leftover-budget grep strip (archive lines "
+        f"ranked the way grep ranks them, added only into budget the pack leaves unused). Hybrid mode (the shipped mode): "
+        f"pooled evidence seen {num(F['h_base_all'])} → {num(F['h_fill_all'])} ({ci_txt(F['h_d_all'])}); LongMemEval-S dev "
+        f"{num(F['h_base_lme'])} → {num(F['h_fill_lme'])} ({ci_txt(F['h_d_lme'])}); filling the same budget with more "
+        f"passages reaches only {num(F['h_pfill_lme'])}. Verdict under the pre-registered procedure: <b>{status.upper()}</b>.",
+        f"Best combined configuration (exploratory, tuned on these sets): strip + de-duplicate/refill + dense fusion weight 2, "
+        f"pooled {num(g(bst, 'v9b-hyb+best'))} ({ci_txt(dci(bst, 'v9b-hyb+best'))} over the bundle), every set ≥ 0, parts additive.",
+        f"Against grep-only at the same 8,000 characters: grep-ranked lines score {num(g(H, 'grep-ranked'))} pooled and "
+        f"{num(g(H, 'grep-ranked', 'LME-dev100'))} on LongMemEval. In hybrid mode with its frozen fusion weights the bundle "
+        f"alone is <b>not</b> reliably ahead of grep pooled ({ci_txt(dci(H, 'grep-ranked'))} for grep minus bundle), because "
+        "embeddings at weight 4 swamp keyword hits on lexical questions; the strip and the lower weight restore a clear "
+        "pooled lead and match grep on LongMemEval at equal characters.",
+        f"Plain CORTEX (v8 pack, hybrid) scores {num(g(H, 'v8-hyb'))} pooled: the v9 bundle adds "
+        f"{ci_txt(neg(dci(H, 'v8-hyb')))}, the best combined configuration about twice that.",
+        "Null or negative: per-chat cap, multi-event decomposition, as-of re-rank, adaptive pack (negative in both modes), "
+        "whole-token pin matcher (by its rule). Inconclusive: query-association keys, regime switch, Haiku question keys "
+        "fused; question keys as a boost pass the rule in hybrid only (+0.007).",
         f"The compaction dev metric was corrected with two independent judges: pins recover "
-        f"{num(F['pins'].get('A-default', {}).get('recall_pooled'))} of the verified lost details, not the "
+        f"{num(F['pins'].get('A-default', {}).get('recall_pooled'))} of the verified lost details (random order "
+        f"{num(F['pins'].get('F-random', {}).get('recall_pooled'))}), not the "
         f"{num(F['pins'].get('A-default-oldmetric', {}).get('recall_pooled'))} the substring metric reported.",
-        f"Decisive hybrid run (keyword + local embeddings) for the strip: <b>{status.upper()}</b>"
-        + ('' if status != 'incomplete' else ' at build time; the batch was still running') + '.'])))
+        "Protected sets (LongMemEval test400, compaction 199, proactive 27) were not run; a protected-set baseline job left "
+        "running from the previous session was stopped when the goal forbade it."])))
     body.append(section('start', 'Starting point and baselines',
                         'CORTEX at the start of the night: the v8.1 skill plus the accepted v9 bundle (evidence-first pack, dates on pointers).',
                         K.table(['Configuration', 'Pooled evidence seen (325 dev q)', 'LongMemEval-S dev100', 'Source'], [
@@ -514,16 +535,18 @@ def conclusions_page(d, K, B):
     b = []
     b.append(section('findings', 'Strongest findings', 'Ordered by strength of evidence; all on development data.', '<div class="grid g3">' + ''.join([
         card('1 · Grep-ranked lines in spare budget', f"<p>Adding archive lines ranked the way grep ranks them, only into budget the pack leaves unused, passed all six pre-registered criteria in the decisive hybrid run: pooled evidence seen {num(F['h_base_all'])} → {num(F['h_fill_all'])} ({ci_txt(F['h_d_all'])}), LongMemEval {num(F['h_base_lme'])} → {num(F['h_fill_lme'])} ({ci_txt(F['h_d_lme'])}), against {num(F['h_pfill_lme'])} for spending the same budget on more passages.</p>", K.badge(status)),
-        card('2 · Grep is matched, not beaten, where it is strong', f"<p>On LongMemEval grep-ranked lines show {num(F['grep_lme'])}; CORTEX + strip reaches {num(min(F['fill_lme'] or 0, F['end_lme'] or 0))}–{num(max(F['fill_lme'] or 0, F['end_lme'] or 0))} on the primary metric, but grep still shows more of the exact evidence text (strict metric), mostly where cited lines exceed the strip's 240-char cut.</p>"),
-        card('3 · Signals help only when they cannot inject noise', f"<p>Haiku-written question keys carry real signal (keys minus placebo keys {ci_txt(paired('d2q-kw', 'v9b-kw-nolme+d2q', 'v9b-kw-nolme+d2q-placebo'))}), yet fused into the ranking at full weight they gain nothing over the bundle ({ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q'))}): the fused list also injects wrong passages (placebo {ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q-placebo'))}). Restricting keys to re-ordering what the main ranking already found: {ci_txt(dci(d['runs'].get('boost-kw'), 'v9b-kw-nolme+d2q-boost'))}.</p>"),
+        card('2 · Grep is matched, not beaten, where it is strong', f"<p>On LongMemEval-S dev, grep-ranked lines show {num(lme_seen(d, 'grep:ranked@6000', 'v8-kw'))} at 6.0k characters and {num(lme_seen(d, 'grep:ranked@9000', 'v8-kw'))} at 8.9k; the best CORTEX configuration shows {num(lme_seen(d, 'v9-best', 'v9-best'))} at about 7k and points to the right turn more often. On the strict metric grep still shows more of long cited lines.</p>"),
+        card('2b · The shipped fusion over-weights embeddings', f"<p>In hybrid mode the bundle trails keyword mode on lexical sets (LongMemEval {num(g(d['runs'].get('hybrid-v9base'), 'v9b-hyb', 'LME-dev100'))} vs {num(g(d['runs'].get('hybrid-v9base'), 'v9b-kw', 'LME-dev100'))}) and leads only on the low-overlap D-bb set; halving the dense weight adds {ci_txt(dci(d['runs'].get('fusion'), 'v9b-hyb+strip-fill+whi2'))} on top of the strip with no set regressing.</p>"),
+        card('3 · Signals help only when they cannot inject noise', f"<p>Haiku-written question keys carry real signal (keys minus placebo keys {ci_txt(paired('d2q-kw', 'v9b-kw-nolme+d2q', 'v9b-kw-nolme+d2q-placebo'))}), yet fused into the ranking at full weight they gain nothing over the bundle ({ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q'))}): the fused list also injects wrong passages (placebo {ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q-placebo'))}). Restricting keys to re-ordering what the main ranking already found: {ci_txt(dci(d['runs'].get('boost-kw'), 'v9b-kw-nolme+d2q-boost'))} in keyword mode, {ci_txt(dci(d['runs'].get('hybrid-v9base'), 'v9b-hyb+d2q-boost'))} in hybrid mode (passes the rule there, exploratory).</p>"),
         card('4 · The compaction metric was too generous', f"<p>With two independent judges, pins recover {num(pins.get('A-default', {}).get('recall_pooled'))} of verified lost details (substring metric: {num(pins.get('A-default-oldmetric', {}).get('recall_pooled'))}); substring matching over-credits summaries ({(F['judge'] or {}).get('v1_false_keep_rate', 0) * 100:.1f}% false keeps) far more than it misses paraphrases ({(F['judge'] or {}).get('v1_false_drop_rate', 0) * 100:.1f}%).</p>"),
-        card('5 · Most ranking tweaks did nothing', '<p>Per-chat diversity, multi-event decomposition, date-aware re-ranking, a shrinking pack and a stricter matcher were null or negative under rules fixed in advance; query keys (from past questions or written by Haiku) were inconclusive whether fused or used as a boost.</p>'),
+        card('5 · Most ranking tweaks did nothing', '<p>Per-chat diversity, multi-event decomposition, date-aware re-ranking, a shrinking pack and a stricter matcher were null or negative under rules fixed in advance; query keys from past questions and Haiku keys fused into the ranking were inconclusive; Haiku keys used only as a boost passed the rule in hybrid mode by a small margin (+0.007).</p>'),
         card('6 · Vendor "95% LongMemEval" claims are a different lane', '<p>The cited 95.6% is on the Oracle variant (evidence sessions handed over; GPT-4o alone scores 87%); other 90-97% claims change by 10+ points with the reader model and have no shared-harness re-run.</p>'),
     ]) + '</div>'))
     b.append(section('summary', 'Scientific summary', '', '<p>' + ' '.join([
-        "The night tested whether CORTEX's search pack can show agents more of the evidence they need at a fixed 8,000-character budget than plain grep, and which mechanisms move that number.",
-        f"The measured answer is a complementarity: grep's line ranking is the right unit for lexical questions and fails on low-overlap ones (pooled {num(F['grep_all'])} vs the bundle's {num(F['base_all'])}), while CORTEX's passage ranking is the reverse.",
-        "Putting grep-ranked lines into the space a CORTEX pack leaves unused captures most of grep's lexical strength without displacing passages, which is why it helps on LongMemEval and leaves the low-overlap sets unchanged.",
+        "The night asked whether CORTEX's search pack can show agents more of the evidence they need at a fixed 8,000-character budget than plain grep, and which mechanisms move that number.",
+        f"The measured answer is a complementarity: grep's line ranking is the right unit for lexical questions and fails on low-overlap ones, while CORTEX's passage ranking (keyword plus local embeddings) is the reverse.",
+        f"Putting grep-ranked lines into the space a CORTEX pack leaves unused captures most of grep's lexical strength without displacing passages: in the decisive hybrid run pooled evidence seen rose {num(F['h_base_all'])} → {num(F['h_fill_all'])} and LongMemEval {num(F['h_base_lme'])} → {num(F['h_fill_lme'])}, while the low-overlap sets were unchanged.",
+        "A second, smaller lesson came from the fusion rule: the frozen weighting lets embeddings swamp keyword hits on lexical questions, and halving it helped every set.",
         "Everything that instead re-ordered or fused the main ranking either did nothing or displaced evidence.",
         "These are retrieval measurements on development sets; they predict answer quality (the score is a step function of evidence seen) but are not answer results."]) + '</p>'))
     vr = ''.join(f'<li>{"✓" if ok else "✕"} {E(t)}</li>' for t, ok in checks) if status != 'incomplete' else f'<li>{E(checks[0])}</li>'
@@ -659,9 +682,10 @@ def conclusions_page(d, K, B):
         'Do not freeze v9 until the morning review of these results.',
     ])))
     b.append(section('verdict', 'Verdict', '', '<p>' + ' '.join([
-        f"What improved CORTEX overnight: one mechanism, grep-ranked lines in otherwise unused budget, which raised LongMemEval evidence seen from {num(F['base_lme'])} to {num(F['fill_lme'])} (keyword mode) at about 1.5k extra characters only where budget was free, and nothing else.",
-        f"Why: it adds the unit grep is good at without displacing the unit CORTEX is good at. At what cost: a few hundred milliseconds on large archives. Uncertainty: development data, keyword-mode exploratory evidence, decisive hybrid verdict {status.upper()}.",
-        "What did not improve it: five plausible ranking tweaks. What changed in our understanding: the compaction metric is stricter than reported, grep remains the reference for lexical recall, and vendor 95% claims measure something else."]) + '</p>'))
+        f"What improved CORTEX overnight: grep-ranked lines in otherwise unused budget, which passed every pre-registered criterion in hybrid mode (pooled {ci_txt(F['h_d_all'])}, LongMemEval {num(F['h_base_lme'])} → {num(F['h_fill_lme'])}), plus two smaller exploratory gains (de-duplicate/refill and a lower dense fusion weight) that together bring the pooled score to {num(g(d['runs'].get('best'), 'v9b-hyb+best'))}.",
+        "Why: it adds the unit grep is good at without displacing the unit CORTEX is good at. At what cost: about 1.5k extra characters only where budget was free, and a line scan per query.",
+        f"Uncertainty: development data only; keyword-mode results were exploratory; the combined configuration was assembled on the same sets and must be confirmed on the untouched LongMemEval test400 split and in agentic answer runs.",
+        "What did not improve it: most ranking tweaks. What changed in our understanding: the compaction metric is stricter than reported, grep remains the reference for lexical recall, the shipped fusion rule needs a lower dense weight, and vendor 95% claims measure something else."]) + '</p>'))
     return K.page('OVERNIGHT_CONCLUSIONS — what the night established about CORTEX', 'CORTEX research synthesis',
                   'What worked, what failed and why, by how much, at what cost and with what uncertainty. Development data only.',
                   nav, ''.join(b), 'Built from raw artifacts by tests/tools/build_overnight_reports.py; interpretation written after reading the results.')
