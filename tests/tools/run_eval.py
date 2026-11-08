@@ -111,7 +111,11 @@ def run_one(q, args, arm, out):
     with open(stream, 'wb') as fh:
         allow, extra_env = arm_settings(arm)
         mcp = str(Path(arm) / '.mcp.json') if (Path(arm) / '.mcp.json').exists() else None
-        proc = subprocess.Popen(command(args, q['question'], allow, mcp), cwd=str(arm), env=child_env(extra_env),
+        prompt = q['question']
+        if q.get('context_file'):   # compaction test: the real summary first, as Claude Code continues a compacted chat
+            prompt = (Path(q['context_file']).read_text(encoding='utf-8').rstrip()
+                      + '\n\n[The user\'s next message]\n' + q['question'])
+        proc = subprocess.Popen(command(args, prompt, allow, mcp), cwd=str(arm), env=child_env(extra_env),
                                 stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.PIPE,
                                 start_new_session=True)
         try:
