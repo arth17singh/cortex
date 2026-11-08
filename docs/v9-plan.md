@@ -32,11 +32,42 @@ semantic recall, state/time awareness, proactive constraints. Memory adds; it ne
 Not in v9 (v10): write-time topic dossiers / episode segmentation, associative graph expansion, LLM reranking; tested
 against a new "implicit evidence" question class.
 
+## Revision after review (Fable, 2026-11-07) — this supersedes the table's order
+- **#1 re-specified**: no ignore-file placement satisfies both grep engines (ugrep reads every .gitignore but not
+  .git/info/exclude; ripgrep / the Grep tool reads .git/info/exclude inside git). `.git/info/exclude` keeps Bash grep
+  working; dominance comes from #2 + explicit paths in the rules, not from #1.
+- **#2 extended**: `chat=` filter (drill into one chat), count mode (matches per chat, no text), default context ±8
+  lines (grep agents read 25–95-line windows; callers can widen to ±40).
+- **#3 extended**: a reading width ("open with context ≥ 3 blocks / memory_grep ±N"); and the tool's own abstention
+  strings in `render()` ("Say it is not in memory…") are replaced by "try memory_grep with other words first".
+- **#4 + #5 merged**: whole passage (or the neighbour span) for the top 2 hits, windows below; keep the `changed:`
+  chains; report pointer recall AND evidence-seen (pointer recall will fall by design).
+- **#6 demoted**: PRF only as a gated experiment (low-coverage signal), measured for harm on dev first.
+- **#7 scoped**: current-state / vague-temporal; group hits by dated episode (not newest-first for "the first time…");
+  superseded marks derived at read time from `supersedes` chains (no script sets `valid_to` today).
+- **#8 deferred** until the injected text is logged per arm (it is invisible in -p stream-json).
+- **New #9 iteration**: a tool-side second pass (component/subject names from the top dense hits re-queried) or "try:
+  <terms>" hints, and a rule to search again on a weak/partial match. Grep agents make 2.7–3.7 passes; CORTEX 0.7–1.1.
+- **New #10 long chats**: a per-chat diversity cap / coarse-to-fine (chat first, then within-chat search) for cited
+  lines deep in 19k-line chats.
+- **Harness assertion**: every arm build checks that a known term greps non-empty through the real Bash wrapper.
+- **Order**: (1) #2 + #3 + render strings + assertion, run alone on dev (isolates the dead-grep effect);
+  (2) #4/#5; (3) #9 + #7 + #10. Each step: offline evidence-seen, then a dev answer run (ablation table for the paper).
+- **Records ablation**: v9 with vs without extracted records on dev; if records add nothing, fresh corpora run
+  records-free (archive + index + embeddings) without a backfill.
+- First positive evidence (dev, R3, 3-call budget, memory tools only): CORTEX keyword − grep = +8.9 [+0.6, +17.5]
+  on D-shop at ~15 s vs 38 s per answer.
+
 ## Protocol
 - Tune only on development sets (D-shop, D-hack, D-bb semantic sets; old dev sets) with evidence_seen.py offline at a
   fixed character budget (≈ v8.1's ~8k chars shown); report per category.
 - One dev answer run: v9-hybrid vs grep vs v8.1-hybrid (2 runs), judge v2 (validated first).
-- Freeze v9 at a commit; then fresh sets only: compaction (199), proactive (27), LongMemEval-S (judge-free first, then
-  answers), with v8.1 and grep as baselines.
-- Acceptance (pre-registered): on fresh sets, v9-hybrid − grep ≥ 0 with the 95% interval's lower bound > −3 points on
-  answers, and v9 ≥ grep on evidence-seen at ≤ 50% of grep's characters. A win claim needs the lower bound > 0.
+- Freeze v9 at a commit; then fresh sets only, with v8.1 and grep as baselines:
+  - headline: **LongMemEval-S** (public; judge-free first, then answers) and a **new blind free-search set** written
+    before the freeze on corpora never used for tuning (same recipe: blind writer, overlap rule, reviewer);
+  - supporting: compaction (199; near ceiling for grep ≈ .97, so it measures memory vs summary-only and context cost),
+    proactive (27; ±14-point interval, reported as low power).
+- Acceptance (pre-registered): on the headline sets, v9-hybrid − grep ≥ 0 with the 95% interval's lower bound > −3
+  points, using answer-mode evidence-seen and tool-output characters for both arms (not an offline pack number against
+  grep's agentic total); a win claim needs the lower bound > 0. Grader: Haiku ×3 plus Sonnet ×1 on every answer, with
+  agreement and a post-hoc hand-labelled sample.
