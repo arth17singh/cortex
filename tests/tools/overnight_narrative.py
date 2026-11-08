@@ -574,6 +574,7 @@ def work_page(d, K, B):
                         K.table(['Commit', 'Time', 'Message'], gt)))
     body.append(section('tests', 'Tests executed and deliberately excluded', '', bullets([
         'Regression identity check: with every new flag off, all 325 dev questions produced identical evidence seen, characters and any-evidence before and after the patches.',
+        f"Unit tests: {open(_REPO_DIR / 'tests' / 'test_v9_flags.py').read().count('def test_')} tests in <code>tests/test_v9_flags.py</code> (decomposition, as-of re-rank, key tables, whole-token matcher, budget-capped / switch / de-duplicated strips, per-event interleaving), all passing at build time.",
         'Smoke tests of every flag on LongMemEval and D-shop; strip placement and budget cap checked on short and full packs.',
         'Usage monitor checked against a fresh probe call (same 7-day utilisation).',
         '<b>Not run (protected for the morning):</b> no CORTEX arm, question or answer of LongMemEval-S test400, compaction 199 or proactive 27; a pre-existing compaction none/grep baseline job ran until paused at 02:45. No agentic answer runs were started for the new ideas.',

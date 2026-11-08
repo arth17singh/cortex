@@ -91,5 +91,42 @@ class StripFill(unittest.TestCase):
         self.assertIn('lines with the most question words', S.render(p))
 
 
+class StripModes(unittest.TestCase):
+    def _pack(self, mode, n_full_chars=100):
+        return {'abstain': False, 'query': 'q', 'match': 'strong', 'linked_subjects': [], 'missing_terms': [], 'hints': [],
+                'current': [], 'history_chains': [], 'rejected': [], 'counts': {'sources': 0, 'lines': 0, 'layers': []},
+                'evidence': [{'pointer': 'chat aaaaaaaa L1', 'snippet': 'x' * n_full_chars, 'full': True},
+                             {'pointer': 'chat aaaaaaaa L9', 'snippet': 'lower window text', 'full': False}],
+                'strip': [{'chat': 'bbbbbbbb', 'line': n, 'text': f'line {n} ' + 'y' * 50} for n in range(5)], 'strip_mode': mode}
+
+    def test_switch_puts_lines_first_on_strong_match(self):
+        import cortex_search as S
+        out = S.render(self._pack('switch'))
+        self.assertLess(out.find('lines with the most question words'), out.find('chat aaaaaaaa L1'))
+
+    def test_dedupe_skips_lines_already_shown(self):
+        import cortex_search as S
+        p = self._pack('fill')
+        p['evidence'][1]['snippet'] = 'line 2 ' + 'y' * 50          # the pack already shows strip line 2
+        os.environ['CORTEX_STRIP_DEDUPE'] = '1'
+        try:
+            out = S.render(p)
+        finally:
+            os.environ.pop('CORTEX_STRIP_DEDUPE', None)
+        self.assertNotIn('bbbbbbbb L2:', out)
+        self.assertIn('bbbbbbbb L1:', out)
+
+    def test_events_interleave(self):
+        import cortex_search as S
+        calls = []
+        orig = S.line_strip
+        S.line_strip = lambda root, R, ts, whole, budget=1800: (calls.append(ts) or [{'chat': 'c' * 8, 'line': i, 'text': f'{ts[0]} {i}'} for i in range(3)])
+        try:
+            out = S.line_strip_events(None, None, [['alpha'], ['beta']], [], 10000)
+        finally:
+            S.line_strip = orig
+        self.assertEqual([x['text'] for x in out[:4]], ['alpha 0', 'beta 0', 'alpha 1', 'beta 1'])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
