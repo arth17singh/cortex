@@ -41,8 +41,9 @@ def settings(path, hooks=None, allow=(), env=None):
 
 
 def code_only(src, dst):
-    shutil.copytree(src, dst, symlinks=True, ignore=lambda d, names: ['memory', '.claude', '.mcp.json']
-                    if Path(d) == Path(src) else [])
+    # the project's own .claude/ (primers, agents) is kept in every arm, as in the CORTEX arms; only its settings go
+    shutil.copytree(src, dst, symlinks=True, ignore=lambda d, names: ['memory', '.mcp.json'] if Path(d) == Path(src)
+                    else ['settings.json', 'settings.local.json'] if Path(d) == Path(src) / '.claude' else [])
     md = dst / 'CLAUDE.md'                      # keep the project's own instructions, without any CORTEX block
     if md.exists():
         md.write_text(re.sub(r'\n?<!-- CORTEX:BEGIN.*?<!-- CORTEX:END -->\n?', '\n', md.read_text(encoding='utf-8'),
