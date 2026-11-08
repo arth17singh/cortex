@@ -517,7 +517,9 @@ def work_page(d, K, B):
                         + '<h3>LongMemEval-S dev100, all arms (judge-free)</h3>' + lme_table(d, K) + runs_html))
     vrows = ''.join(f'<li>{"✓" if ok else "✕"} {E(t)}</li>' for t, ok in checks) if status != 'incomplete' else f'<li>{E(checks[0])}</li>'
     body.append(section('decisions', 'Decisions', 'Exploratory ledger reading for every idea, and the decisive verdict for the one pre-registered primary comparison.',
-                        ledger_table(d, K) + card('Decisive hybrid comparison: v9 bundle + leftover strip vs v9 bundle', f'<ul>{vrows}</ul>', K.badge(status))))
+                        ledger_table(d, K)
+                        + '<p style="font-size:12.5px;color:var(--muted)">Ledger rule: keep if the pooled 95% lower bound is >= 0 and the target set improves (or neutral but cheaper); drop if a pooled or target upper bound is below 0; otherwise inconclusive. #15f is kept under the neutral-but-cheaper clause (-4% characters on LongMemEval at equal evidence). Rows marked "regression flagged" passed pooled but lost on a non-target set; "keep by letter only" passed on a single changed question. Keyword rows are exploratory; rows marked hybrid are exploratory except the decisive comparison below.</p>'
+                        + card('Decisive hybrid comparison: v9 bundle + leftover strip vs v9 bundle', f'<ul>{vrows}</ul>', K.badge(status))))
     body.append(section('ablations', 'Ablations and interactions', '', K.table(['Comparison', 'Result', 'Reading'], [
         ['Leftover strip vs more passages in the same budget (LME)', ci_txt(F['fill_vs_pfill_lme']), 'the gain is not "more text"'],
         ['Strip after the top passages vs at the end (pooled)', f"{ci_txt(F['mid_d'])} vs {ci_txt(F['end_d'])}", 'mid displaces passages: D-hack ' + ci_txt(F['mid_dhack'])],
