@@ -69,7 +69,7 @@
   <header class="space-y-4">
     <div class="flex flex-wrap items-center gap-2 text-xs">
       <span class="badge badge-soft badge-primary">Living page</span>
-      <span class="opacity-70">Updated 2026-11-08 04:05 · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
+      <span class="opacity-70">Updated 2026-11-08 04:20 · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
     </div>
     <h1 class="text-3xl sm:text-4xl font-bold leading-tight">Can a memory system beat an agent that just greps the chat history?</h1>
     <p class="text-base-content/80 max-w-3xl">The core conclusions from the literature review (334 works) and our own tests, the current CORTEX features and how
@@ -558,6 +558,8 @@
           <tr><td>9</td><td>Gated second search pass</td><td>−0.011 [−0.022, −0.002]; D-hack −0.087; 2× latency</td><td><span class="badge badge-soft badge-error badge-sm">drop</span></td></tr>
           <tr><td>1</td><td>Dead-grep fix + <code>memory_grep</code> + explicit-path rules</td><td>agent behaviour: needs an answer run</td><td><span class="badge badge-soft badge-warning badge-sm">stage 2 pending</span></td></tr>
           <tr><td>15d</td><td>Leftover-budget grep strip — <b>decisive hybrid run</b> (pre-registered, 6 criteria)</td><td>pooled +0.056 [+0.037, +0.078]; LongMemEval +0.194 [+0.134, +0.258]; strict +0.044; no regressions; beats passage-fill control (.799 vs .622)</td><td><span class="badge badge-soft badge-success badge-sm">keep</span></td></tr>
+          <tr><td>25</td><td><b>Best combined</b> (hybrid): strip + de-duplicate/refill + dense fusion weight 2</td><td>pooled .295 → .364, +0.069 [+0.048, +0.092]; LongMemEval .605 → .804; every set ≥ 0; parts add up</td><td><span class="badge badge-soft badge-info badge-sm">exploratory · confirm on test400</span></td></tr>
+          <tr><td>24</td><td>Dense fusion high weight 2 instead of 4 (hybrid, on top of the strip)</td><td>+0.012 [+0.005, +0.021]; weight 1 inconclusive (gives up the low-overlap set)</td><td><span class="badge badge-soft badge-info badge-sm">exploratory keep</span></td></tr>
           <tr><td>15</td><td>Strip after the top passages (keyword)</td><td>pooled +0.030; LongMemEval +0.146; D-hack −0.037, D-bb −0.035 (displaces passages)</td><td><span class="badge badge-soft badge-warning badge-sm">regressions</span></td></tr>
           <tr><td>23</td><td>Regime switch: grep lines first on strong lexical matches (keyword)</td><td>vs 15d: pooled +0.002 [−0.007, +0.013]; D-bb literal −0.025, relational −0.019</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
           <tr><td>22</td><td>Query-association keys (ACE-style learning from answered questions; held-out half)</td><td>−0.021 [−0.059, +0.016]; placebo −0.052; real − placebo +0.031 [−0.010, +0.072]</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
@@ -594,6 +596,8 @@
   <section id="updates" class="space-y-3">
     <h2 class="text-xl font-bold">Updates log</h2>
     <ul class="timeline timeline-vertical timeline-compact">
+      <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
+        <div class="timeline-end timeline-box text-sm"><b>2026-11-08 04:20</b> · Best combined configuration (strip + refill + dense weight 2, hybrid): pooled .364 vs .295 for the bundle and .281 for grep; LongMemEval .804 vs grep .811. Exploratory: tuned on dev sets.</div></li>
       <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
         <div class="timeline-end timeline-box text-sm"><b>2026-11-08 04:05</b> · <b>Decisive hybrid verdict: the leftover-budget grep strip is kept</b> (all six pre-registered criteria pass; LongMemEval .605 → .799, pooled +0.056). Still to confirm: fresh LongMemEval test400 split and an agentic answer run.</div></li>
       <li><div class="timeline-middle"><span class="badge badge-primary badge-xs"></span></div>
