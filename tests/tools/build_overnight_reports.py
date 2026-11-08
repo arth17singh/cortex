@@ -33,7 +33,7 @@ def load(path):
 
 def runs():
     return {name: load(AB / name / 'summary.json') for name in
-            ('strip-kw', 'kw2', 'keys-kw', 'switch-kw', 'd2q-kw', 'boost-kw', 'pfill-kw', 'dedupe-kw', 'refill-kw', 'fusion', 'fusion2', 'best', 'hybrid', 'hybrid-primary', 'hybrid-v9base')}
+            ('strip-kw', 'kw2', 'keys-kw', 'switch-kw', 'd2q-kw', 'boost-kw', 'pfill-kw', 'dedupe-kw', 'refill-kw', 'fusion', 'fusion2', 'best', 'strip3000', 'hybrid', 'hybrid-primary', 'hybrid-v9base')}
 
 
 def pins():
@@ -120,7 +120,11 @@ def main():
     data = {'runs': runs(), 'pins': pins(), 'lme4': lme4(), 'usage': usage(), 'git': gitlog(), 'timeline': timeline(),
             'judge': load(REPO / 'tests' / 'results' / 'compaction-dev' / 'judge' / 'summary.json')}
     for name, builder in (('OVERNIGHT_WORK.html', N.work_page), ('OVERNIGHT_CONCLUSIONS.html', N.conclusions_page)):
-        Path(a.out, name).write_text(builder(data, K, sys.modules[__name__]), encoding='utf-8')
+        html_text = builder(data, K, sys.modules[__name__])
+        for priv, pub in (('D-shop-project', 'D-shop'), ('D-shop', 'D-shop'), ('D-hack', 'D-hack'),
+                          ('D-bb', 'D-bb')):           # safety net: private project names never leave the repo
+            html_text = html_text.replace(priv, pub)
+        Path(a.out, name).write_text(html_text, encoding='utf-8')
         print('wrote', Path(a.out, name))
 
 

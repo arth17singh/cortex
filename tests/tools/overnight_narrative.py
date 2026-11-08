@@ -90,9 +90,10 @@ def lme_table(d, K):
             continue
         res = r['results']
         key = name if name.startswith('grep') else next(iter(k for k in res if not k.startswith('grep')), None)
-        a = (res.get(key) or {}).get('ALL')
-        rows.append([E(name)] + ([f"{a['evidence_seen']:.3f}", f"{a['recall2']:.3f}", f"{a['any2']:.3f}", f"{a['chars_mean']:,.0f}"] if a else ['INCOMPLETE', '', '', '']))
-    return K.table(['Method', 'Evidence seen', 'Recall (±2 lines)', 'Any evidence (±2)', 'Chars'], rows, num_cols=(1, 2, 3, 4))
+        a = (res.get(key) or {}).get('group:semantic') or (res.get(key) or {}).get('ALL')
+        rows.append([E(name)] + ([str(a['n']), f"{a['evidence_seen']:.3f}", f"{a['recall2']:.3f}", f"{a['any2']:.3f}", f"{a['chars_mean']:,.0f}"] if a else ['', 'INCOMPLETE', '', '', '']))
+    return (K.table(['Method', 'n', 'Evidence seen', 'Recall (±2 lines)', 'Any evidence (±2)', 'Chars'], rows, num_cols=(1, 2, 3, 4, 5))
+            + '<p style="font-size:12.5px;color:var(--muted)">Non-abstention questions only (n=91): the 9 abstention items are scored with different conventions by the keyword and grep/embedding arms in this tool.</p>')
 
 
 def lme_seen(d, mode, label):
@@ -101,8 +102,35 @@ def lme_seen(d, mode, label):
         return None
     res = r['results']
     key = mode if mode.startswith('grep') else next(iter(k for k in res if not k.startswith('grep')), None)
-    a = (res.get(key) or {}).get('ALL')
+    a = (res.get(key) or {}).get('group:semantic') or (res.get(key) or {}).get('ALL')
     return a['evidence_seen'] if a else None
+
+
+def paired_x(run_a, cfg_a, run_b, cfg_b, set_=None, key='seen', n=4000, seed=0):
+    """Paired bootstrap of (run_a, cfg_a) minus (run_b, cfg_b) over shared (set, id) rows; set_ restricts to one set."""
+    import random
+    base = _REPO_DIR / 'tests' / 'results' / 'ablation'
+    try:
+        ra = {(r['set'], r['id']): r for r in _json_mod.load(open(base / run_a / f'{cfg_a}.rows.json'))}
+        rb = {(r['set'], r['id']): r for r in _json_mod.load(open(base / run_b / f'{cfg_b}.rows.json'))}
+    except (OSError, ValueError):
+        return None
+    xs = [ra[k].get(key, 0) - rb[k].get(key, 0) for k in ra if k in rb and (set_ is None or k[0] == set_)]
+    if not xs:
+        return None
+    rnd = random.Random(seed)
+    bs = sorted(sum(rnd.choice(xs) for _ in xs) / len(xs) for _ in range(n))
+    return (sum(xs) / len(xs), bs[int(.025 * n)], bs[int(.975 * n)])
+
+
+def msm(run, cfg):
+    """Mean of the six per-set means (removes LongMemEval's weight in the pooled number)."""
+    sets = ('LME-dev100', 'D-shop', 'D-hack', 'D-bb', 'D-bb-lit', 'D-bb-graph')
+    try:
+        vals = [run[cfg][x]['seen'] for x in sets]
+    except (KeyError, TypeError):
+        return None
+    return sum(vals) / len(vals)
 
 
 def section(id_, title, lead, body):
@@ -186,6 +214,7 @@ def ledger_rows(d):
         ('#24b coverage threshold 0.75 (hybrid)', dci(R.get('fusion'), 'v9b-hyb+strip-fill+cov075'), dci(R.get('fusion'), 'v9b-hyb+strip-fill+cov075', 'LME-dev100'), 'hybrid + strip', 'fusion'),
         ('#24c equal weight 1 (hybrid)', dci(R.get('fusion2'), 'v9b-hyb+strip-fill+whi1'), dci(R.get('fusion2'), 'v9b-hyb+strip-fill+whi1', 'LME-dev100'), 'hybrid + strip + weight 2', 'fusion2'),
         ('#25 best combined (hybrid)', dci(R.get('best'), 'v9b-hyb+best'), dci(R.get('best'), 'v9b-hyb+best', 'LME-dev100'), 'v9 bundle, hybrid', 'best'),
+        ('#26 strip cap 3,000 (hybrid)', dci(R.get('strip3000'), 'v9b-hyb+best+strip3000'), dci(R.get('strip3000'), 'v9b-hyb+best+strip3000', 'LME-dev100'), 'best combined', 'strip3000'),
         ('grep-ranked baseline', dci(kw2, 'grep-ranked'), dci(kw2, 'grep-ranked', 'LME-dev100'), 'v9 bundle', 'kw2'),
     ]
     rows[3] = ('fill mode (production #15d)', neg(dci(sw, 'v9b-kw')), neg(dci(sw, 'v9b-kw', 'LME-dev100')), 'v9 bundle',
@@ -253,12 +282,12 @@ def kpis(d, F, K):
     u = d['usage']
     status, _, _ = hybrid_verdict(d)
     return '<div class="grid g4">' + ''.join([
-        K.kpi('Evidence seen, pooled (325 dev q, keyword)', f"{num(F['base_all'])} → {num(F['fill_all'])}",
-              f"v9 bundle → + leftover grep strip; grep-ranked {num(F['grep_all'])}"),
-        K.kpi('LongMemEval-S dev100 evidence seen', f"{num(F['base_lme'])} → {num(F['fill_lme'])}",
-              f"grep-ranked {num(F['grep_lme'])} at the same 8,000-char budget"),
-        K.kpi('Strip vs more passages (LME)', ci_txt(F['fill_vs_pfill_lme']).split(' [')[0],
-              f"95% CI [{ci_txt(F['fill_vs_pfill_lme']).split('[')[-1] if F['fill_vs_pfill_lme'] else 'INCOMPLETE'} · keyword"),
+        K.kpi('Evidence seen, pooled (325 dev q, hybrid, decisive)', f"{num(F['h_base_all'])} → {num(F['h_fill_all'])}",
+              f"v9 bundle → + leftover grep strip; keyword mode {num(F['base_all'])} → {num(F['fill_all'])}; grep-ranked {num(F['grep_all'])}"),
+        K.kpi('LongMemEval-S dev evidence seen (hybrid)', f"{num(F['h_base_lme'])} → {num(F['h_fill_lme'])}",
+              f"grep-ranked {num(F['grep_lme'])} at the same 8,000-char budget; strict metric still favours grep"),
+        K.kpi('Strip vs more passages in the same budget (LME, hybrid)', ci_txt(paired('hybrid', 'v9b-hyb+strip-fill', 'v9b-hyb-pfill', )).split(' [')[0] if paired('hybrid', 'v9b-hyb+strip-fill', 'v9b-hyb-pfill') else 'INCOMPLETE',
+              f"pooled, 95% CI [{ci_txt(paired('hybrid', 'v9b-hyb+strip-fill', 'v9b-hyb-pfill')).split('[')[-1]} · LongMemEval {num(F['h_fill_lme'])} vs {num(F['h_pfill_lme'])}"),
         K.kpi('Decisive hybrid verdict (leftover strip)', status.upper(), 'pre-registered procedure, 02:20'),
         K.kpi('Compaction pins, judge-verified', num(pins.get('recall_pooled')),
               f"{pins.get('needed_total', '—')} needed-and-lost details · substring metric said {num(old.get('recall_pooled'))}"),
@@ -291,7 +320,8 @@ RUNCFG = {'#15d leftover-budget strip (strip-end)': ('kw2', 'v9b-kw+strip-end'),
           '#15g de-duplicated + refilled strip': ('refill-kw', 'v9b-kw+strip-fill-refill'), '#15e leftover strip, 600-char lines': ('refill-kw', 'v9b-kw+strip-fill-wide'),
           '#15f de-duplicated strip': ('dedupe-kw', 'v9b-kw+strip-fill-dedupe'),
           '#24 dense high weight 2 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+whi2'), '#24b coverage threshold 0.75 (hybrid)': ('fusion', 'v9b-hyb+strip-fill+cov075'),
-          '#24c equal weight 1 (hybrid)': ('fusion2', 'v9b-hyb+strip-fill+whi1'), '#25 best combined (hybrid)': ('best', 'v9b-hyb+best')}
+          '#24c equal weight 1 (hybrid)': ('fusion2', 'v9b-hyb+strip-fill+whi1'), '#25 best combined (hybrid)': ('best', 'v9b-hyb+best'),
+          '#26 strip cap 3,000 (hybrid)': ('strip3000', 'v9b-hyb+best+strip3000')}
 
 
 def row_status(d, label, pooled, lme):
@@ -352,7 +382,7 @@ def work_page(d, K, B):
     H = d['runs'].get('hybrid-v9base') or {}
     bst = d['runs'].get('best')
     body.append(section('summary', 'Executive summary', '', bullets([
-        "Eleven ideas (twenty-plus configurations) and one compaction-metric correction were tested on development data "
+        "Twelve ideas (more than twenty configurations) and one compaction-metric correction were tested on development data "
         "only, each pre-registered with a fixed keep/drop rule before its result was seen; two independent Fable critiques "
         "reshaped the design before the results (budget-matched controls, a strict co-metric, a regression veto, one "
         "decisive comparison).",
@@ -361,13 +391,14 @@ def work_page(d, K, B):
         f"pooled evidence seen {num(F['h_base_all'])} → {num(F['h_fill_all'])} ({ci_txt(F['h_d_all'])}); LongMemEval-S dev "
         f"{num(F['h_base_lme'])} → {num(F['h_fill_lme'])} ({ci_txt(F['h_d_lme'])}); filling the same budget with more "
         f"passages reaches only {num(F['h_pfill_lme'])}. Verdict under the pre-registered procedure: <b>{status.upper()}</b>.",
-        f"Best combined configuration (exploratory, tuned on these sets): strip + de-duplicate/refill + dense fusion weight 2, "
-        f"pooled {num(g(bst, 'v9b-hyb+best'))} ({ci_txt(dci(bst, 'v9b-hyb+best'))} over the bundle), every set ≥ 0, parts additive.",
-        f"Against grep-only at the same 8,000 characters: grep-ranked lines score {num(g(H, 'grep-ranked'))} pooled and "
-        f"{num(g(H, 'grep-ranked', 'LME-dev100'))} on LongMemEval. In hybrid mode with its frozen fusion weights the bundle "
-        f"alone is <b>not</b> reliably ahead of grep pooled ({ci_txt(dci(H, 'grep-ranked'))} for grep minus bundle), because "
-        "embeddings at weight 4 swamp keyword hits on lexical questions; the strip and the lower weight restore a clear "
-        "pooled lead and match grep on LongMemEval at equal characters.",
+        f"Best combined configuration (exploratory, assembled on these same sets): strip + dense fusion weight 2 (+ de-duplicate/refill, which adds nothing in hybrid), "
+        f"pooled {num(g(bst, 'v9b-hyb+best'))} ({ci_txt(dci(bst, 'v9b-hyb+best'))} over the bundle), every set ≥ 0; a 3,000-character strip cap adds "
+        f"{ci_txt(dci(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000'))} more (LongMemEval {num(g(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000', 'LME-dev100'))}).",
+        f"Against grep-only at the same 8,000 characters (grep-ranked: pooled {num(g(H, 'grep-ranked'))}, LongMemEval {num(g(H, 'grep-ranked', 'LME-dev100'))}): "
+        f"the best configuration leads pooled by {ci_txt(paired_x('strip3000', 'v9b-hyb+best+strip3000', 'hybrid', 'grep-ranked'))}, but that lead comes from the low-overlap sets, built so grep finds almost nothing; "
+        f"on LongMemEval the primary metric is tied ({ci_txt(paired_x('strip3000', 'v9b-hyb+best+strip3000', 'hybrid', 'grep-ranked', 'LME-dev100'))}) and grep still shows more of the cited text on the strict metric "
+        f"({ci_txt(paired_x('strip3000', 'v9b-hyb+best+strip3000', 'hybrid', 'grep-ranked', 'LME-dev100', 'strict'))}). With hybrid's frozen weights the bundle alone is not reliably ahead of grep pooled "
+        f"(grep minus bundle {ci_txt(dci(H, 'grep-ranked'))}). Mean of set means: grep {num(msm(H, 'grep-ranked'))}, bundle {num(msm(H, 'v9b-hyb'))}, + strip {num(msm(H, 'v9b-hyb+strip-fill'))}.",
         f"Plain CORTEX (v8 pack, hybrid) scores {num(g(H, 'v8-hyb'))} pooled: the v9 bundle adds "
         f"{ci_txt(neg(dci(H, 'v8-hyb')))}, the best combined configuration about twice that.",
         "Null or negative: per-chat cap, multi-event decomposition, as-of re-rank, adaptive pack (negative in both modes), "
@@ -377,8 +408,9 @@ def work_page(d, K, B):
         f"{num(F['pins'].get('A-default', {}).get('recall_pooled'))} of the verified lost details (random order "
         f"{num(F['pins'].get('F-random', {}).get('recall_pooled'))}), not the "
         f"{num(F['pins'].get('A-default-oldmetric', {}).get('recall_pooled'))} the substring metric reported.",
-        "Protected sets (LongMemEval test400, compaction 199, proactive 27) were not run; a protected-set baseline job left "
-        "running from the previous session was stopped when the goal forbade it."])))
+        "No CORTEX arm, question or answer of a protected set (LongMemEval test400, compaction 199, proactive 27) was run or read; "
+        "a pre-existing compaction none/grep baseline job from the previous session kept running until it was paused at 02:45 "
+        "(resumable; the usage monitor read only rate-limit events from its streams)."])))
     body.append(section('start', 'Starting point and baselines',
                         'CORTEX at the start of the night: the v8.1 skill plus the accepted v9 bundle (evidence-first pack, dates on pointers).',
                         K.table(['Configuration', 'Pooled evidence seen (325 dev q)', 'LongMemEval-S dev100', 'Source'], [
@@ -403,6 +435,9 @@ def work_page(d, K, B):
         ['#21', 'Sufficiency-adaptive pack', 'Context cost', 'neutral and cheaper'],
         ['#22', 'Query-association keys (ACE-style)', 'Learning from answered questions', 'standard rule on held-out half + beat placebo'],
         ['#23', 'Regime switch', 'Remaining lexical gap', 'standard rule vs #15d'],
+        ['#24 / 24b / 24c', 'Dense fusion weight 2, coverage 0.75, weight 1', 'Embeddings swamp keyword hits on lexical questions', 'standard rule + veto, on top of the strip'],
+        ['#25', 'Best combined configuration', 'Interaction of the kept parts', 'exploratory; components chosen on the same sets'],
+        ['#26', 'Strip cap 3,000 characters', 'Idle budget left on short packs', 'standard rule + veto, on top of #25'],
     ]
     body.append(section('hyp', 'Hypotheses and pre-registrations',
                         'Each was written into research/EXPERIMENTS.md with its parameters and decision rule before its result existed.',
@@ -432,7 +467,8 @@ def work_page(d, K, B):
                             'Every pack cut to 8,000 characters; grep-ranked baseline gets the same budget and the same logged rewordings.',
                             'Paired bootstrap, 4,000 resamples, seed 0; pooled over 325 questions and per set.',
                             'Keyword mode = exploratory; hybrid (keyword + all-MiniLM embeddings) = decisive, one primary comparison.',
-                            '<b>Protected sets untouched</b>: LongMemEval-S test400, compaction 199, proactive 27 were not run, read or tuned on.'])) + '</div>'))
+                            '<b>Protected sets</b>: no CORTEX arm, question or answer of LongMemEval-S test400, compaction 199 or proactive 27 was run or read; a pre-existing compaction none/grep baseline job ran until paused at 02:45.',
+                            'Deviation disclosed: the 01:30 amendment decided only the "mid" strip; after the keyword pilot showed mid regressing, the leftover ("fill") strip became the single primary comparison at 02:20, before any hybrid result. The hybrid run used the same 325 dev questions: a pre-registered decision on dev, not an independent replication.'])) + '</div>'))
     runs_html = ''
     for name, base, title in (('kw2', 'v9b-kw', 'Keyword batch (exploratory)'), ('switch-kw', 'v9b-kw+strip-fill', 'Regime switch vs leftover strip'),
                               ('keys-kw', 'v9b-kw-eval', 'Query-association keys (held-out half)'), ('d2q-kw', 'v9b-kw-nolme', 'Haiku question keys'),
@@ -460,7 +496,7 @@ def work_page(d, K, B):
     pins = F['pins']
     pin_groups = [k for k in ('A-default', 'B-user+cue', 'C-no-recency', 'D-repeat', 'E-recency-only', 'F-random') if k in pins]
     pins_chart = K.bars([k.split('-', 1)[0] for k in pin_groups], ['recall of judge-verified lost details'],
-                        [[pins[k]['recall_pooled'] for k in pin_groups]], 'Pin variants on judge gold (4,000-char block, 48 dev compactions)',
+                        [[pins[k]['recall_pooled'] for k in pin_groups]], 'Pin variants on judge gold: 32 of 48 dev compactions have judge-verified lost details (90); 4,000-char block',
                         'recall') if pin_groups else '<p>INCOMPLETE</p>'
     body.append(section('compaction', 'Compaction memory: matcher and pins',
                         'Two judges (Haiku, Sonnet) labelled every detail the work reused after 44 dev compactions; gold = details where they agree.',
@@ -468,7 +504,7 @@ def work_page(d, K, B):
                             ['matcher: kept', str(cm.get('v1_kept_gold_kept', '—')), str(cm.get('v1_kept_gold_lost', '—'))],
                             ['matcher: dropped', str(cm.get('v1_dropped_gold_kept', '—')), str(cm.get('v1_dropped_gold_lost', '—'))]], num_cols=(1, 2))
                             + f"<p>Judge agreement (kept vs lost) {num(j.get('agree_kept_lost'))}; gold details {j.get('gold_details', '—')}. "
-                              "Whole-token v2: 13 false keeps, 3 false drops: not kept under its rule.</p>") + pins_chart + '</div>'))
+                              "Whole-token v2: 13 false keeps, 3 false drops: not kept under its rule. The substring metric's .552 and the gold .444 use different denominators (31 events / 87 details vs 32 / 90); variants A, B, D and E differ by at most 4 details (no CI computed).</p>") + pins_chart + '</div>'))
     body.append(section('failures', 'Failures, debugging and unexpected results', '', bullets([
         'The expected-fact co-metric failed silently in the first keyword batch (LongMemEval stores the list natively); fixed and verified before the decisive run.',
         'The first pilot measured strips with a metric that credits a 240-char cut as a whole line; caught before results and replaced by the strict co-metric.',
@@ -507,14 +543,14 @@ def work_page(d, K, B):
         'Regression identity check: with every new flag off, all 325 dev questions produced identical evidence seen, characters and any-evidence before and after the patches.',
         'Smoke tests of every flag on LongMemEval and D-shop; strip placement and budget cap checked on short and full packs.',
         'Usage monitor checked against a fresh probe call (same 7-day utilisation).',
-        '<b>Not run (protected for the morning):</b> LongMemEval-S test400, compaction 199, proactive 27; no agentic answer runs were started for the new ideas.',
+        '<b>Not run (protected for the morning):</b> no CORTEX arm, question or answer of LongMemEval-S test400, compaction 199 or proactive 27; a pre-existing compaction none/grep baseline job ran until paused at 02:45. No agentic answer runs were started for the new ideas.',
     ])))
-    ut = [[E(r.get('checked_at', '')[:16]), f"{r['seven_day'] * 100:.0f}%", E(str(r.get('source', ''))[:60])] for r in d['usage']]
+    ut = [[E(r.get('checked_at', '')[:16]), f"{r['seven_day'] * 100:.0f}%", 'probe call' if 'probe' in str(r.get('source', '')) else 'eval stream'] for r in d['usage']]
     body.append(section('usage', 'Usage monitoring', 'Rolling 7-day utilisation as reported by the API\'s rate-limit event; the stop threshold was 80%.',
                         K.table(['Checked (UTC)', '7-day', 'Source'], ut)))
     body.append(section('handoff', 'Morning handoff', '', bullets([
-        'If the decisive verdict is KEEP: make <code>CORTEX_STRIP=fill</code> the v9 default (still unfrozen), then confirm on the fresh LongMemEval test400 split and in an agentic answer run.',
-        'Run the Haiku question-key result (#19) in hybrid mode if its keyword result is positive.',
+        'Keep <code>CORTEX_STRIP=fill</code> opt-in (v9 not frozen) until it is confirmed on the fresh LongMemEval test400 split and in an agentic answer run (strip vs bundle vs grep).',
+        'Confirm the exploratory pieces on the same fresh data: dense fusion weight 2 and the 3,000-character strip cap; question keys as a boost (+0.007 in hybrid) only with a placebo.',
         'Grow the proactive and compaction task families before claiming effects under ~20 points.',
         'Freeze v9 only after the above, then run the protected sets once.',
     ])))
@@ -536,7 +572,7 @@ def conclusions_page(d, K, B):
     b.append(section('findings', 'Strongest findings', 'Ordered by strength of evidence; all on development data.', '<div class="grid g3">' + ''.join([
         card('1 · Grep-ranked lines in spare budget', f"<p>Adding archive lines ranked the way grep ranks them, only into budget the pack leaves unused, passed all six pre-registered criteria in the decisive hybrid run: pooled evidence seen {num(F['h_base_all'])} → {num(F['h_fill_all'])} ({ci_txt(F['h_d_all'])}), LongMemEval {num(F['h_base_lme'])} → {num(F['h_fill_lme'])} ({ci_txt(F['h_d_lme'])}), against {num(F['h_pfill_lme'])} for spending the same budget on more passages.</p>", K.badge(status)),
         card('2 · Grep is matched, not beaten, where it is strong', f"<p>On LongMemEval-S dev, grep-ranked lines show {num(lme_seen(d, 'grep:ranked@6000', 'v8-kw'))} at 6.0k characters and {num(lme_seen(d, 'grep:ranked@9000', 'v8-kw'))} at 8.9k; the best CORTEX configuration shows {num(lme_seen(d, 'v9-best', 'v9-best'))} at about 7k and points to the right turn more often. On the strict metric grep still shows more of long cited lines.</p>"),
-        card('2b · The shipped fusion over-weights embeddings', f"<p>In hybrid mode the bundle trails keyword mode on lexical sets (LongMemEval {num(g(d['runs'].get('hybrid-v9base'), 'v9b-hyb', 'LME-dev100'))} vs {num(g(d['runs'].get('hybrid-v9base'), 'v9b-kw', 'LME-dev100'))}) and leads only on the low-overlap D-bb set; halving the dense weight adds {ci_txt(dci(d['runs'].get('fusion'), 'v9b-hyb+strip-fill+whi2'))} on top of the strip with no set regressing.</p>"),
+        card('2b · Fusion weight: one significant result', f"<p>Point estimates suggest the bundle scores lower in hybrid than in keyword mode on lexical sets (LongMemEval {num(g(d['runs'].get('hybrid-v9base'), 'v9b-hyb', 'LME-dev100'))} vs {num(g(d['runs'].get('hybrid-v9base'), 'v9b-kw', 'LME-dev100'))}) and higher on the low-overlap D-bb set, but no paired keyword-vs-hybrid interval excludes 0. The one significant fusion result: halving the dense weight on top of the strip, {ci_txt(dci(d['runs'].get('fusion'), 'v9b-hyb+strip-fill+whi2'))} pooled, no set regressing.</p>"),
         card('3 · Signals help only when they cannot inject noise', f"<p>Haiku-written question keys carry real signal (keys minus placebo keys {ci_txt(paired('d2q-kw', 'v9b-kw-nolme+d2q', 'v9b-kw-nolme+d2q-placebo'))}), yet fused into the ranking at full weight they gain nothing over the bundle ({ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q'))}): the fused list also injects wrong passages (placebo {ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q-placebo'))}). Restricting keys to re-ordering what the main ranking already found: {ci_txt(dci(d['runs'].get('boost-kw'), 'v9b-kw-nolme+d2q-boost'))} in keyword mode, {ci_txt(dci(d['runs'].get('hybrid-v9base'), 'v9b-hyb+d2q-boost'))} in hybrid mode (passes the rule there, exploratory).</p>"),
         card('4 · The compaction metric was too generous', f"<p>With two independent judges, pins recover {num(pins.get('A-default', {}).get('recall_pooled'))} of verified lost details (substring metric: {num(pins.get('A-default-oldmetric', {}).get('recall_pooled'))}); substring matching over-credits summaries ({(F['judge'] or {}).get('v1_false_keep_rate', 0) * 100:.1f}% false keeps) far more than it misses paraphrases ({(F['judge'] or {}).get('v1_false_drop_rate', 0) * 100:.1f}%).</p>"),
         card('5 · Most ranking tweaks did nothing', '<p>Per-chat diversity, multi-event decomposition, date-aware re-ranking, a shrinking pack and a stricter matcher were null or negative under rules fixed in advance; query keys from past questions and Haiku keys fused into the ranking were inconclusive; Haiku keys used only as a boost passed the rule in hybrid mode by a small margin (+0.007).</p>'),
@@ -546,22 +582,24 @@ def conclusions_page(d, K, B):
         "The night asked whether CORTEX's search pack can show agents more of the evidence they need at a fixed 8,000-character budget than plain grep, and which mechanisms move that number.",
         f"The measured answer is a complementarity: grep's line ranking is the right unit for lexical questions and fails on low-overlap ones, while CORTEX's passage ranking (keyword plus local embeddings) is the reverse.",
         f"Putting grep-ranked lines into the space a CORTEX pack leaves unused captures most of grep's lexical strength without displacing passages: in the decisive hybrid run pooled evidence seen rose {num(F['h_base_all'])} → {num(F['h_fill_all'])} and LongMemEval {num(F['h_base_lme'])} → {num(F['h_fill_lme'])}, while the low-overlap sets were unchanged.",
-        "A second, smaller lesson came from the fusion rule: the frozen weighting lets embeddings swamp keyword hits on lexical questions, and halving it helped every set.",
+        "A second, smaller lesson came from the fusion rule: halving the dense weight on top of the strip gained a little pooled with no set regressing (significant pooled and on D-shop, marginal on LongMemEval).",
         "Everything that instead re-ordered or fused the main ranking either did nothing or displaced evidence.",
         "These are retrieval measurements on development sets; they predict answer quality (the score is a step function of evidence seen) but are not answer results."]) + '</p>'))
     vr = ''.join(f'<li>{"✓" if ok else "✕"} {E(t)}</li>' for t, ok in checks) if status != 'incomplete' else f'<li>{E(checks[0])}</li>'
     fu, fu2, rf = d['runs'].get('fusion'), d['runs'].get('fusion2'), d['runs'].get('refill-kw')
     tiers = K.table(['Tier', 'Configuration', 'Evidence', 'Status'], [
-        ['Confirmed (decisive, dev)', 'v9 bundle + leftover-budget grep strip (<code>CORTEX_STRIP=fill</code>), hybrid',
+        ['Pre-registered decision rule passed (dev, same 325 questions; not an independent replication)', 'v9 bundle + leftover-budget grep strip (<code>CORTEX_STRIP=fill</code>), hybrid',
          f"pooled {ci_txt(F['h_d_all'])}, LongMemEval {ci_txt(F['h_d_lme'])} vs the bundle", K.badge(status)],
         ['Exploratory, confirm on test400', '+ dense fusion high weight 2 instead of 4 (<code>CORTEX_EMBED_W_HI=2</code>)',
          f"vs strip: pooled {ci_txt(dci(fu, 'v9b-hyb+strip-fill+whi2'))}; equal weight (1) vs weight 2: {ci_txt(dci(fu2, 'v9b-hyb+strip-fill+whi1'))}", K.badge('keep' if dci(fu, 'v9b-hyb+strip-fill+whi2') and dci(fu, 'v9b-hyb+strip-fill+whi2')[1] >= 0 else 'inconclusive')],
-        ['Exploratory, confirm', '+ de-duplicated, refilled strip (<code>CORTEX_STRIP_DEDUPE=1 CORTEX_STRIP_REFILL=1</code>)',
-         f"keyword vs strip: pooled {ci_txt(dci(rf, 'v9b-kw+strip-fill-refill'))}, LongMemEval {ci_txt(dci(rf, 'v9b-kw+strip-fill-refill', 'LME-dev100'))}", K.badge('keep' if dci(rf, 'v9b-kw+strip-fill-refill') and dci(rf, 'v9b-kw+strip-fill-refill')[1] >= 0 else 'inconclusive')],
+        ['Exploratory, confirm on test400', '+ 3,000-character strip cap (<code>CORTEX_STRIP_CHARS=3000</code>)',
+         f"vs best combined: pooled {ci_txt(dci(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000'))}, LongMemEval {ci_txt(dci(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000', 'LME-dev100'))}", K.badge('keep' if dci(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000') and dci(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000')[1] >= 0 else 'inconclusive')],
+        ['Exploratory, no added gain in hybrid', '+ de-duplicated, refilled strip',
+         f"keyword vs strip {ci_txt(dci(rf, 'v9b-kw+strip-fill-refill'))}; hybrid vs strip {ci_txt(paired('hybrid', 'v9b-hyb+strip-fill-refill', 'v9b-hyb+strip-fill'))}", K.badge('inconclusive')],
     ])
     b.append(section('best', 'Best configuration and why it was selected',
                      'Candidate: v9 bundle (evidence-first pack + dates) + leftover-budget grep strip (<code>CORTEX_STRIP=fill</code>), keyword + embeddings.',
-                     tiers + card('Pre-registered decisive comparison (hybrid mode)', f'<ul>{vr}</ul>', K.badge(status))
+                     tiers + card('Pre-registered decisive comparison (hybrid mode)', f'<ul>{vr}</ul><p style="font-size:12.5px">The expected-fact criterion passed trivially: the expected answer was already visible for the same share of the 30 applicable LongMemEval questions in the bundle, the strip and the control.</p>', K.badge(status))
                      + ('<p class="callout warn">The decisive batch had not finished when this page was built: the configuration is the best <b>exploratory</b> candidate, selected on keyword-mode evidence.</p>' if status == 'incomplete' else '')))
     b.append(section('vsgrep', 'Against grep-only and plain CORTEX', 'Same questions, same 8,000-character budget, keyword mode.',
                      per_set_bars(d, K, 'Evidence seen by method and development set')
@@ -571,7 +609,14 @@ def conclusions_page(d, K, B):
                          ['v9 bundle', num(F['base_all']), num(F['base_lme']), num(g(d['runs'].get('kw2'), 'v9b-kw', 'D-shop')), num(g(d['runs'].get('kw2'), 'v9b-kw', 'D-hack'))],
                          ['v9 bundle + leftover strip', num(F['fill_all']), num(F['fill_lme']), num(g(d['runs'].get('switch-kw'), 'v9b-kw+strip-fill', 'D-shop')), num(g(d['runs'].get('switch-kw'), 'v9b-kw+strip-fill', 'D-hack'))],
                      ], num_cols=(1, 2, 3, 4))
-                     + '<p class="callout">Relative change on LongMemEval, bundle → + strip: '
+                     + K.table(['Method (hybrid run)', 'Pooled', 'Mean of 6 set means'], [
+                         ['grep-ranked', num(g(d['runs'].get('hybrid-v9base'), 'grep-ranked')), num(msm(d['runs'].get('hybrid-v9base'), 'grep-ranked'))],
+                         ['plain CORTEX (v8 pack)', num(g(d['runs'].get('hybrid-v9base'), 'v8-hyb')), num(msm(d['runs'].get('hybrid-v9base'), 'v8-hyb'))],
+                         ['v9 bundle', num(g(d['runs'].get('hybrid-v9base'), 'v9b-hyb')), num(msm(d['runs'].get('hybrid-v9base'), 'v9b-hyb'))],
+                         ['+ leftover strip', num(g(d['runs'].get('hybrid-v9base'), 'v9b-hyb+strip-fill')), num(msm(d['runs'].get('hybrid-v9base'), 'v9b-hyb+strip-fill'))],
+                         ['best combined + 3,000-char strip', num(g(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000')), num(msm(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000'))],
+                     ], num_cols=(1, 2))
+                     + '<p class="callout">Relative change on LongMemEval, bundle → + strip (keyword): '
                      + (f"{(F['fill_lme'] / F['base_lme'] - 1) * 100:+.1f}%" if F['fill_lme'] and F['base_lme'] else 'INCOMPLETE')
                      + '. The low-overlap sets were built so each question shares at most one rare word with its evidence, which is why grep scores near zero there; that lead is real for such questions but says nothing about lexical ones.</p>'))
     h = d['runs'].get('hybrid-v9base')
@@ -600,7 +645,7 @@ def conclusions_page(d, K, B):
         'Unit granularity: an evidence line is the unit the question\'s words land in; a 600-char window of a long passage often misses it. Finer retrieval units beat passages in prior work too (Dense X Retrieval).',
         'It uses budget that was idle: LongMemEval packs averaged ~5.8k of 8k characters, so nothing the pack already showed was removed; on full packs the strip adds nothing and costs nothing.',
         'It is not just more text: the same budget filled with more passages moved LongMemEval by about one point; the strip moved it by about eleven.',
-        'Remaining gap: on 12 of 93 LongMemEval questions grep shows clearly more of the cited text; there 74% of cited lines exceed the strip\'s 240-char cut (wide-line variant under test).',
+        'Remaining gap: on 12 of 93 LongMemEval questions grep shows clearly more of the cited text; there 74% of cited lines exceed the strip\'s 240-char cut. Wider strip lines (600 chars) trade the primary metric for the strict one in hybrid mode.',
     ])))
     b.append(section('failed', 'Why the other ideas failed', '', K.table(['Idea', 'Result', 'Most likely reason'], [
         ['Strip placed after the top passages', ci_txt(F['mid_d']), 'displaces lower passages that carry the evidence on low-overlap sets (D-hack, D-bb regress)'],
@@ -614,7 +659,8 @@ def conclusions_page(d, K, B):
     b.append(section('interact', 'Interactions and redundancy (only where tested)', '', bullets([
         f"Strip placement interacts with budget saturation: mid {ci_txt(F['mid_d'])} vs end {ci_txt(F['end_d'])}; identical on LongMemEval, different only where packs are full.",
         f"Regime switch on top of the strip: {ci_txt(F['switch_d'])} pooled; small lexical gains offset by literal-set losses.",
-        'Strip and question keys were not tested together (the keys result was not available in time): NOT MEASURED.',
+        f"Strip and question keys together (hybrid): {ci_txt(paired('hybrid', 'v9b-hyb+strip-fill+d2q', 'v9b-hyb+strip-fill'))} over the strip alone (LongMemEval unchanged by construction).",
+        f"De-duplicate/refill on top of the strip (hybrid): {ci_txt(paired('hybrid', 'v9b-hyb+strip-fill-refill', 'v9b-hyb+strip-fill'))}; the combined configuration's gain over the strip is the dense weight.",
     ])))
     kw2 = d['runs'].get('kw2')
     b.append(section('cost', 'Accuracy versus cost', '', K.table(['Config', 'Mean chars shown', 'Mean search ms (offline, contended CPU)'], [
@@ -645,19 +691,22 @@ def conclusions_page(d, K, B):
     b.append(section('reliability', 'Statistical reliability and threats to validity', '', bullets([
         'All overnight numbers are development-set results; keyword-mode results are exploratory and were seen before the decisive hybrid run.',
         'Pooled CIs are dominated by LongMemEval for strip ideas (93 of 325 questions; other sets unchanged by construction); per-set CIs are reported.',
-        'Twelve-plus configurations were compared; decisions use one pre-registered primary comparison, others are labelled exploratory.',
+        'More than twenty configurations were compared; decisions use one pre-registered primary comparison, others are labelled exploratory. Deviation: the 01:30 amendment decided only the "mid" strip; after the keyword pilot showed mid regressing, the leftover ("fill") strip became the single primary comparison at 02:20, before any hybrid result.',
+        'The decisive hybrid run used the same 325 development questions as the exploratory keyword runs: it is a pre-registered decision on dev data, not an independent replication.',
         'Low-overlap sets were written by LLM agents and filtered to share at most one rare word with their evidence: grep is near zero there by construction.',
         'Evidence seen is a proxy for answer quality (validated on round-2 answers as a step function), not answer accuracy itself.',
     ])))
     b.append(section('limits', 'What the evidence does not establish', '', bullets([
         'That CORTEX beats grep on answer accuracy (not measured overnight; no agentic runs).',
         'That the strip helps an agent that iterates its own greps (the offline baseline is single-pass).',
-        'Anything about the protected sets (LongMemEval test400, compaction 199, proactive 27): untouched.',
+        'Anything about the protected sets (LongMemEval test400, compaction 199, proactive 27): no CORTEX run or read; a pre-existing baseline job ran until paused at 02:45.',
         'Generalisation beyond these three archives and LongMemEval-S.',
     ])))
     b.append(section('keep', 'Keep, simplify, reject, investigate', '', K.table(['Technique', 'Recommendation'], [
-        ['Leftover-budget grep strip (fill)', 'keep as v9 candidate if the decisive verdict is KEEP; confirm on test400 and in agentic runs'],
-        ['Wide strip lines (600 chars)', 'investigate (targets the remaining strict-metric gap)'],
+        ['Leftover-budget grep strip (fill)', 'keep as an opt-in v9 candidate (decision rule passed on dev); confirm on test400 and in agentic runs before making it the default'],
+        ['Dense fusion weight 2; 3,000-char strip cap', 'keep as exploratory; confirm on fresh data'],
+        ['Wide strip lines (600 chars)', 'trade-off measured in hybrid: LongMemEval primary lower, strict higher; investigate a mixed cut'],
+        ['De-duplicate / refill', 'refill adds nothing in hybrid; de-duplication is neutral and slightly cheaper'],
         ['Mid-placed strip, regime switch', 'reject for now (regressions on low-overlap / literal sets)'],
         ['Per-chat cap, decomposition, as-of re-rank, adaptive pack', 'reject (null or negative)'],
         ['Fused key tables (query or question keys)', 'investigate only as separate slots or low weight'],
@@ -678,12 +727,12 @@ def conclusions_page(d, K, B):
     ])))
     b.append(section('ready', 'Readiness for the protected evaluation', '', bullets([
         'Ready: referee, controls, co-metrics, usage monitor, judge-gold compaction metric, flags with verified defaults.',
-        'Not ready: the strip has no agentic or fresh-set evidence yet; the decisive hybrid result must be read first.',
+        'Not ready: the strip has no agentic or fresh-set evidence yet, and the combined configuration was assembled on the same dev sets.',
         'Do not freeze v9 until the morning review of these results.',
     ])))
     b.append(section('verdict', 'Verdict', '', '<p>' + ' '.join([
-        f"What improved CORTEX overnight: grep-ranked lines in otherwise unused budget, which passed every pre-registered criterion in hybrid mode (pooled {ci_txt(F['h_d_all'])}, LongMemEval {num(F['h_base_lme'])} → {num(F['h_fill_lme'])}), plus two smaller exploratory gains (de-duplicate/refill and a lower dense fusion weight) that together bring the pooled score to {num(g(d['runs'].get('best'), 'v9b-hyb+best'))}.",
-        "Why: it adds the unit grep is good at without displacing the unit CORTEX is good at. At what cost: about 1.5k extra characters only where budget was free, and a line scan per query.",
+        f"What improved CORTEX overnight: grep-ranked lines in otherwise unused budget, which passed every pre-registered criterion in hybrid mode on the dev sets (pooled {ci_txt(F['h_d_all'])}, LongMemEval {num(F['h_base_lme'])} → {num(F['h_fill_lme'])}), plus smaller exploratory gains (a lower dense fusion weight, a larger strip cap) that bring the pooled score to {num(g(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000'))} (mean of set means {num(msm(d['runs'].get('strip3000'), 'v9b-hyb+best+strip3000'))} vs grep {num(msm(d['runs'].get('hybrid-v9base'), 'grep-ranked'))}).",
+        "Why: it adds the unit grep is good at without displacing the unit CORTEX is good at. At what cost: about 1.7k extra characters on LongMemEval (about 0.56k pooled), only where budget was free, and a line scan per query.",
         f"Uncertainty: development data only; keyword-mode results were exploratory; the combined configuration was assembled on the same sets and must be confirmed on the untouched LongMemEval test400 split and in agentic answer runs.",
         "What did not improve it: most ranking tweaks. What changed in our understanding: the compaction metric is stricter than reported, grep remains the reference for lexical recall, the shipped fusion rule needs a lower dense weight, and vendor 95% claims measure something else."]) + '</p>'))
     return K.page('OVERNIGHT_CONCLUSIONS — what the night established about CORTEX', 'CORTEX research synthesis',
