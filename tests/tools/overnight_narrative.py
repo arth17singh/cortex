@@ -2,7 +2,10 @@
 build_overnight_reports.py); any missing artifact prints INCOMPLETE. Prose here interprets those numbers and was written
 after reading them; it never introduces a number of its own."""
 import html
+import json as _json_mod
+from pathlib import Path as _PathMod
 
+_REPO_DIR = _PathMod(__file__).resolve().parents[2]
 E = html.escape
 FONT = '<b>{}</b>'
 
@@ -31,6 +34,23 @@ def ci_txt(t, digits=3):
 def neg(t):
     """Δ(A - B) [lo, hi] -> Δ(B - A) [-hi, -lo]."""
     return None if not t else (-t[0], -t[2], -t[1])
+
+
+def paired(run, a, b, n=4000, seed=0):
+    """Paired bootstrap of config a minus config b from the per-question rows of one referee run."""
+    import random
+    base = _REPO_DIR / 'tests' / 'results' / 'ablation' / run
+    try:
+        ra = {(r['set'], r['id']): r for r in _json_mod.load(open(base / f'{a}.rows.json'))}
+        rb = {(r['set'], r['id']): r for r in _json_mod.load(open(base / f'{b}.rows.json'))}
+    except (OSError, ValueError):
+        return None
+    xs = [ra[k]['seen'] - rb[k]['seen'] for k in ra if k in rb]
+    if not xs:
+        return None
+    rnd = random.Random(seed)
+    bs = sorted(sum(rnd.choice(xs) for _ in xs) / len(xs) for _ in range(n))
+    return (sum(xs) / len(xs), bs[int(.025 * n)], bs[int(.975 * n)])
 
 
 def section(id_, title, lead, body):
@@ -100,6 +120,8 @@ def ledger_rows(d):
         ('#22 placebo keys (held-out half)', dci(keys, 'v9b-kw-eval+keys-placebo'), None, 'v9 bundle', 'keys-kw'),
         ('#19 question keys (Haiku)', dci(d2q, 'v9b-kw-nolme+d2q'), None, 'v9 bundle (no LME)', 'd2q-kw'),
         ('#19 placebo question keys', dci(d2q, 'v9b-kw-nolme+d2q-placebo'), None, 'v9 bundle (no LME)', 'd2q-kw'),
+        ('#19b question keys as a boost only', dci(R.get('boost-kw'), 'v9b-kw-nolme+d2q-boost'), None, 'v9 bundle (no LME)', 'boost-kw'),
+        ('#19b placebo boost', dci(R.get('boost-kw'), 'v9b-kw-nolme+d2q-placebo-boost'), None, 'v9 bundle (no LME)', 'boost-kw'),
         ('grep-ranked baseline', dci(kw2, 'grep-ranked'), dci(kw2, 'grep-ranked', 'LME-dev100'), 'v9 bundle', 'kw2'),
     ]
     rows[3] = ('fill mode (production #15d)', neg(dci(sw, 'v9b-kw')), neg(dci(sw, 'v9b-kw', 'LME-dev100')), 'v9 bundle',
@@ -200,7 +222,8 @@ RUNCFG = {'#15d leftover-budget strip (strip-end)': ('kw2', 'v9b-kw+strip-end'),
           '#15c mid strip, 600-char lines': ('kw2', 'v9b-kw+strip-mid-wide'), '#23 regime switch': ('switch-kw', 'v9b-kw+switch'),
           '#16 per-chat cap (2)': ('kw2', 'v9b-kw+diverse2'), '#17 multi-event decomposition': ('kw2', 'v9b-kw+decomp'),
           '#20 as-of / current-state re-rank': ('kw2', 'v9b-kw+asof'), '#21 sufficiency-adaptive pack': ('kw2', 'v9b-kw+adapt'),
-          '#22 query-association keys (held-out half)': ('keys-kw', 'v9b-kw-eval+keys-qa'), '#19 question keys (Haiku)': ('d2q-kw', 'v9b-kw-nolme+d2q')}
+          '#22 query-association keys (held-out half)': ('keys-kw', 'v9b-kw-eval+keys-qa'), '#19 question keys (Haiku)': ('d2q-kw', 'v9b-kw-nolme+d2q'),
+          '#19b question keys as a boost only': ('boost-kw', 'v9b-kw-nolme+d2q-boost')}
 
 
 def row_status(d, label, pooled, lme):
@@ -288,6 +311,7 @@ def work_page(d, K, B):
         ['#16', 'Per-chat cap of 2', 'Multi-session evidence spread over sessions', 'standard rule'],
         ['#17', 'Multi-event decomposition', 'Questions naming 2-3 events', 'standard rule'],
         ['#19', 'Haiku question keys + placebo', 'Low-overlap questions (report idea #3)', 'standard rule + strict + beat placebo'],
+        ['#19b', 'Question keys as a boost only', 'Fusion injects wrong passages (placebo pattern)', 'standard rule + beat placebo boost + veto'],
         ['#20', 'As-of / current-state re-rank', 'Newest version should win', 'standard rule on target subset'],
         ['#21', 'Sufficiency-adaptive pack', 'Context cost', 'neutral and cheaper'],
         ['#22', 'Query-association keys (ACE-style)', 'Learning from answered questions', 'standard rule on held-out half + beat placebo'],
@@ -323,6 +347,7 @@ def work_page(d, K, B):
     runs_html = ''
     for name, base, title in (('kw2', 'v9b-kw', 'Keyword batch (exploratory)'), ('switch-kw', 'v9b-kw+strip-fill', 'Regime switch vs leftover strip'),
                               ('keys-kw', 'v9b-kw-eval', 'Query-association keys (held-out half)'), ('d2q-kw', 'v9b-kw-nolme', 'Haiku question keys'),
+                              ('boost-kw', 'v9b-kw-nolme', 'Question keys as a boost only'),
                               ('hybrid-v9base', 'v9b-hyb', 'Decisive hybrid batch (re-based on the v9 bundle)')):
         run = d['runs'].get(name)
         cfgs = list(run) if run else []
@@ -403,9 +428,9 @@ def conclusions_page(d, K, B):
            ('keep', 'Keep / cut'), ('v9', 'v9 advice'), ('roadmap', 'Roadmap'), ('ready', 'Readiness'), ('verdict', 'Verdict')]
     b = []
     b.append(section('findings', 'Strongest findings', 'Ordered by strength of evidence; all on development data.', '<div class="grid g3">' + ''.join([
-        card('1 · Grep-ranked lines in spare budget', f"<p>Adding archive lines ranked the way grep ranks them, only into budget the pack leaves unused, raised LongMemEval evidence seen {num(F['base_lme'])} → {num(F['fill_lme'])} and beat spending the same budget on more passages by {ci_txt(F['fill_vs_pfill_lme'])}.</p>", K.badge('keep' if status == 'keep' else 'inconclusive' if status == 'incomplete' else status)),
-        card('2 · Grep is matched, not beaten, where it is strong', f"<p>On LongMemEval grep-ranked lines show {num(F['grep_lme'])}; CORTEX + strip reaches {num(F['end_lme'])}–{num(F['fill_lme'])} on the primary metric, but grep still shows more of the exact evidence text (strict metric), mostly where cited lines exceed the strip's 240-char cut.</p>"),
-        card('3 · Fusing noisy rankings costs evidence', f"<p>Every idea that fused an extra ranked list at full weight lost; a placebo list alone cost {ci_txt(F['placebo_d'])}. The idea that worked adds its own slot. A heuristic, not a law.</p>"),
+        card('1 · Grep-ranked lines in spare budget', f"<p>Adding archive lines ranked the way grep ranks them, only into budget the pack leaves unused, raised LongMemEval evidence seen {num(F['base_lme'])} → {num(F['fill_lme'])} and beat spending the same budget on more passages by {ci_txt(F['fill_vs_pfill_lme'])}.</p>", K.badge(status)),
+        card('2 · Grep is matched, not beaten, where it is strong', f"<p>On LongMemEval grep-ranked lines show {num(F['grep_lme'])}; CORTEX + strip reaches {num(min(F['fill_lme'] or 0, F['end_lme'] or 0))}–{num(max(F['fill_lme'] or 0, F['end_lme'] or 0))} on the primary metric, but grep still shows more of the exact evidence text (strict metric), mostly where cited lines exceed the strip's 240-char cut.</p>"),
+        card('3 · Signals help only when they cannot inject noise', f"<p>Haiku-written question keys carry real signal (keys minus placebo keys {ci_txt(paired('d2q-kw', 'v9b-kw-nolme+d2q', 'v9b-kw-nolme+d2q-placebo'))}), yet fused into the ranking at full weight they gain nothing over the bundle ({ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q'))}): the fused list also injects wrong passages (placebo {ci_txt(dci(d['runs'].get('d2q-kw'), 'v9b-kw-nolme+d2q-placebo'))}). Restricting keys to re-ordering what the main ranking already found: {ci_txt(dci(d['runs'].get('boost-kw'), 'v9b-kw-nolme+d2q-boost'))}.</p>"),
         card('4 · The compaction metric was too generous', f"<p>With two independent judges, pins recover {num(pins.get('A-default', {}).get('recall_pooled'))} of verified lost details (substring metric: {num(pins.get('A-default-oldmetric', {}).get('recall_pooled'))}); substring matching over-credits summaries ({(F['judge'] or {}).get('v1_false_keep_rate', 0) * 100:.1f}% false keeps) far more than it misses paraphrases ({(F['judge'] or {}).get('v1_false_drop_rate', 0) * 100:.1f}%).</p>"),
         card('5 · Five plausible ideas did nothing', '<p>Per-chat diversity, multi-event decomposition, date-aware re-ranking, a shrinking pack and a stricter matcher were all null or negative under rules fixed in advance.</p>'),
         card('6 · Vendor "95% LongMemEval" claims are a different lane', '<p>The cited 95.6% is on the Oracle variant (evidence sessions handed over; GPT-4o alone scores 87%); other 90-97% claims change by 10+ points with the reader model and have no shared-harness re-run.</p>'),

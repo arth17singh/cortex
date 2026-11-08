@@ -411,10 +411,15 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
             first = ranked_q
         lists.append([d for _, d in ranked_q])
     lexical = rrf(lists) if len(lists) > 1 else (lists[0] if lists else [])
-    if os.environ.get('CORTEX_KEYS'):                         # idea ledger #22: append-only keys vote for passages
+    if os.environ.get('CORTEX_KEYS'):                         # idea ledger #22/#19: append-only keys vote for passages
         import cortex_keys as KY
         kl = KY.query(root, os.environ['CORTEX_KEYS'], ' '.join(queries), stop=COMMON)
-        if kl:
+        if kl and os.environ.get('CORTEX_KEYS_MODE') == 'boost':  # #19b: keys only promote passages already found
+            ks = set(kl[:50])
+            head = lexical[:100]
+            sc = {d: (1.0 / (60 + i)) * (2.0 if d in ks else 1.0) for i, d in enumerate(head)}
+            lexical = sorted(head, key=lambda d: -sc[d]) + lexical[100:]
+        elif kl:
             lexical = rrf([lexical, kl], [1.0, float(os.environ.get('CORTEX_KEYS_W', '1'))])
     if os.environ.get('CORTEX_LINES', '0') == '1':          # off: dropped by the idea ledger (2026-11-07, #3)
         lv = line_view(root, R, all_terms)                   # v9: grep inside the ranker (line-level coordination)
