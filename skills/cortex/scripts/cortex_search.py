@@ -410,6 +410,11 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
             first = ranked_q
         lists.append([d for _, d in ranked_q])
     lexical = rrf(lists) if len(lists) > 1 else (lists[0] if lists else [])
+    if os.environ.get('CORTEX_KEYS'):                         # idea ledger #22: append-only keys vote for passages
+        import cortex_keys as KY
+        kl = KY.query(root, os.environ['CORTEX_KEYS'], ' '.join(queries), stop=COMMON)
+        if kl:
+            lexical = rrf([lexical, kl], [1.0, float(os.environ.get('CORTEX_KEYS_W', '1'))])
     if os.environ.get('CORTEX_LINES', '0') == '1':          # off: dropped by the idea ledger (2026-11-07, #3)
         lv = line_view(root, R, all_terms)                   # v9: grep inside the ranker (line-level coordination)
         if lv:
@@ -516,7 +521,7 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
         evidence = evidence_first(R, evidence, current + rejected, spans, L.tokens(' '.join(queries)), max_evidence)
     strip_mode = os.environ.get('CORTEX_STRIP', '0')
     strip = line_strip(root, R, all_terms, [(e['chat'], e['line'], e['line_to']) for e in evidence if e.get('full')]) \
-        if strip_mode in ('mid', 'end') else []
+        if strip_mode in ('mid', 'end', 'fill') else []
     for r in current + rejected:
         r['_flags'] = staleness(root, r['statement'] + ' ' + (r.get('why') or ''), r.get('recorded_at') or r.get('valid_from'))
         r['_untrusted'] = bool(INJECTION.search(r['statement']))
@@ -597,7 +602,17 @@ def render(p):
             out.append(f'  {e["pointer"]}{tag}: "{e["snippet"]}"{warn}')
         if strip and p.get('strip_mode') == 'mid' and n_full and k == n_full - 1:
             out.extend(strip)
-    if strip and p.get('strip_mode') == 'end':
+    if strip and p.get('strip_mode') in ('end', 'fill'):
+        if p.get('strip_mode') == 'fill':                  # #15d: grep-ranked lines only into budget the pack left unused
+            budget = int(os.environ.get('CORTEX_PACK_BUDGET', '8000'))
+            used = sum(len(x) + 1 for x in out) + 420      # + the two footer lines below
+            keep = []
+            for line in strip:
+                if used + len(line) + 1 > budget:
+                    break
+                keep.append(line)
+                used += len(line) + 1
+            strip = keep if len(keep) > 1 else []
         out.extend(strip)
     out.append('  for specifics (names, numbers, exact wording): memory_grep "<words|regex>" (shell: grep -n -i "<term>" '
                'memory/chats/*.txt)  ·  read a pointer with its neighbours: memory_open "<chat> L<a>-<b>" context=2')

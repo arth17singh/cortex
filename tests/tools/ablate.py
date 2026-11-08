@@ -17,7 +17,7 @@ over all sets and per set. Decision rule (pre-registered, research/EXPERIMENTS.m
 lower bound >= 0 and the target-set estimate > 0; drop if any pooled or target-set upper bound < 0; neutral + costlier
 = drop. Prints a markdown table; writes per-question rows and the summary to --out.
 """
-import argparse, ast, json, os, random, re, subprocess, sys, time
+import argparse, ast, hashlib, json, os, random, re, subprocess, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -99,10 +99,15 @@ def worker(a):
         if not qfile.exists():
             continue
         alts = logged_alts(alt_dirs)
+        split = os.environ.get('ABLATE_SPLIT')
+        if split and root is None:
+            continue                                          # #22: LongMemEval has no cross-question reuse
         for q in json.load(open(qfile)):
             refs = q.get('refs') or []
             if not refs:
                 continue
+            if split == 'eval' and int(hashlib.sha1(q['id'].encode()).hexdigest(), 16) % 2 == 0:
+                continue                                      # LEARN-half questions built the keys
             proot = root or (E / 'public' / 'longmemeval' / 'projects' / q['id'])
             if not (Path(proot) / 'memory').exists():
                 continue
@@ -122,8 +127,10 @@ def worker(a):
             seen = sum(ES.seen(u, hay) for u in us) / len(us)
             strict = sum(strict_frac(u, hay) for u in us) / len(us)
             fact = None                               # LME co-primary: expected answer strings present in the evidence
-            try:
-                facts = [f for f in ast.literal_eval(q.get('expected_facts') or '[]') if isinstance(f, str) and f.strip()]
+            raw = q.get('expected_facts') or []
+            try:                                      # LongMemEval stores a list; older sets a list literal string
+                facts = raw if isinstance(raw, list) else ast.literal_eval(raw)
+                facts = [f for f in facts if isinstance(f, str) and f.strip()]
             except (ValueError, SyntaxError):
                 facts = []
             ev_text = ' '.join(us)

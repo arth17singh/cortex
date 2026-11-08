@@ -26,8 +26,19 @@ def main():
     ap.add_argument('--after', type=int, default=120)
     ap.add_argument('--budget', type=int, default=3000)
     ap.add_argument('--variant', default='ranked')
+    ap.add_argument('--gold', help='judge labels (compaction_judge.py labels.jsonl): needed = reused details BOTH judges call lost')
     a = ap.parse_args()
     used = {(e['chat'][:8], e['summary_line']) for e in json.load(open(a.exclude_events))}
+    gold = None
+    if a.gold:
+        lost = lambda l: l in ('topic', 'absent')
+        gold = {}
+        for l in open(a.gold):
+            r = json.loads(l)
+            if r.get('haiku') in (None, 'error') or r.get('sonnet') in (None, 'error') or lost(r['haiku']) != lost(r['sonnet']):
+                continue
+            if lost(r['haiku']):
+                gold.setdefault(r['event'], set()).add(r['n'])
     rows = []
     for d in sorted(glob.glob(os.path.expanduser(a.projects) + '/*/')):
         if any(x in os.path.basename(d.rstrip('/')) for x in ('cortex', 'scratchpad', 'private-var')):
@@ -52,7 +63,7 @@ def main():
                 post_n = {n for _, _, n, _ in K.specifics('\n'.join(post))}
                 items = K.dropped(blocks, s)
                 cand = {it['value'] and K.norm(it['value']) for it in items}
-                needed = post_n & cand
+                needed = gold.get(f'{os.path.basename(f)[:8]}:{si}', set()) if gold is not None else post_n & cand
                 if not needed:
                     continue
                 if a.variant == 'recency':

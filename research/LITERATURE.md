@@ -412,6 +412,52 @@ Compiled 2026-11-07 from the project's research notes (research_notes/ and repor
 - **Use in our paper:** contrast or negative result (minor)
 
 
+**[sibyllabs2026memory] Sibyl Labs memory: benchmark page.** Sibyl Labs, LLC (formed April 2026). Docs page updated 2026-06-29. https://docs.sibyllabs.org/benchmarks · product https://sibyllabs.org/products/memory
+- **What it is:** Commercial agent-memory plugin (local store; "no vector database, no embeddings" per a repo snippet); the company also sells a $SIBYL crypto token.
+- **Key findings:**
+  - Claims 95.6% (Claude Opus 4.6) / 93.6% (Sonnet 4.6) on LongMemEval **Oracle** (only the evidence sessions given), not LongMemEval-S/M; judge not stated; run date not given.
+  - Plugin: 95.1% excluding 30 preference questions, 90.6% over all 500; "independent reproduction" ~95.2% is a vendor-published bounty with an unnamed tester.
+- **Evidence level:** vendor self-reported, thin methodology (marketing-grade)
+- **What we learned for CORTEX:**
+  - Oracle is the easy lane: the LongMemEval paper's GPT-4o scores 0.870 on Oracle with no memory system at all vs 0.606 on S, so Oracle claims say little about retrieval.
+- **Use in our paper:** contrast (why vendor headline numbers are not comparable)
+
+**[mem02026benchmarks] AI memory benchmarks in 2026 (Mem0).** Mem0. Mem0 library page, 2026. https://mem0.ai/library/agent-memory/ai-memory-benchmarks-in-2026
+- **What it is:** Vendor benchmark page after an April 2026 algorithm update.
+- **Key findings:**
+  - LongMemEval 94.4% (500 q), LoCoMo 92.5%, ~6.8-7.0k tokens per query, p50 ~1 s; earlier 67.8 / 71.4; reader model not named (judge GPT-4o per the LongMemEval repo).
+- **Evidence level:** vendor self-reported
+- **What we learned for CORTEX:**
+  - Without a named reader model the number cannot be compared: reader choice alone moves vendor scores by 10+ points (Supermemory 97 with gpt-4o vs 84.6 with gpt-5; Mastra 84.2 vs 94.9).
+- **Use in our paper:** contrast
+
+**[backboard2026claims] Backboard memory claims (press).** BetaKit article on Backboard.io, 2026. https://betakit.com/backboard-io-claims-its-ai-has-a-better-memory-than-yours/
+- **What it is:** Press report of vendor claims.
+- **Key findings:**
+  - LoCoMo 90.1% (GPT-4.1 judge, scripts public), LongMemEval 93.4% run by an affiliated evaluator; full report "forthcoming" (secondary-only, verify before citing).
+- **Evidence level:** secondary-only (vendor + affiliated evaluator)
+- **What we learned for CORTEX:**
+  - "Independent" in vendor material often means paid or affiliated.
+- **Use in our paper:** contrast
+
+**[hyperb1iss2026landscape] AI memory landscape and sibyl retrieval tests (hyperb1iss/sibyl).** Stefanie Jane (hyperb1iss), project documentation, 2026. https://hyperb1iss.github.io/sibyl/testing/ai-memory-landscape.html
+- **What it is:** Open-source memory project (SurrealDB graph; unrelated to Sibyl Labs) with a survey of published memory scores.
+- **Key findings:**
+  - Reports retrieval-only LongMemEval-S (500/500 hit@5, 96.96% strict R@5, 98.90% R@10) and withdrew an earlier QA headline: "does not currently publish a citable LongMemEval-S number".
+- **Evidence level:** self-reported (retrieval lane only), explicit about limits
+- **What we learned for CORTEX:**
+  - Keep three lanes apart: retrieval recall (any vs strict-all), QA accuracy on S/M, and Oracle; CORTEX's judge-free evidence seen belongs to the retrieval lane.
+- **Use in our paper:** method we build on (lane separation) / contrast
+
+**[timem2026] TiMem (temporal memory).** arXiv 2601.02845, 2026. https://arxiv.org/pdf/2601.02845
+- **What it is:** Academic temporal memory system.
+- **Key findings:**
+  - LoCoMo LLM-judge 75.30 +/- 0.16; LongMemEval-S ~79 (secondary-only, verify before citing).
+- **Evidence level:** secondary-only
+- **What we learned for CORTEX:**
+  - Academic self-run numbers sit 15-20 points below vendor headlines on the same benchmarks.
+- **Use in our paper:** related work
+
 ## 2. Memory architectures and products
 
 **[chhikara2025mem0] Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory.** Chhikara et al.. arXiv 2504.19413, 2025. https://arxiv.org/abs/2504.19413
@@ -1803,29 +1849,20 @@ Compiled 2026-11-07 from the project's research notes (research_notes/ and repor
   - Gate writes, never delete by age.
 - **Use in our paper:** method we build on (quality-gated addition) and contrast on deletion
 
-**[ace2025] Agentic Context Engineering (ACE).** Authors not named in the notes. arXiv 2510.04618, 2025. https://arxiv.org/html/2510.04618
-- **What it is:** Generator, reflector and curator produce itemised delta updates to a playbook; non-LLM code merges them; targets brevity bias and context collapse.
+**[ace2025] Agentic Context Engineering: Evolving Contexts for Self-Improving Language Models (ACE).** Qizheng Zhang, Changran Hu, Shubhangi Upasani, Boyuan Ma, Fenglu Hong, Vamsidhar Kamanuru, Jay Rainton, Chen Wu, Mengmeng Ji, Hanchen Li, Urmish Thakker, James Zou, Kunle Olukotun (SambaNova Systems, Stanford, UC Berkeley). arXiv 2510.04618, 2025 (v3 2026-03-29). https://arxiv.org/abs/2510.04618 · code https://github.com/ace-agent/ace (Apache-2.0). Read via arXiv HTML 2026-11-08 (appendix tail not read).
+- **What it is:** Contexts as evolving "playbooks": itemised bullets with ids and helpful/harmful counters, grown by a Generator (runs tasks, marks bullets that helped or misled), a Reflector (distils lessons, up to 5 rounds) and a Curator that emits delta items merged by deterministic non-LLM logic; grow-and-refine with embedding de-duplication; offline (system prompt, up to 5 epochs) and online (test-time memory) modes.
 - **Key findings:**
-  - AppWorld (DeepSeek-V3.1): ReAct 42.4; offline ACE 59.4 (+17.0); without labels 57.2; online without labels 56.1 or 59.5 with warmup; Dynamic Cheatsheet 51.9
-  - FiNER online without ground truth 67.3 (-3.4); latency -82.3% vs GEPA, -91.5% vs DC
-  - Context collapse: monolithic rewrite 18,282 -> 122 tokens, accuracy 66.7 -> 57.1, below 63.7 baseline
-  - Brevity bias drops domain insights; context collapse erodes details with iterative rewriting; +10.6% on agents, +8.6% on finance.
-  - AppWorld (DeepSeek-V3.1): ReAct 42.4, +ICL 46.0, +GEPA 46.4, +DC online 51.9, +ACE offline 59.4, +ACE online no labels 59.5.
-  - Finance: base 69.1, ACE offline with labels 81.9, DC online without labels 65.4 (below base).
-  - Latency -82.3% vs GEPA (offline), -91.5% vs DC (online).
-  - +10.6% on agents (AppWorld), +8.6% on finance, 86.9% lower adaptation latency.
-  - Monolithic rewriting causes context collapse: 18,282 tokens at 66.7% accuracy became 122 tokens at 57.1%, below the 63.7% no-adaptation baseline; names brevity bias.
-  - Needs a reasonably strong Reflector; without reliable feedback both ACE and DC may degrade.
-  - ReAct+ACE is +12.3% over ICL and +11.9% over GEPA offline; code ace-agent/ace (1,434 stars). No independent reproduction found; HN Show HN reimplementation drew cost and fit scepticism.
-- **Evidence level:** self-reported; independent; self-reported (reproducible code)
+  - AppWorld (DeepSeek-V3.1, Table 1): ReAct 42.4, +ICL 46.0, +GEPA 46.4, Dynamic Cheatsheet online 51.9, ACE offline 59.4, ACE online 59.5; ACE offline without labels 57.2.
+  - Finance (Table 2; base avg 69.1): GEPA 72.5, ACE offline with labels 81.9; without labels ACE online 72.9 and FiNER 67.3 (< base 70.7); DC online without labels 65.4 (< base).
+  - Ablation (Table 3): no Reflector and no multi-epoch still +12.7 of the +17.0, i.e. most of the gain comes from the itemised delta structure; Reflector ~+2, multi-epoch ~+2.6, offline warm-up +3.4 online.
+  - "Context collapse" shown by one case: a DC context fell from 18,282 to 122 tokens and accuracy from 66.7 to 57.1 (baseline 63.7); "brevity bias" supported by a citation only.
+  - Adaptation cost (Table 4): -82.3% latency vs GEPA (AppWorld offline), -91.5% vs DC (FiNER online); gains shrink on GPT-5.1 (+6.0).
+- **Evidence level:** self-reported (authors' method, one backbone for headline numbers, verifiable closed-form tasks; no independent replication seen)
 - **What we learned for CORTEX:**
-  - Counters not rewrites; feedback quality bounds self-improvement.
-  - Warns against regenerating the curated map; CORTEX annotates it incrementally, never regenerates.
-  - Itemised deltas and no wholesale rewrites; direct evidence for the compaction-loss concern.
-  - Supports append-only deltas with supersession over rewrites; usage counters are untested on project memory.
-  - Our append-only records already avoid context collapse.
-- **Use in our paper:** method we build on (delta updates)
-
+  - Supports "itemise and append, never rewrite": the same reason CORTEX keeps raw text as the value and records as keys; collapse is what an LLM rewrite of memory does.
+  - Its playbook is LLM-written context, the kind that lowered Claude Code on CTXbench (73.2 -> 65.2); any playbook must be small, retrieved or pointer-backed, and A/B-gated.
+  - Without reliable feedback ACE drops below baseline: counters from outcomes need a signal-quality audit first. Proposals for CORTEX: deterministic helpful/harmful counters on records (rank/prune only), delta-only lesson curation, a small counter-ranked playbook only under a pre-registered drop rule.
+- **Use in our paper:** related work (self-improving context) and contrast (verifiable-task feedback vs free-form history recall)
 **[chronos2026calendar] Chronos: structured event calendar for conversational memory.** Authors same group as Sen et al. (names not given in notes). arXiv 2603.16862, Mar 2026. https://arxiv.org/abs/2603.16862
 - **What it is:** Converts dialogue into subject-verb-object event tuples with resolved datetime ranges beside a turn calendar, searched by an agent loop.
 - **Key findings:**
