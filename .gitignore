@@ -7,5 +7,6 @@ tests/results/
 
 # build notes that mention the private eval project: kept local, never pushed
 tests/HANDOFF.md
+tests/RESUME.md
 tests/PROGRESS.md
 tests/RESULTS-*.md

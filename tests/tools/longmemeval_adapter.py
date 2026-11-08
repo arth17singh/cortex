@@ -58,7 +58,7 @@ def write_project(out, qid, items, title):
     (p / 'memory' / 'INDEX.md').write_text(
         '# Project memory: index\nLast updated: 2026-11-07 · Recording: auto · TZ: UTC\n\n## Where we are\n'
         '- No curated notes for this project: memory is the chat archive.\n', encoding='utf-8')
-    (p / 'memory' / 'chats' / '.gitignore').write_text('*\n!.gitignore\n')
+    # no .gitignore in memory/chats/: Claude Code's grep honours it and would hide the archive (fixed 2026-11-08)
     table = ['| `%s` | - | mined | mined 1-%d | - | test corpus |' % (c, n) for c, n, _ in items]
     (p / 'memory' / 'LEDGER.md').write_text(
         '# CORTEX ledger: what has been tracked\n\n| Chat | Dates (local) | State | Ranges | Session logs | Notes |\n'

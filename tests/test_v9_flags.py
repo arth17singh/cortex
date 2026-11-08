@@ -128,5 +128,23 @@ class StripModes(unittest.TestCase):
         self.assertEqual([x['text'] for x in out[:4]], ['alpha 0', 'beta 0', 'alpha 1', 'beta 1'])
 
 
+class GrepVisibility(unittest.TestCase):
+    def test_hidden_archive_fails_visible_passes(self):
+        sys.path.insert(0, str(REPO / 'tests' / 'tools'))
+        import build_arms_v2 as B
+        cc = os.environ.get('CLAUDE_CODE_EXECPATH') or str(Path.home() / '.local' / 'bin' / 'claude')
+        if not os.access(cc, os.X_OK):
+            self.skipTest('Claude Code binary not found')
+        with tempfile.TemporaryDirectory() as d:
+            chats = Path(d) / 'memory' / 'chats'
+            chats.mkdir(parents=True)
+            (chats / 'aaaaaaaa.txt').write_text('# header\n\n[L1 2026-01-01 10:00 USER] hello world\n')
+            (chats / 'bbbbbbbb.txt').write_text('# header\n\n[L3 2026-01-02 10:00 ASSISTANT] another line\n')
+            B.assert_grep_sees_archive(d, 'memory/chats')             # all visible: passes
+            (chats / '.gitignore').write_text('*\n!.gitignore\n')
+            with self.assertRaises(SystemExit):
+                B.assert_grep_sees_archive(d, 'memory/chats')         # hidden by an ignore file: fails
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

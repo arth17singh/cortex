@@ -51,26 +51,24 @@ def code_only(src, dst):
 
 
 def assert_grep_sees_archive(arm, rel):
-    """Harness assertion: a word from the archive must grep non-empty through the same ugrep invocation Claude Code's
-    Bash `grep` uses (ignore files honoured). A v8 arm failed this silently: memory/chats/.gitignore hid every chat."""
+    """Harness assertion: every archive file must be visible to the same ugrep invocation Claude Code's Bash `grep`
+    uses (ignore files honoured, binary files skipped). A v8 arm failed this silently: memory/chats/.gitignore hid every
+    chat. Since 2026-11-08 every file with a block header is compared (not one sampled word), so partial hiding fails."""
     d = Path(arm) / rel
-    files = sorted(d.glob('*.txt'))
-    if not files:
-        return
-    body = files[0].read_text(encoding='utf-8', errors='replace').split('\n', 2)[-1][:6000]   # skip the file header
-    words = [w for w in re.findall(r'[A-Za-z]{7,}', body) if w.lower() not in ('archive', 'redacted', 'transcript')]
-    if not words:
+    want = {f.name for f in d.glob('*.txt')
+            if re.search(r'(?m)^\[L\d+ ', f.read_text(encoding='utf-8', errors='replace'))}
+    if not want:
         return
     cc = os.environ.get('CLAUDE_CODE_EXECPATH') or str(Path.home() / '.local' / 'bin' / 'claude')
     if not os.access(cc, os.X_OK):
         print(f'  (grep assertion skipped: {cc} not found)')
         return
-    r = subprocess.run(['zsh', '-c', f'ARGV0=ugrep "{cc}" -G --ignore-files --hidden -I --exclude-dir=.git -rn -i -c '
-                        f'"{words[0]}" {rel}/'], cwd=str(arm), capture_output=True, text=True, stdin=subprocess.DEVNULL)
-    hits = sum(int(x.rsplit(':', 1)[1]) for x in r.stdout.splitlines()                # count chat files only: an
-               if ':' in x and x.rsplit(':', 1)[0].endswith('.txt') and x.rsplit(':', 1)[1].isdigit())  # ignore file can match too
-    if hits == 0:
-        raise SystemExit(f'{arm}: Claude Code\'s grep finds nothing in {rel}/ ("{words[0]}"): an ignore file hides the archive')
+    r = subprocess.run(['zsh', '-c', f'ARGV0=ugrep "{cc}" -G --ignore-files --hidden -I --exclude-dir=.git -rl '
+                        f'"^\\[L[0-9]" {rel}/'], cwd=str(arm), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    hidden = sorted(want - {Path(x.strip()).name for x in r.stdout.splitlines() if x.strip().endswith('.txt')})
+    if hidden:
+        raise SystemExit(f'{arm}: Claude Code\'s grep cannot see {len(hidden)} of {len(want)} archive files in {rel}/ '
+                         f'(e.g. {hidden[0]}): an ignore file or binary detection hides them')
 
 
 def stamp_code(arm, date):
@@ -237,6 +235,9 @@ def main():
         if d.exists():
             shutil.rmtree(d)
         build(d)
+        stale = d / 'memory' / 'chats' / '.gitignore'   # written by the LongMemEval adapter (`*`); the shipped archive
+        if name.startswith('cortex') and stale.exists():  # never has one (cortex_archive.chats_dir) and it hides every
+            stale.unlink()                                # chat from Claude Code's grep, so the copy mirrors the product
         if a.iso or a.budget:
             add_budget(d, a.budget, 'cortex' if name.startswith('cortex') else 'grep' if name == 'grep' else 'none')
         if name.startswith('cortex'):
