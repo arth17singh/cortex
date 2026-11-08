@@ -328,8 +328,9 @@ def line_strip(root, R, terms, whole, budget=STRIP_CHARS):
                 cands.append((-len(found), -sum(idf[t] for t in found), chat, n, raw))
     cands.sort()
     out, used, seen = [], 0, set()
+    top_cut = int(os.environ.get('CORTEX_STRIP_LINE_TOP', '0'))      # #27: best-ranked lines may run longer
     for _, _, chat, n, raw in cands:
-        text = ' '.join(raw.split())[:STRIP_LINE]
+        text = ' '.join(raw.split())[:(top_cut if top_cut and len(out) < 3 else STRIP_LINE)]
         if text in seen:
             continue
         cost = len(text) + len(chat) + 16
