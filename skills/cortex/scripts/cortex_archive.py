@@ -14,7 +14,8 @@ Rules it keeps:
 - excluded chats (ledger) are never archived, and an existing archive of a chat excluded later is deleted;
 - skipped and paused ranges (ledger) are never copied; nothing is copied while CORTEX is off for the chat;
 - appends only what is new since the last run (per-chat state file, file-locked), so it is cheap on every Stop;
-- memory/chats/.gitignore keeps the archive out of git unless the user decides otherwise.
+- the archive stays out of git through the repository's .git/info/exclude, never a .gitignore inside memory/chats/:
+  Claude Code's grep honours .gitignore files, and one there made the whole archive invisible to the agent's grep.
 """
 import argparse, fcntl, json, os, re, subprocess, sys
 from pathlib import Path
@@ -27,12 +28,51 @@ HEADER = ('# CORTEX chat archive · chat {chat} · redacted readable text; each 
           'n = line in the original transcript · script-owned, do not edit\n\n')
 
 
+OLD_MARK = '# chat archives stay local unless you remove this file'
+
+
+def git_exclude(root, rel='memory/chats'):
+    """Keep `rel` out of git without putting a .gitignore inside it: append it to the repository's .git/info/exclude
+    (per clone, never committed). Grep tools differ: Claude Code's Bash grep (ugrep) honours every .gitignore it meets
+    but not .git/info/exclude; ripgrep honours both inside a repo but always searches a path it is given explicitly."""
+    p = Path(root).resolve()
+    for d in [p, *p.parents]:
+        g = d / '.git'
+        if g.is_dir():
+            gitdir = g
+        elif g.is_file():
+            m = re.match(r'gitdir:\s*(.+)', g.read_text(encoding='utf-8', errors='replace').strip())
+            if not m:
+                return None
+            gitdir = (d / m.group(1).strip()).resolve()
+            if (gitdir / 'commondir').exists():           # worktree: exclude lives in the shared git dir
+                gitdir = (gitdir / (gitdir / 'commondir').read_text().strip()).resolve()
+        else:
+            continue
+        try:
+            entry = '/' + (p / rel).relative_to(d).as_posix().strip('/') + '/'
+        except ValueError:
+            return None
+        ex = gitdir / 'info' / 'exclude'
+        try:
+            ex.parent.mkdir(parents=True, exist_ok=True)
+            cur = ex.read_text(encoding='utf-8', errors='replace') if ex.exists() else ''
+            if entry not in cur.split('\n'):
+                with open(ex, 'a', encoding='utf-8') as f:
+                    f.write(('\n' if cur and not cur.endswith('\n') else '') + '# CORTEX: chat archive stays local\n' + entry + '\n')
+        except OSError:
+            return None
+        return ex
+    return None
+
+
 def chats_dir(root):
     d = Path(root) / 'memory' / 'chats'
     d.mkdir(parents=True, exist_ok=True)
     gi = d / '.gitignore'
-    if not gi.exists():
-        gi.write_text('# chat archives stay local unless you remove this file\n*\n!.gitignore\n')
+    if gi.exists() and gi.read_text(encoding='utf-8', errors='replace').startswith(OLD_MARK):
+        gi.unlink()                                       # v8 wrote it; it hid the archive from the agent's grep
+    git_exclude(root)
     return d
 
 

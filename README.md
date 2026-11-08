@@ -204,7 +204,7 @@ cortex/
 
 ## 💡 Good to know
 
-- **The archive is local and git-ignored.** `memory/chats/` and `memory/.cache/` each carry their own `.gitignore`. Secrets and email addresses are masked when chats are archived.
+- **The archive is local and kept out of git** through the repository's `.git/info/exclude` (never a `.gitignore` inside `memory/chats/`: Claude Code's grep honours `.gitignore` files, and one there hid the whole archive from the agent). `memory/.cache/` carries its own `.gitignore`. Secrets and email addresses are masked when chats are archived.
 - **Transcripts expire, the archive doesn't.** Claude Code deletes old transcripts after `cleanupPeriodDays` (30 by default). CORTEX archives each chat as it goes, so set that up early in a project.
 - **Background model use is small:** one Haiku call after substantive replies in v8 projects (capture), and a one-time backfill on upgrade from v5. Search itself never calls a model.
 - **`/cortex` is user-invoked only.** The skill sets `disable-model-invocation`; Claude uses the memory tools on its own.

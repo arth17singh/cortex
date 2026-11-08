@@ -9,6 +9,8 @@ Tools:
                                                        and chat-archive passages, each with an exact pointer
   memory_open(pointer, context?)                       the exact words behind a pointer ("<chat8> L<a>-<b>" or
                                                        "<memory file>:<line>")
+  memory_grep(pattern, context?)                       exact words or regex over every archived chat and the notes,
+                                                       newest first, with surrounding lines (ignore files can't hide it)
   memory_timeline(subject)                             one subject's history, old -> new, with reasons and pointers
   memory_brief(since?)                                 what changed lately across every chat
   memory_record(type, subjects, statement, why?, ...)  record a decision, rejection, fact, ... through cortex_write
@@ -55,6 +57,15 @@ TOOLS = [
          'pointer': {'type': 'string', 'description': 'e.g. "54a2594a L82-90" or "memory/project/brief.md:22"'},
          'context': {'type': 'integer', 'description': 'Neighbouring blocks to include (default 1).'}},
          'required': ['pointer']}},
+    {'name': 'memory_grep',
+     'description': ("Exact search of every past chat in this project and the memory notes: a word, name, number, file "
+                     "path, error text or a regex (case-insensitive), with the surrounding lines, newest first. Use it for "
+                     "specifics, and whenever memory_search misses: try 2-3 different words before concluding something "
+                     "is not recorded. Unlike shell grep it always sees the whole archive."),
+     'inputSchema': {'type': 'object', 'properties': {
+         'pattern': {'type': 'string', 'description': 'Words or a regex, e.g. "rate limit|throttl" or "port 87"'},
+         'context': {'type': 'integer', 'description': 'Lines of context around each hit (default 3, max 15).'}},
+         'required': ['pattern']}},
     {'name': 'memory_timeline',
      'description': ("One subject's full history in this project, old to new: every decision, rejection, change and fact "
                      "about it, with dates, reasons and pointers. Use for 'how did X evolve', 'what did we use before', "
@@ -98,7 +109,7 @@ def switch(root):
         return None
 
 
-ALIASES = {'question': ('query', 'q', 'text', 'search'), 'alternatives': ('alts', 'alt', 'variants', 'rephrasings'),
+ALIASES = {'pattern': ('query', 'regex', 'term', 'terms', 'words', 'q'), 'question': ('query', 'q', 'text', 'search'), 'alternatives': ('alts', 'alt', 'variants', 'rephrasings'),
            'pointer': ('ref', 'reference', 'path', 'location'), 'subject': ('topic', 'name', 'entity')}
 
 
@@ -138,6 +149,14 @@ def call(name, args):
             return 'Memory reading is off for this project.', False
         import cortex_search as S
         return S.open_pointer(root, str(args.get('pointer') or ''), int(args.get('context') or 1)), False
+    if name == 'memory_grep':
+        if sw == 'read-off':
+            return 'Memory reading is off for this project.', False
+        pat = str(args.get('pattern') or '').strip()
+        if not pat:
+            return 'memory_grep needs a pattern.', True
+        import cortex_tools as T
+        return T.grep_archive(root, pat, max(0, min(15, int(args.get('context') or 3)))), False
     if name in ('memory_timeline', 'memory_brief'):
         if sw == 'read-off':
             return 'Memory reading is off for this project.', False
