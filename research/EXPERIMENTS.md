@@ -68,3 +68,18 @@ characters of tool output read per question. D-* ids: see DATASETS.md.
 - E11 · scale: same questions, archive padded ~10× with other projects' chats.
 - E12 · public benchmarks: LongMemEval-S/M, MemoryAgentBench, LoCoMo through the same arms.
 - E13 · write-time understanding vs read-time search (see OPEN-PROBLEMS.md).
+
+## Idea ledger (v9 development; every idea is a flag, judged against the accepted bundle)
+Decision rule (pre-registered 2026-11-07): **keep** if the pooled 95% lower bound ≥ 0 and the target-set estimate > 0
+(or a neutral idea that cuts characters/latency, or a capability offline metrics cannot rank); **drop** if any pooled or
+target-set upper bound < 0, or neutral and costlier. Stage 1 = offline, free (`tests/tools/ablate.py`: 325 dev
+questions over 6 sets, each searched with the alternatives its agent wrote in round 2, packs cut to 8,000 characters;
+evidence seen, any-evidence, pointer recall, characters, latency; paired bootstrap). Stage 2 = agentic dev answer run
+on a fixed stratified subset, only for ideas stage 1 cannot see (rules, memory_grep, iteration, injection). Final:
+leave-one-out on the frozen bundle. Multiple comparisons: decide on pooled; per-set only flags regressions.
+
+| # | Idea (flag) | Target | Stage 1 Δ evidence seen (pooled) | Δ any-evidence | Decision |
+|---|---|---|---|---|---|
+| 1 | dead-grep fix: archive exclusion in .git/info/exclude + memory_grep + explicit-path rules + no abstention-steering text (v9 step 1) | agent behaviour | — (agentic) | — | stage 2 pending |
+| 2 | evidence-first pack (`CORTEX_PACK=v9`: no `taken` suppression, record's source passage shown, top-2 whole + next turn, records capped 4/3, chains 2) | all | **+0.077 [+0.059, +0.098]** vs v8 | +0.061 [+0.018, +0.105] | **keep** (every set positive; pointer recall −5 by design) |
+| 3 | line-level coordination view fused by RRF (`CORTEX_LINES=1`) | lexical (LongMemEval) | −0.014 [−0.036, +0.007] vs #2 | +0.037 [−0.003, +0.077] | **drop** (neutral, regressions on D-bb literal −0.112 and graph −0.048, +72 ms); next variant: matched-line strip appended instead of fused |
