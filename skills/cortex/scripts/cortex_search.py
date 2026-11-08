@@ -337,7 +337,7 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
             first = ranked_q
         lists.append([d for _, d in ranked_q])
     lexical = rrf(lists) if len(lists) > 1 else (lists[0] if lists else [])
-    if os.environ.get('CORTEX_LINES', '1' if os.environ.get('CORTEX_PACK', 'v9') != 'v8' else '0') == '1':
+    if os.environ.get('CORTEX_LINES', '0') == '1':          # off: dropped by the idea ledger (2026-11-07, #3)
         lv = line_view(root, R, all_terms)                   # v9: grep inside the ranker (line-level coordination)
         if lv:
             lexical = rrf([lexical, lv], [1.0, float(os.environ.get('CORTEX_LINES_W', '1'))])
