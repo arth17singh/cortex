@@ -18,6 +18,22 @@ LongMemEval; LoCoMo (+ audits); MemoryAgentBench; BEAM; HaluMem; Mem0 / Mem0g; Z
 (sleep-time compute); Generative Agents (reflection); HippoRAG 1/2; GraphRAG / LightRAG; RAPTOR; Anthropic contextual
 retrieval; "Is Grep All You Need?"; Agent Memory Bench; VibeMemBench; Aider repo map.
 
+## Publication plan (scope needed for credible claims)
+- **Headline claims on public, reproducible data**: LongMemEval-S (and M for scale), a MemoryAgentBench subset, and a
+  released coding-agent set built from licensed public transcripts (incl. the compaction-survival and
+  proactive-constraint tasks). Private corpora are supporting evidence only (aggregates, clearly labelled).
+- **Models**: one frontier model for the full matrix; for generality, the headline benchmark only (1 run) on one other
+  closed family and one open-weight family (open weights keep the result reproducible after API models retire).
+  CORTEX's tools are an MCP server, so the same tools plug into other vendors' agent CLIs; add one model-agnostic
+  harness to separate harness effects from memory effects.
+- **Judging**: one fixed judge for all arms; a human-labelled sample (~200 items) to report judge accuracy;
+  deterministic and judge-free metrics wherever possible.
+- **Release**: harness, prompts, judge prompts, public question sets, raw answers and grades for public sets, model IDs
+  and dates, cost logs.
+- **Budget** (API-equivalent, from measured ≈ $0.11/answer with caching, judge ≈ $0.01–0.02/answer): roughly
+  $1–2k for the full plan; judge-free retrieval metrics cost nothing and should be run on every dataset first.
+- **Venues**: arXiv preprint; NeurIPS Datasets & Benchmarks track (benchmark + protocol), or ACL/EMNLP, or TMLR.
+
 ## Threats to validity
 Small corpora (20–62 chats); private corpora; one model family as agent and judge; LLM judge error ≈ 22% on disputed
 items; run-to-run noise; tuning/test leakage (handled by relabelling analysed sets as development sets).
