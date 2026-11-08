@@ -40,7 +40,10 @@ Isolation rules learned the hard way (each one changed results when violated):
   verdict is derived by code (≥ 75% → correct, ≥ 34% → partial, contradiction → wrong). Score = mean of correct 1,
   partial 0.5, wrong 0.
 - Judge v2 (opt-in, `CORTEX_JUDGE_V2=1`): key facts only from the expected text; a contradiction counts only if the
-  judge quotes a sentence that really occurs in the answer. Introduced after an audit found ~22% wrong verdicts.
+  judge quotes a sentence that really occurs in the answer. Introduced after an audit found ~22% wrong verdicts;
+  **not adopted**: on 13 hand-labelled pairs v1 re-graded agreed 7/13, v2 5/13, and v1 disagreed with its own earlier
+  grades on 5/13 — judge randomness dominates. Final comparisons therefore add a stronger judge (Sonnet ×1) on every
+  answer, report agreement, and estimate each judge's accuracy on a random hand-labelled sample after the final runs.
 - Negative controls: "no-information" and "confident-wrong" answers graded with the same judge → false-pass rate.
 - Judge-free metrics: retrieval recall of the cited evidence lines (±3 strict, ±12 loose), any-hit rate, characters
   shown; these need no judge.
