@@ -69,7 +69,7 @@
   <header class="space-y-4">
     <div class="flex flex-wrap items-center gap-2 text-xs">
       <span class="badge badge-soft badge-primary">Living page</span>
-      <span class="opacity-70">Updated 2026-11-08 15:05 · paused by the user · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
+      <span class="opacity-70">Updated 2026-11-08 16:18 · resumed with decisions delegated (new features stay opt-in) · CORTEX v9 in development (branch v8) · overnight results are dev-set, keyword-mode exploratory unless marked · fresh test sets not yet run</span>
     </div>
     <h1 class="text-3xl sm:text-4xl font-bold leading-tight">Can a memory system beat an agent that just greps the chat history?</h1>
     <p class="text-base-content/80 max-w-3xl">The core conclusions from the literature review (334 works) and our own tests, the current CORTEX features and how
@@ -113,14 +113,14 @@
         <div class="stat-desc whitespace-normal">oldest fifth of the chat 9%, newest fifth 43%</div>
       </div></div>
       <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
-        <div class="stat-title whitespace-normal">Cited evidence per character, ranked vs grep</div>
-        <div class="stat-value text-3xl">1.4–4×</div>
-        <div class="stat-desc whitespace-normal">judge-free, equal character budget (not on every set: see LongMemEval below)</div>
+        <div class="stat-title whitespace-normal">Context needed to show what grep shows in 8,000 characters</div>
+        <div class="stat-value text-3xl">4,000 <span class="text-base font-normal opacity-70">chars</span></div>
+        <div class="stat-desc whitespace-normal">budget-fitted pack (#34, opt-in): pooled −0.001 [−0.017, +0.015] vs grep-ranked lines at 8k · dev · the shipped pack trails grep below 8k (#32); the old "1.4–4×" was against unranked grep output</div>
       </div></div>
       <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
-        <div class="stat-title whitespace-normal">CORTEX over grep at a 3-call budget</div>
-        <div class="stat-value text-3xl">+8.9</div>
-        <div class="stat-desc whitespace-normal">[+0.6, +17.5] · dev set · ~15 s vs ~38 s per answer</div>
+        <div class="stat-title whitespace-normal">CORTEX over grep on answers at a 3-call budget</div>
+        <div class="stat-value text-3xl">+12 / +13 <span class="text-base font-normal opacity-70">pts</span></div>
+        <div class="stat-desc whitespace-normal">D-shop +11.7 [+3.9, +19.2], D-hack +13.3 [+6.2, +20.7] · 2 runs each, memory-only, low-overlap dev questions · 1.7–1.8 vs 3.1–3.2 tool calls, 18 vs 47 s</div>
       </div></div>
       <div class="stats w-full overflow-hidden bg-base-200 border border-base-content/10"><div class="stat">
         <div class="stat-title whitespace-normal">Lost details recovered after compaction</div>
@@ -312,6 +312,10 @@
             <td>When the pack leaves budget unused, fill it with archive lines ranked the way grep ranks them (most question words), each with its pointer</td>
             <td>Brings grep's lexical strength inside the memory tool without displacing passages</td>
             <td><span class="badge badge-soft badge-success badge-sm">dev · decisive hybrid: kept</span> pooled +0.056 [+0.037, +0.078]; LongMemEval .605 → .799 (+0.194 [+0.134, +0.258]); no set regresses; beats more passages in the same budget (.622)</td></tr>
+          <tr id="f-fit"><td class="font-semibold">Budget-fitted pack <span class="badge badge-ghost badge-xs">v9 candidate · opt-in</span></td>
+            <td>Builds the pack for its character budget instead of truncating it: long top passages become windows on the matched words, grep-ranked lines follow them, the line allowance grows and shrinks with the budget</td>
+            <td>Without it CORTEX shows less than grep below 8,000 characters (2k: .128 vs .222 pooled); with it CORTEX ties grep at 2k, beats it at 4k (+0.031) and 12k (+0.102), and needs 4k to match grep at 8k</td>
+            <td><span class="badge badge-soft badge-success badge-sm">dev · kept by the rule</span> 2k +0.091 [+0.063, +0.121], 4k +0.058 [+0.036, +0.082] vs the unfitted pack; strict caveat on the literal set at 4k (−0.035)</td></tr>
           <tr id="f-dates"><td class="font-semibold">Dates on evidence <span class="badge badge-ghost badge-xs">v9</span></td>
             <td>Every evidence pointer carries its date</td>
             <td>Grep lines carry no dates, so "what is current?" needs extra reads</td>
@@ -559,6 +563,9 @@
           <tr><td>1</td><td>Dead-grep fix + <code>memory_grep</code> + explicit-path rules</td><td>agent behaviour: needs an answer run</td><td><span class="badge badge-soft badge-warning badge-sm">stage 2 pending</span></td></tr>
           <tr><td>15d</td><td>Leftover-budget grep strip — <b>decisive hybrid run</b> (pre-registered, 6 criteria)</td><td>pooled +0.056 [+0.037, +0.078]; LongMemEval +0.194 [+0.134, +0.258]; strict +0.044; no regressions; beats passage-fill control (.799 vs .622)</td><td><span class="badge badge-soft badge-success badge-sm">keep</span></td></tr>
           <tr><td>30</td><td>Event coverage in the strip (each named event's best line first)</td><td>±0.000; zero questions changed: the temporal gap to grep is line volume, not line choice</td><td><span class="badge badge-soft badge-error badge-sm">null</span></td></tr>
+          <tr><td>32</td><td>Context budget sweep (2k / 4k / 8k / 12k characters)</td><td>shipped pack below grep at 2k (−0.094) and 4k (−0.027); leads only from 8k; grep overtakes on LongMemEval at 12k (pack stops at ~8.5k)</td><td><span class="badge badge-soft badge-warning badge-sm">measured</span></td></tr>
+          <tr><td>33</td><td>Multi-event strip room (4k of lines after the top passages when ≥ 2 events)</td><td>pooled ±0.000; temporal .833 → .850 (grep .867) but pushes evidence out on literal questions</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
+          <tr><td>34</td><td>Budget-fitted pack</td><td>2k +0.091, 4k +0.058, 12k +0.005 pooled; ties or beats grep at every budget; grep@8k matched at 4k</td><td><span class="badge badge-soft badge-success badge-sm">kept · opt-in</span></td></tr>
           <tr><td>29</td><td>Per-event strip (each decomposed event gets its own lines)</td><td>+0.002 [+0.000, +0.005]; the gain is one question of 11 where it fires</td><td><span class="badge badge-soft badge-warning badge-sm">keep by letter only</span></td></tr>
           <tr><td>28</td><td>Chat-topic keys as a boost (vs placebo)</td><td>+0.004 [−0.001, +0.010]; nothing on the low-overlap target sets; vs placebo +0.004 [−0.000, +0.009]</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive</span></td></tr>
           <tr><td>27</td><td>Mixed strip line cut (best 3 lines up to 600 chars)</td><td>strict +0.047 on LongMemEval, primary −0.003; ties grep on LongMemEval under both metrics</td><td><span class="badge badge-soft badge-warning badge-sm">inconclusive (trade-off)</span></td></tr>
