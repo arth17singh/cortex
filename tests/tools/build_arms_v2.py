@@ -109,6 +109,44 @@ def arm_cortex(dst, project, skill, title, env):
         'env': dict(env, CLAUDE_PROJECT_DIR=str(dst))}}}, indent=1))
 
 
+BUDGET_HOOK = REPO / 'tests' / 'tools' / 'tool_budget_hook.py'
+ISO_NOTE = {'none': '', 'cortex': '\n## In this test\nOnly the memory tools are available here (no shell, no file reading): use memory_search with '
+                      'alternatives and memory_open. If the budget runs out, answer from what you found.\n',
+            'grep': '\n## In this test\nOnly the shell tools grep, head, tail, sed -n, cat, wc, ls, find over chats/ are '
+                    'available. If the budget runs out, answer from what you found.\n'}
+
+
+def memory_only(project, dst):
+    """The project's memory and instructions, without its code (round 3 isolates the path to history)."""
+    dst.mkdir(parents=True)
+    shutil.copytree(Path(project) / 'memory', dst / 'memory', symlinks=True)
+    for name in ('CLAUDE.md', '.claude'):
+        src = Path(project) / name
+        if src.is_dir():
+            shutil.copytree(src, dst / name, ignore=shutil.ignore_patterns('settings.json', 'settings.local.json'))
+        elif src.exists():
+            shutil.copy(src, dst / name)
+
+
+def add_budget(dst, n, kind):
+    """Register the budget hook (first, so it counts every call) and the isolation note."""
+    sp = dst / '.claude' / 'settings.json'
+    s = json.loads(sp.read_text())
+    if n:
+        hook = {'matcher': '*', 'hooks': [{'type': 'command', 'timeout': 5, 'command': f'python3 {BUDGET_HOOK}'}]}
+        s.setdefault('hooks', {}).setdefault('PreToolUse', []).insert(0, hook)
+        s.setdefault('env', {})['CORTEX_TOOL_BUDGET'] = str(n)
+    if kind == 'cortex':
+        s['permissions']['allow'] = TOOLS
+    sp.write_text(json.dumps(s, indent=1))
+    if kind == 'cortex' and (dst / '.mcp.json').exists():
+        m = json.loads((dst / '.mcp.json').read_text())
+        m['mcpServers']['cortex']['env'].update({k: v for k, v in s.get('env', {}).items() if k != 'CORTEX_TOOL_BUDGET'})
+        (dst / '.mcp.json').write_text(json.dumps(m, indent=1))
+    md = dst / 'CLAUDE.md'
+    md.write_text(md.read_text(encoding='utf-8').rstrip() + '\n' + ISO_NOTE[kind], encoding='utf-8')
+
+
 def arm_v5(dst, v5_project):
     shutil.copytree(v5_project, dst, symlinks=True)
     idx = dst / 'memory' / 'INDEX.md'
@@ -129,6 +167,8 @@ def main():
     ap.add_argument('--only')
     ap.add_argument('--code-date')
     ap.add_argument('--no-code', action='store_true')
+    ap.add_argument('--iso', action='store_true', help='round 3: memory only (no code), one path to history per arm')
+    ap.add_argument('--budget', type=int, default=0, help='hard tool-call budget per question (PreToolUse hook)')
     a = ap.parse_args()
     root = Path(a.arms).resolve()
     if REPO in [root, *root.parents]:
@@ -141,7 +181,13 @@ def main():
     base.mkdir(exist_ok=True)
     title = f'{a.corpus} (test project)'
     only = set((a.only or 'none,grep,cortex-kw,cortex-emb,cortex-hybrid,v5').split(','))
-    base_env = {'CORTEX_NO_STALENESS': '1'} if a.no_code else {}
+    base_env = {'CORTEX_NO_STALENESS': '1'} if (a.no_code or a.iso) else {}
+    if a.iso:                                   # build every arm from a memory-only copy of the project
+        mo = root / f'_memonly-{a.corpus}'
+        if mo.exists():
+            shutil.rmtree(mo)
+        memory_only(a.project, mo)
+        a.project, a.v5_project = str(mo), None
     plan = {
         'none': lambda d: arm_none(d, a.project, title),
         'grep': lambda d: arm_grep(d, a.project, a.notes, title),
@@ -154,10 +200,12 @@ def main():
     for name, build in plan.items():
         if name not in only:
             continue
-        d = base / name
+        d = base / (name + ('-iso' if a.iso else '') + (f'-b{a.budget}' if a.budget else ''))
         if d.exists():
             shutil.rmtree(d)
         build(d)
+        if a.iso or a.budget:
+            add_budget(d, a.budget, 'cortex' if name.startswith('cortex') else 'grep' if name == 'grep' else 'none')
         if a.code_date:
             stamp_code(d, a.code_date)
         n = sum(1 for p in d.rglob('*') if p.is_file())
