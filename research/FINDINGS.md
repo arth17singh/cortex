@@ -24,3 +24,11 @@ Methodological findings (useful to others):
   contradictions or invent criteria. Requiring a verbatim contradicting quote fixes a class of them. (audit)
 - Eval-harness artefacts changed results several times (primer leak, self-test replacing answers, staleness flags from
   copied file dates, deferred tool schemas, transcript path in compaction summaries). See PROTOCOL.md.
+
+## Candidates from 2026-11-08 (development sets only; not findings until confirmed on fresh data)
+- **Grep-ranked lines in unused budget** ("leftover strip"): pre-registered decision rule passed in hybrid mode on the 325 dev questions (pooled evidence seen +0.056 [+0.037, +0.078]; LongMemEval-S dev .605 -> .799; beats spending the same budget on more passages). Needs LongMemEval test400 + an agentic answer run.
+- **Lower dense fusion weight** (W_HI 2): +0.012 [+0.005, +0.021] on top of the strip, no set regressing (dev).
+- **Against grep at equal budget** (dev): CORTEX's pooled lead comes from low-overlap sets built so grep is near zero; on LongMemEval the best configuration ties grep on the primary metric and, with a mixed line cut, on the strict metric; grep still leads on temporal multi-event questions.
+- **Methodological (dev compactions, not a tuned system result):** substring "kept by the summary" tests over-credit summaries (12.9% false keeps vs 1.4% false drops against two-judge gold, judges agreeing on 78.5%); with gold labels compaction pins recover .444 of needed-and-lost details vs .189 for random order.
+- **Fusion cost (heuristic):** fusing an extra ranked list at full weight displaced evidence in keyword mode (placebo lists -0.052 / -0.054) but barely in hybrid mode (-0.001); separate, budgeted slots were the only additions that helped.
+
