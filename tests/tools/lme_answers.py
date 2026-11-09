@@ -22,6 +22,7 @@ REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / 'tests' / 'eval-data' / 'public' / 'longmemeval'
 DEV = DATA / 'questions-dev100.json'
 BEST = ['CORTEX_STRIP=fill', 'CORTEX_STRIP_DEDUPE=1', 'CORTEX_STRIP_REFILL=1', 'CORTEX_EMBED_W_HI=2', 'CORTEX_STRIP_CHARS=3000']
+COMPACT = BEST + ['CORTEX_PACK_FIT=1', 'CORTEX_PACK_BUDGET=4000']   # #35: budget-fitted pack cut at 4,000
 SCORE = {'correct': 1.0, 'partial': 0.5}
 
 
@@ -37,7 +38,7 @@ def label(variant, budget):
 def arm_dir(root, qid, variant, budget):
     b = f'-b{budget}' if budget else ''
     return root / qid / 'lme' / {'grep': f'grep-iso{b}', 'bundle': f'cortex-hybrid-iso{b}',
-                                 'best': f'cortex-hybrid-iso{b}-best'}[variant]
+                                 'best': f'cortex-hybrid-iso{b}-best', 'compact': f'cortex-hybrid-iso{b}-compact'}[variant]
 
 
 def build(qid, root, budget):
@@ -57,6 +58,19 @@ def build(qid, root, budget):
 
 
 BASE_DISALLOW = 'Edit,Write,MultiEdit,NotebookEdit,WebSearch,WebFetch,Agent,Task'
+
+
+def build_compact(qid, root, budget):
+    mark = root / qid / f'.built-b{budget}-compact'
+    if mark.exists():
+        return qid, 0, ''
+    r = subprocess.run([sys.executable, str(REPO / 'tests' / 'tools' / 'build_arms_v2.py'), str(root / qid), '--corpus', 'lme',
+                        '--project', str(DATA / 'projects' / qid), '--iso'] + (['--budget', str(budget)] if budget else [])
+                       + ['--only', 'cortex-hybrid', '--suffix=-compact'] + sum((['--extra-env', kv] for kv in COMPACT), []),
+                       capture_output=True, text=True)
+    if not r.returncode:
+        mark.write_text('ok\n')
+    return qid, r.returncode, (r.stdout + r.stderr)[-600:]
 
 
 def run(job):
@@ -144,7 +158,7 @@ def analyze(out, variants, budget, ids, root):
                           'cost_usd': round(sum(x['cost_usd'] or 0 for x in xs) / len(xs), 4)}
     clean = [q for q in done if not any(rows[q][v]['leak_calls'] for v in variants)]
     for key, qset in (('pairs', done), ('pairs_without_leak_questions', clean if len(clean) < len(done) else [])):
-        for a_, b_ in (('best', 'bundle'), ('best', 'grep'), ('bundle', 'grep')):
+        for a_, b_ in (('best', 'bundle'), ('best', 'grep'), ('bundle', 'grep'), ('compact', 'best'), ('compact', 'grep')):
             if qset and a_ in variants and b_ in variants:
                 d = [rows[q][a_]['score'] - rows[q][b_]['score'] for q in qset]
                 est, lo, hi = boot(d)
@@ -209,7 +223,13 @@ def main():
             for qid, rc, tail in ex.map(lambda q: build(q['id'], root, a.budget), chunk):
                 if rc:
                     print('BUILD FAILED', qid, tail.replace('\n', ' | '), flush=True)
-        ok = [q for q in chunk if (root / q['id'] / f'.built-b{a.budget}').exists()]
+        if 'compact' in variants:
+            with ThreadPoolExecutor(a.workers) as ex:
+                for qid, rc, tail in ex.map(lambda q: build_compact(q['id'], root, a.budget), chunk):
+                    if rc:
+                        print('BUILD FAILED (compact)', qid, tail.replace('\n', ' | '), flush=True)
+        ok = [q for q in chunk if (root / q['id'] / f'.built-b{a.budget}').exists()
+              and ('compact' not in variants or (root / q['id'] / f'.built-b{a.budget}-compact').exists())]
         built += ok
         if a.build_only:
             continue

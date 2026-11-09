@@ -145,7 +145,12 @@ def call(name, args):
             return 'memory_search needs a question.', True
         p = S.search(root, str(args.get('question') or ''), [str(x) for x in (args.get('alternatives') or [])][:3],
                      int(args.get('max_items') or 8))
-        return S.render(p), False
+        out = S.render(p)
+        if os.environ.get('CORTEX_PACK_FIT') == '1':       # #34/#35: the fitted pack is composed for its budget;
+            b = int(os.environ.get('CORTEX_PACK_BUDGET', '8000'))   # cut there, at a line end (opt-in)
+            if len(out) > b:
+                out = out[:out.rfind('\n', 0, b)] if '\n' in out[:b] else out[:b]
+        return out, False
     if name == 'memory_open':
         if sw == 'read-off':
             return 'Memory reading is off for this project.', False
