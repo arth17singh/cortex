@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""#60 reading, exactly as pre-registered (ledger 2026-11-09 12:52 CST): default promotion of the candidate profile.
+"""#60 reading, exactly as pre-registered (ledger 2026-11-09 12:52 CST; arms amended before any run, 15:10 CST):
+default promotion of the candidate profile, CORTEX alone (no shell or file tools).
 
 usage: p60_reading.py [--judge v1|v2] [--json OUT] [--selftest]
 
-G+C-default (variant gc-kw: grep + keyword-only CORTEX as shipped) vs G+C-cand (variant gc-cand), protocol #47, two
+C-default (variant kw: keyword-only CORTEX as shipped) vs C-cand (variant cand), CORTEX alone, protocol #47, two
 new runs per arm (p60a, p60b), D-shop, D-hack, LongMemEval dev, free and 24k. Per question and arm: the mean of its
-runs. Before any score: a treatment check on every arm folder's settings (gc-kw: no CORTEX_EMBED, no profile; gc-cand:
-CORTEX_PROFILE=candidate) and completeness (>= 97% of the questions graded in every arm-run-condition).
+runs. Before any score: a treatment check on every arm folder's settings (kw: no CORTEX_EMBED, no profile; cand:
+CORTEX_PROFILE=candidate), no shell or file tool call in any answer, and completeness (>= 97% graded per arm-run-condition).
 Rule (primary judge, paired bootstrap 4,000, seed 0, pooled over the three sets per condition): promote if
  (a) cand - default >= 0 on the pooled point estimate in both conditions;
  (b) no set and no category with >= 8 questions has an upper bound < 0 in either condition (D-shop and D-hack pooled by
      category name; LongMemEval categories on their own);
  (c) not (pooled lower bound <= 0 in both conditions and pooled tool-character lower bound > 0 in either).
---selftest exercises the code on #49 data with stand-ins (grep as "default", G+C-cand runs 1-2 as "cand"): not a reading.
+--selftest exercises the code on #49 data with stand-ins (grep as "default", C-cand run 1 as "cand"): not a reading.
 """
 import argparse, json, sys
 from collections import defaultdict
@@ -27,7 +28,8 @@ from tool_density import questions  # noqa: E402
 SETS = ['D-shop', 'D-hack', 'LME-dev']
 EXPECTED = {'D-shop': 90, 'D-hack': 81, 'LME-dev': 91}
 RUNS = ['p60a', 'p60b']
-VARIANTS = {'default': 'gc-kw', 'cand': 'gc-cand'}
+VARIANTS = {'default': 'kw', 'cand': 'cand'}
+NATIVE = ('Bash', 'Read', 'Grep', 'Glob')                  # must never appear: the arms are CORTEX alone
 KEYS = ('v1', 'v2', 'chars', 'processed', 'calls')
 
 
@@ -40,9 +42,9 @@ def folder(run, s, v, cond):
 def arm_dirs(run, s, v, cond):
     """The built arm folders of one run (for the treatment check)."""
     if s in P.CORPUS:
-        return [Path.home() / 'Developer' / f'cortex-arms-{run}' / P.CORPUS[s] / f'grep-cortex-iso-{v}-{cond}']
+        return [Path.home() / 'Developer' / f'cortex-arms-{run}' / P.CORPUS[s] / f'cortex-hybrid-iso-{v}-{cond}']
     root = Path.home() / 'Developer' / f'cortex-arms-{run}-lme' / 'arms'
-    return sorted(root.glob(f'*/lme/grep-cortex-iso-{v}-{cond}')) if root.is_dir() else []
+    return sorted(root.glob(f'*/lme/cortex-hybrid-iso-{v}-{cond}')) if root.is_dir() else []
 
 
 def treatment_ok(run, s, v, cond):
@@ -54,11 +56,21 @@ def treatment_ok(run, s, v, cond):
         except (OSError, ValueError):
             bad.append(d.name)
             continue
-        if v == 'gc-kw' and ('CORTEX_EMBED' in env or 'CORTEX_PROFILE' in env):
+        if v == 'kw' and ('CORTEX_EMBED' in env or 'CORTEX_PROFILE' in env):
             bad.append(d.name)
-        if v == 'gc-cand' and env.get('CORTEX_PROFILE') != 'candidate':
+        if v == 'cand' and env.get('CORTEX_PROFILE') != 'candidate':
             bad.append(d.name)
     return n > 0 and not bad, n, bad
+
+
+def native_calls(d):
+    """Shell/file tool calls in an answer folder's streams (must be 0: the arms are CORTEX alone)."""
+    n = 0
+    for st in d.glob('*.stream.jsonl') if d.is_dir() else []:
+        for line in open(st, encoding='utf-8', errors='replace'):
+            if '"tool_use"' in line:
+                n += sum(line.count(f'"name":"{x}"') + line.count(f'"name": "{x}"') for x in NATIVE)
+    return n
 
 
 def mean_runs(rows):
@@ -81,8 +93,7 @@ def load(selftest):
             for arm, v in VARIANTS.items():
                 if selftest:
                     one = {'free': ['free'], 'cap24000': ['cap24000']}
-                    rows = ([P.arm(P.dirs_for(s, 'grep', cond, one))] if arm == 'default' else
-                            [P.arm(P.dirs_for(s, 'gc-cand', cond, one)), P.arm(P.dirs_for(s, 'gc-cand-sf', cond, {'free': ['p54'], 'cap24000': ['p54']}))])
+                    rows = [P.arm(P.dirs_for(s, 'grep' if arm == 'default' else 'cand', cond, one))]
                 else:
                     rows = [P.arm([folder(r, s, v, cond)]) for r in RUNS]
                 D[(s, cond, arm)] = mean_runs([r for r in rows if r])
@@ -121,6 +132,9 @@ def main():
                         if not ok:
                             problems.append(f'treatment {run} {s} {v} {cond}: {n} arm folders, wrong settings in {bad[:3]}')
                         g = P.grades(folder(run, s, v, cond), 'grades.json')
+                        nat = native_calls(folder(run, s, v, cond))
+                        if nat:
+                            problems.append(f'shell/file tools used {run} {s} {v} {cond}: {nat} calls')
                         if len(g) < 0.97 * EXPECTED[s]:
                             problems.append(f'incomplete {run} {s} {v} {cond}: {len(g)} of {EXPECTED[s]} graded')
         res['checks'] = problems

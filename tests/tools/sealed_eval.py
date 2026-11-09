@@ -29,7 +29,8 @@ TEST = LA.DATA / 'questions-test400.json'
 MAX_LOOKS = 5
 EXTRA_PROFILES = {'candidate': ['CORTEX_PROFILE=candidate']}     # profile arms (cortex_lib.PROFILES)
 # protocol #47 arms (--p47): name -> (builder arm, extra env, native shell/file tools kept)
-P47 = {'gc-kw': ('grep-cortex', ['--embed-model=none'], True),     # #60: grep + keyword-only CORTEX (the shipped default)
+P47 = {'kw': ('cortex-hybrid', ['--embed-model=none'], False),      # #60 (amended): CORTEX alone, keyword-only (the shipped default)
+       'gc-kw': ('grep-cortex', ['--embed-model=none'], True),     # #60 as first registered: grep + keyword-only CORTEX
        'grep': ('grep', [], True), 'gc': ('grep-cortex', [], True), 'gc-cand': ('grep-cortex', ['CORTEX_PROFILE=candidate'], True),
        'bundle': ('cortex-hybrid', [], False), 'cand': ('cortex-hybrid', ['CORTEX_PROFILE=candidate'], False),
        # cand2 = candidate + the free context components C3 (duplicate folding), C4 (bounded open), C8 (lean surface)
