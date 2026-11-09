@@ -8,6 +8,9 @@ PreToolUse (Edit|Write|MultiEdit|Bash|Read|Grep|Glob):
   session-log exchange headings, by rewriting the tool input on the way in (`updatedInput`);
 - appends `--session <id> --line <n>` to cortex_write.py calls, so provenance is never typed by hand;
 - denies shell writes to script-owned files, and every memory access while CORTEX is off.
+- opt-in `CORTEX_SEARCH_FIRST=1` (2026-11-09, #54): denies reading the chat archive with Bash/Read/Grep/Glob until
+  memory_search has run once in the session (on low-overlap questions, agents that grep the archive first miss the
+  evidence that ranked search finds; see research/EXPERIMENTS.md #54).
 PostToolUse (Edit|Write|MultiEdit): lints the write that just happened (a session log over 300 lines, a
 `Rejected:` bullet with no matching record) and tells Claude exactly what to run. The turn continues.
 
@@ -28,6 +31,31 @@ NOT_TOPIC = {'sessions', 'log', '_templates', 'team', '.backups'}
 SHELL_WRITE = re.compile(r'(>>?|\btee\b|\bsed\s+-i|\bcp\b|\bmv\b|\brm\b|\btruncate\b)[^|;&]*memory/'
                          r'(records\.jsonl|entities\.md|aliases\.json|sessions/README\.md|DECISIONS\.md|chats/|\.cache/|[^/\s]+/_index\.md|'
                          r'[^/\s]+/[^/\s]+\.records\.md)')
+
+
+SEARCH_FIRST = os.environ.get('CORTEX_SEARCH_FIRST') == '1'
+ARCHIVE_CMD = re.compile(r'memory/chats|(^|[\s;&|(\'"=])chats(/|[\s;&|)\'"]|$)')
+SEARCH_FIRST_MSG = ('CORTEX: search memory before reading the chat archive: call memory_search with the question and 1-3 '
+                    'alternatives first; then grep or read the chats to verify specifics.')
+
+
+def touches_archive(tool, inp, rel):
+    """True if this call reads the chat archive (memory/chats)."""
+    if tool == 'Bash':
+        return bool(ARCHIVE_CMD.search(inp.get('command', '')))
+    if tool in ('Read', 'Grep', 'Glob'):
+        where = ' '.join(str(inp.get(k) or '') for k in ('file_path', 'path', 'pattern', 'glob'))
+        return bool((rel or '').startswith('memory/chats') or ARCHIVE_CMD.search(where))
+    return False
+
+
+def searched(transcript):
+    """True if memory_search was called earlier in this session (or the transcript cannot be read: never block)."""
+    try:
+        with open(transcript, encoding='utf-8', errors='replace') as f:
+            return any('"mcp__cortex__memory_search"' in line and 'tool_use' in line for line in f)
+    except (OSError, TypeError):
+        return True
 
 
 def count_lines(p):
@@ -105,6 +133,11 @@ def pre(data, root, switch):
             inp['session'], inp['line'] = data.get('session_id'), n
             return rewrite(inp)
         return None
+
+    if SEARCH_FIRST and switch != 'off' and tool in ('Bash', 'Read', 'Grep', 'Glob'):
+        p0 = inp.get('file_path') or inp.get('path') or ''
+        if touches_archive(tool, inp, rel_memory(root, p0) if p0 else None) and not searched(data.get('transcript_path')):
+            return deny(SEARCH_FIRST_MSG)
 
     if tool == 'Bash':
         cmd = inp.get('command', '')

@@ -222,5 +222,25 @@ class GradeStripRecall(unittest.TestCase):
         self.assertEqual(G.strip_recall('No footer here.'), 'No footer here.')
         self.assertEqual(G.strip_recall(None), '')
 
+
+class SearchFirstGate(unittest.TestCase):
+    """#54: the opt-in gate recognises archive reads and earlier memory_search calls."""
+    def test_touches_archive_and_searched(self):
+        import cortex_guard as GD
+        self.assertTrue(GD.touches_archive('Bash', {'command': "grep -rniE 'a|b' memory/chats/ | cut -c1-300"}, None))
+        self.assertTrue(GD.touches_archive('Bash', {'command': 'cd chats; grep -n x d4054f40.txt'}, None))
+        self.assertTrue(GD.touches_archive('Grep', {'pattern': 'x', 'path': 'memory/chats'}, None))
+        self.assertTrue(GD.touches_archive('Read', {'file_path': '/p/memory/chats/ab.txt'}, 'memory/chats/ab.txt'))
+        self.assertFalse(GD.touches_archive('Bash', {'command': 'ls src/'}, None))
+        self.assertFalse(GD.touches_archive('Read', {'file_path': '/p/src/main.py'}, None))
+        with tempfile.TemporaryDirectory() as d:
+            tr = Path(d) / 't.jsonl'
+            tr.write_text('{"type":"user","message":{"content":"q"}}\n')
+            self.assertFalse(GD.searched(str(tr)))
+            with open(tr, 'a') as f:
+                f.write('{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__cortex__memory_search"}]}}\n')
+            self.assertTrue(GD.searched(str(tr)))
+        self.assertTrue(GD.searched(None))          # unreadable transcript: never block
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
