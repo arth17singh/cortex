@@ -541,7 +541,7 @@ def work_page(d, N):
     kpis = ''.join([
         K.kpi('Commits on v8 since the last reports', str(len(git)), f'{git[0][1]} → {git[-1][1]} CST' if git else ''),
         K.kpi('Ledger entries in the window', str(len(L)), f'{prereg} open with a pre-registration'),
-        K.kpi('Answers graded, protocol #47 (#49/#50)', f'{graded:,}', 'D-shop, D-hack, LongMemEval dev; free + 24k cap'),
+        K.kpi('Answers graded under protocol #47', f'{graded:,}', 'G, C, G+C (#49); C2, G+C2 (#50, void as a bundle test); G+C run 2 (#54 arm, gate inert); 3 sets, free + 24k'),
         K.kpi('Questions per arm, 3-call runs (#37/#38)', str(ae_n), 'D-shop 90 + D-hack 81'),
         K.kpi('Referee runs shown', str(sum(1 for v in d['ref'].values() if v)), 'judge-free, dev questions'),
         K.kpi('New references', str(len(refs)), 'research/references.bib'),
