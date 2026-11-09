@@ -115,8 +115,8 @@ def stream_tokens(stream):
     return (min(ctx), max(ctx), sum(ctx), cost) if ctx else (None, None, None, cost)
 
 
-def per_question(out, lab, armroot, qids, variant, budget, p47=False):
-    gp = out / lab / 'grades.json'
+def per_question(out, lab, armroot, qids, variant, budget, p47=False, grades='grades.json'):
+    gp = out / lab / grades
     g = json.load(open(gp)) if gp.exists() else {}
     g = {x['id']: x for x in g} if isinstance(g, list) else g
     rows = {}
@@ -138,10 +138,10 @@ def mean(xs):
     return round(sum(xs) / len(xs), 4) if xs else None
 
 
-def totals(out, armroot, qs, variants, budget, p47=False):
+def totals(out, armroot, qs, variants, budget, p47=False, grades='grades.json'):
     qtype = {q['id']: q.get('category') or q.get('question_type') or 'other' for q in qs}
     lab = (lambda v: f'{v}-{cond(budget)}') if p47 else (lambda v: LA.label(v, budget))
-    R = {v: per_question(out, lab(v), armroot, [q['id'] for q in qs], v, budget, p47) for v in variants}
+    R = {v: per_question(out, lab(v), armroot, [q['id'] for q in qs], v, budget, p47, grades) for v in variants}
     res = {'n_questions': len(qs), 'arms': {}, 'pairs': {}, 'by_type': {}}
     for v, rows in R.items():
         vals = list(rows.values())
@@ -181,6 +181,8 @@ def main():
     ap.add_argument('--budgets', help='--p47 only: several caps in one look, e.g. 0,24000 (one invocation = one look)')
     ap.add_argument('--arms-root', help='lme-dev only: arms folder outside the repo (default ~/Developer/cortex-arms-p47-lme/arms)')
     ap.add_argument('--strip-recall', action='store_true', help='grade without the CORTEX recall line (CORTEX_JUDGE_STRIP_RECALL=1)')
+    ap.add_argument('--report-grades', choices=('grades.json', 'grades-v2.json'),
+                    help='report only: totals of a FINISHED run (same arguments) from these grades; runs and grades nothing, registers no look')
     a = ap.parse_args()
     if a.set == 'lme-final100' and not a.final:
         sys.exit('final100 is reserved for the final claim: pass --final only for that run')
@@ -189,7 +191,8 @@ def main():
     looks_f = SEALED / 'looks.json'
     SEALED.mkdir(parents=True, exist_ok=True)
     looks = json.load(open(looks_f)) if looks_f.exists() else []
-    if a.set == 'lme-test300' and sum(1 for x in looks if x['set'] == 'lme-test300') >= MAX_LOOKS and not a.allow_extra_look:
+    if a.set == 'lme-test300' and sum(1 for x in looks if x['set'] == 'lme-test300') >= MAX_LOOKS and not a.allow_extra_look \
+            and not a.report_grades:
         sys.exit(f'{MAX_LOOKS} looks on test300 already used; a further look needs --allow-extra-look and a ledger entry')
     variants = a.variants.split(',')
     unknown = [v for v in variants if v not in P47] if a.p47 else \
@@ -202,6 +205,8 @@ def main():
     armroot = SEALED / 'arms' if sealed else Path.home() / 'Developer' / ('cortex-arms-p47-lme' if a.set == 'lme-dev' else 'cortex-sealed-smoke') / 'arms'   # arms live outside the repo
     if a.arms_root and not sealed:
         armroot = Path(a.arms_root).expanduser()
+    if a.report_grades:                                                        # report only: a finished run, totals only
+        return report_only(a, qs, variants, out, armroot)
     out.mkdir(parents=True, exist_ok=True)
     armroot.mkdir(parents=True, exist_ok=True)
     qfile = out / 'questions-dated.json'
@@ -258,6 +263,28 @@ def main():
     res = {'look': look, 'failures': dict(fails), 'stopped': stopped, 'built': len(ok),
            **totals(out, armroot, ok, variants, a.budget)}
     (out / 'summary.json').write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))                                           # totals only, nothing per question
+
+
+def report_only(a, qs, variants, out, armroot):
+    """Totals of a finished run from the chosen grades file: no question is run or graded and no look is registered."""
+    sp = out / 'summary.json'
+    if not sp.exists():
+        sys.exit(f'no finished run named {a.name} (its summary is written when the run ends): nothing reported')
+    prev = json.load(open(sp))
+    res = {'report_of': prev.get('look'), 'grades': a.report_grades, 'failures': prev.get('failures'), 'stopped': prev.get('stopped')}
+    if a.p47:
+        budgets = [int(x) for x in a.budgets.split(',')] if a.budgets else [a.budget]
+        ok = [q for q in qs if all((armroot / q['id'] / f'.built-{v}-{cond(b)}').exists() for v in variants for b in budgets)]
+        res['built'] = len(ok)
+        if a.budgets:
+            res['conditions'] = {cond(b): totals(out, armroot, ok, variants, b, p47=True, grades=a.report_grades) for b in budgets}
+        else:
+            res.update(totals(out, armroot, ok, variants, a.budget, p47=True, grades=a.report_grades))
+    else:
+        ok = [q for q in qs if (armroot / q['id'] / f'.built-b{a.budget}').exists()]
+        res['built'] = len(ok)
+        res.update(totals(out, armroot, ok, variants, a.budget, grades=a.report_grades))
     print(json.dumps(res, indent=1))                                           # totals only, nothing per question
 
 
