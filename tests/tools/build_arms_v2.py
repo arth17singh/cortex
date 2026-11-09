@@ -54,6 +54,8 @@ TOOLS = ['mcp__cortex__memory_search', 'mcp__cortex__memory_open', 'mcp__cortex_
          'mcp__cortex__memory_brief', 'mcp__cortex__memory_grep']
 
 
+COMPACTION_HOOKS = False   # set by --compaction-hooks (#62)
+
 def settings(path, hooks=None, allow=(), env=None):
     s = {'permissions': {'allow': READ_ONLY + list(allow)}}
     if hooks:
@@ -153,6 +155,9 @@ def arm_cortex(dst, project, skill, title, env):
     pre = ''.join(f'{k}={v} ' for k, v in env.items())
     py = f'{pre}python3 {skill}/scripts/'
     hooks = {'UserPromptSubmit': [{'hooks': [{'type': 'command', 'command': py + 'cortex_inject.py', 'timeout': 15}]}],
+             **({'SessionStart': [{'hooks': [{'type': 'command', 'command': py + 'cortex_hook.py', 'timeout': 20}]}],
+                 'PreCompact': [{'hooks': [{'type': 'command', 'command': py + 'cortex_hook.py', 'timeout': 10}]}]}
+                if COMPACTION_HOOKS else {}),   # #62: the shipped loss-aware compaction (hooks-v8.json), opt-in for arms
              'PreToolUse': [{'matcher': 'Edit|Write|MultiEdit|Bash|Read|Grep|Glob|mcp__cortex__memory_record|mcp__cortex__memory_search',
                              'hooks': [{'type': 'command', 'command': py + 'cortex_guard.py', 'timeout': 5}]}]}
     settings(dst, hooks, [f'Bash(python3 *{n}*)' for n in ('cortex_search.py', 'cortex_tools.py')] + TOOLS, env or None)
@@ -268,8 +273,11 @@ def main():
     ap.add_argument('--call-chars', type=int, default=0, help='#47: per-call output ceiling in chars, every tool alike')
     ap.add_argument('--call-ceil', type=int, default=0, help='#47: loose safety ceiling on attempted calls')
     ap.add_argument('--no-inject', action='store_true', help='#47: no UserPromptSubmit injection (it would escape the cap)')
+    ap.add_argument('--compaction-hooks', action='store_true', help='#62: add the shipped PreCompact + SessionStart hooks (cortex_hook.py)')
     ap.add_argument('--lean-rules', action='store_true', help='C8: the reading-profile rules file in CORTEX arms')
     a = ap.parse_args()
+    global COMPACTION_HOOKS
+    COMPACTION_HOOKS = a.compaction_hooks
     root = Path(a.arms).resolve()
     if REPO in [root, *root.parents]:
         sys.exit('arms must live outside the repo')
