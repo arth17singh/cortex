@@ -125,10 +125,12 @@ questions (+0.300) and knowledge updates (+0.200 on LongMemEval) favour CORTEX; 
 but a CORTEX agent takes fewer turns, so the model processes about 30,000 fewer tokens per question in free search
 (−30,127 [−37,813, −22,683]) and 19,213 fewer at the cap. CORTEX pays about 1,556 more first-turn tokens for its tool
 definitions and rules.</p></div>
-<div class="card"><h3>How firm it is</h3><p>The cap result for CORTEX alone is fragile: the second judge does not confirm
-it (+0.031 [−0.025, +0.088]), and leaving out the questions with run errors puts its lower bound at −0.002. Grep +
-CORTEX holds under that check (+0.052 [+0.008, +0.100]). The one run-to-run replicate moved by −0.006 [−0.041, +0.029]
-in free search and −0.002 [−0.040, +0.038] at the cap: small, but the same size as the margins at the cap.</p></div>
+<div class="card"><h3>How firm it is</h3><p>Firm in free search, fragile at the cap. Under the second judge neither arm
+is more accurate at the cap (CORTEX alone +0.031 [−0.025, +0.088]; grep + CORTEX +0.046 [0.000, +0.092], lower bound
+exactly zero), while both stay better in free search (+0.055 [+0.008, +0.105]; +0.067 [+0.021, +0.115]). Leaving out the
+questions with run errors puts CORTEX alone's cap lower bound at −0.002; grep + CORTEX holds (+0.052 [+0.008, +0.100]).
+The one run-to-run replicate moved by −0.006 [−0.041, +0.029] in free search and −0.002 [−0.040, +0.038] at the cap: small,
+but the same size as the margins at the cap.</p></div>
 <div class="card"><h3>What failed</h3><p>Two treatments never reached their arms (the #50 bundle, the #54 gate run): both
 are void, the gate is fixed and re-running as #55, and the builder now refuses missing flags. Adding grep to CORTEX
 changes nothing on average (−0.004 at the cap, +0.021 free): agents that grep first lose questions CORTEX alone answers
@@ -155,7 +157,8 @@ question.</li>
 + CORTEX).</li></ul></div>
 <div class="card"><h3>How to read them</h3><p>Pre-registered and applied mechanically, and still a development signal:
 one run per arm, development sets reused for every decision, margins at the cap the size of the one measured run-to-run
-shift, and a 24k result for CORTEX alone that the second judge does not confirm. "Beats grep" as a claim waits for the
+shift, and 24k results that the second judge does not confirm for either arm (CORTEX alone +0.031 [−0.025, +0.088], grep +
+CORTEX +0.046 [0.000, +0.092]); in free search both hold under both judges. "Beats grep" as a claim waits for the
 sealed sets: test300 looks for milestones, final100 for the final claim.</p></div>
 </div>"""
 WORKED = """
@@ -264,7 +267,8 @@ variation of the agent. One replicate exists by accident (the void #54 arm repea
 from the first run by −0.006 [−0.041, +0.029] (D-hack + LongMemEval dev). A shift of that size leaves the free reading of
 C − G intact but could move its 24k lower bound (+0.002) across zero.</li>
 <li><b>LLM judges.</b> A Haiku ×3 per-fact judge with majority vote is the primary metric, the v2 judge a check; judges
-disagree on disputed verdicts. The v2 judge does not confirm the 24k part of C − G (+0.031 [−0.025, +0.088]).
+disagree on disputed verdicts. The v2 judge does not confirm the 24k part of either reading (C − G +0.031 [−0.025,
++0.088]; G+C − G +0.046 [0.000, +0.092]).
 CORTEX's recall line reached the judge in 86-100% of CORTEX answers of #49 (one confirmed wrong verdict); the
 pre-registered grading stands and the sealed look strips that line in both arms.</li>
 <li><b>Treatments not delivered.</b> #50 (bundle) and #54 (b) (gate) ran without their treatment; their arms are
