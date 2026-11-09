@@ -64,9 +64,72 @@ BOTTOM = None
 VSGREP_LEAD = None
 VSGREP = None
 WORKED = None
-INTERACTIONS = None
-REFANS = None
-ARCH = None
-LIMITS = None
+INTERACTIONS = """
+<p class="lead">#38 split the best configuration of 2026-11-08 into its parts at the answer level (3-call budget, one run per
+new arm, D-shop 90 + D-hack 81). The parts do not add up, and the two low-overlap projects disagree.</p>
+<div class="grid g2">
+<div class="card"><h3>The leftover strip interacts with ranking</h3><p>Added to the keyword arm it is harmful on D-hack
+(−0.093 [−0.167, −0.025], primary judge; v2 −0.062, bound at 0). Added to the hybrid arm it is not resolved on D-hack
+(+0.012 [−0.043, +0.074]) and harmful on D-shop under the v2 judge only (−0.078 [−0.150, −0.006]). The interaction term
+is +0.105 [+0.012, +0.210] on D-hack (primary) and −0.117 [−0.222, −0.011] on D-shop (v2 only): with dense ranking in
+front, the grep-ranked lines stop hurting on one project and start hurting on the other.</p></div>
+<div class="card"><h3>Dense fusion trades categories</h3><p>On D-shop (primary judge) dense fusion helps current-state
+(+0.321 [0.000, +0.607], n=14) and vague-temporal questions (+0.350 [+0.100, +0.650], n=10) and hurts indirect-detail
+(−0.250 [−0.500, −0.042], n=12); on D-hack its overall effect has the opposite sign (−0.049 [−0.130, +0.031]). A
+configuration tuned on pooled numbers hides these trades; the per-category tables are kept for that reason.</p></div>
+</div>"""
+REFANS = """
+<div class="grid g2">
+<div class="card"><h3>The referee and the answers disagree on the strip</h3><p>The judge-free referee kept the leftover
+strip decisively (#15d: evidence seen +0.056 [+0.037, +0.078] pooled, LongMemEval dev .605 → .799, every pre-registered
+criterion met). At the answer level the same strip is the only part of the best configuration with a measured harm
+(#38). The referee measures what one search call puts in front of the agent at 8,000 characters; an agent iterates, so a
+better first pack is worth less than its evidence gain suggests, and lines that look like evidence can end a search
+early.</p></div>
+<div class="card"><h3>Retrieval gains stop at a ceiling</h3><p>On LongMemEval dev the retrieval gain did not reach the
+answers (#31: grep .907, bundle .879, best .874 at a 3-call budget): grep agents find lexical evidence anyway, and an
+answer's score is a step function of the evidence text it has seen. Since #38 a referee KEEP is a <i>candidate</i>
+until an answer run confirms it, and new features stay opt-in until then.</p></div>
+</div>"""
+ARCH = """
+<div class="grid g2">
+<div class="card"><h3>Context, not calls, is the budget</h3><p>A call cap rewards tools that return the most text per
+call and punishes cheap precise probes: the "count-mode trap" seen under 3 calls is an artefact of that cap. Protocol #47
+budgets characters of tool output instead (free search and a 24,000-character cap, the same hook and marker in every
+arm). Measured on the recorded D-shop answers, CORTEX's outputs carry 1.2-1.4× the new cited evidence per character
+of plain grep's (#53).</p></div>
+<div class="card"><h3>Where the context goes</h3><p>Agents rarely re-read: 1-2.5% of tool characters repeat a line
+already received in the same question (#52), so session de-duplication is not the lever. The lever is the precision of
+each result: memory_search adds new evidence in 75-83% of its calls, memory_grep in only 16-29% (#53). CORTEX also pays a
+fixed price every turn: tool definitions and rules raise the first-turn context from 18.7k tokens (grep) to 20.3k
+(CORTEX) and 22.8k (grep + CORTEX); the lean reading surface (C8) cuts the tool definitions from 4,876 to 2,169
+characters.</p></div>
+<div class="card"><h3>A superset must also route</h3><p>Giving the agent grep and CORTEX together does not give it the
+better of the two. On D-shop the grep + CORTEX agent that greps the archive first scores .17-.46 on those questions
+where CORTEX alone scores .58-.78, and matches or beats CORTEX alone when it searches first (#54, exploratory; the gate
+that enforces one search before archive reads is pre-registered with its primary reading on other sets).</p></div>
+<div class="card"><h3>Evidence size bounds any cap</h3><p>The cited evidence of a D-shop question is 6,059 characters at
+the median and 25,583 at the 90th percentile; only 59% of questions fit their evidence in 8,000 characters. An 8,000 cap
+tests one truncated call, so development uses 24,000 and free search, and 8,000 is kept for the final claim.</p></div>
+</div>"""
+LIMITS = """
+<div class="card"><ul>
+<li><b>One run per arm.</b> The 95% intervals are paired bootstraps over questions; they do not include run-to-run
+variation of the agent, which earlier rounds showed is not small.</li>
+<li><b>LLM judges.</b> A Haiku ×3 per-fact judge with majority vote is the primary metric, the v2 judge a check; judges
+disagree on disputed verdicts, and CORTEX's recall line reached the judge in 86-100% of CORTEX answers of #49 (one
+confirmed wrong verdict). The pre-registered grading stands; future runs strip that line.</li>
+<li><b>Development sets reused.</b> D-shop, D-hack and LongMemEval dev have been used for every decision; adaptive reuse
+inflates apparent gains. Claims wait for the sealed test300 looks (at most five) and the final100 split.</li>
+<li><b>Set mix.</b> D-shop and D-hack questions were written to share few words with their evidence (grep is weak there
+by design); LongMemEval questions are lexical and synthetic (grep is strong). Pooled results depend on the mix, so
+every reading also checks each set.</li>
+<li><b>Earlier grep baselines were handicapped.</b> The round-3 grep arm lost a call to its narrow allowlist in 8-12
+questions per run; #37/#38 comparisons against it are descriptive only. Protocol #47's fair grep arm fixes this.</li>
+<li><b>Exploratory findings.</b> The first-tool pattern behind #54 was found post hoc on D-shop; its primary test uses
+only D-hack and LongMemEval dev.</li>
+<li><b>What a cap counts.</b> The context cap counts tool output only; instructions and tool definitions (about 2k tokens
+more for CORTEX) are reported as first-turn tokens, not capped.</li>
+</ul></div>"""
 RECS = None
 REF_STATUS = {}
