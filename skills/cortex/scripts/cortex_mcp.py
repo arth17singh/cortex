@@ -84,8 +84,13 @@ TOOLS = [
          'context': {'type': 'integer', 'description': 'Lines of context around each hit (default 8, max 40).'},
          'chat': {'type': 'string', 'description': 'Only this chat (its 8-character id), to read one chat closely.'},
          'count': {'type': 'boolean', 'description': ('Per-chat match counts with dates, then the top windows (same size as a '
-                                                       'normal call).' if os.environ.get('CORTEX_GREP') == 'v2' else
-                                                       'Only count matches per chat, with dates (a cheap overview).')}},
+                                                       'normal call).' if os.environ.get('CORTEX_GREP') in ('v2', 'v3') else
+                                                       'Only count matches per chat, with dates (a cheap overview).')},
+         **({'and': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Regexes a line must ALSO match (like grep A | grep B).'},
+             'not': {'type': 'string', 'description': 'Regex: drop lines that match it (like grep -v).'},
+             'lines': {'type': 'boolean', 'description': 'One clipped line per hit across all chats (like grep | cut | head) instead of windows.'},
+             'width': {'type': 'integer', 'description': 'Characters kept per line in the lines view (default 300).'}}
+            if os.environ.get('CORTEX_GREP') == 'v3' else {})},
          'required': ['pattern']}},
     {'name': 'memory_timeline',
      'description': ("One subject's full history in this project, old to new: every decision, rejection, change and fact "
@@ -184,8 +189,12 @@ def call(name, args):
             return 'memory_grep needs a pattern.', True
         import cortex_tools as T
         ctx = args.get('context')
+        extra = {}
+        if os.environ.get('CORTEX_GREP') == 'v3':                # C1: AND / NOT filters, lines view, line width
+            extra = {'and_': args.get('and'), 'not_': args.get('not'), 'lines_view': bool(args.get('lines')),
+                     'width': int(args.get('width') or 300)}
         return T.grep_archive(root, pat, max(0, min(40, int(ctx if ctx is not None else 8))), chat=args.get('chat'),
-                              count=bool(args.get('count'))), False
+                              count=bool(args.get('count')), **extra), False
     if name in ('memory_timeline', 'memory_brief'):
         if sw == 'read-off':
             return 'Memory reading is off for this project.', False
