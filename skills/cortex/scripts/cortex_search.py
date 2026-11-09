@@ -93,8 +93,9 @@ def ceil_out(text, ceil=None):
     ceil = OUT_CEIL if ceil is None else ceil
     if ceil <= 0 or len(text) <= ceil:
         return text
-    cut = text.rfind('\n', 0, ceil)
-    cut = cut if cut > ceil // 2 else ceil
+    room = max(1, ceil - 120)          # the marker must fit too: Claude Code saves text results over 50,000 chars to a file
+    cut = text.rfind('\n', 0, room)
+    cut = cut if cut > room // 2 else room
     return text[:cut] + f'\n[... {len(text) - cut} more characters not shown; open a narrower range]'
 
 

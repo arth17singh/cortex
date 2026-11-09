@@ -159,7 +159,7 @@ class Fixes20261108(unittest.TestCase):
         self.assertEqual(self.S.ceil_out(small, 1000), small)
         big = ('x' * 99 + '\n') * 100                      # 10,000 chars
         out = self.S.ceil_out(big, 1000)
-        self.assertLessEqual(len(out.split('\n[...')[0]), 1000)
+        self.assertLessEqual(len(out), 1000)                    # marker included: stays under the ceiling
         self.assertIn('more characters not shown', out)
 
     def test_strip_tag_modes(self):
