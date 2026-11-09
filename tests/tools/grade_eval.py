@@ -76,11 +76,11 @@ TASK_RULE = """- This is a TASK question: the user asked the assistant to do som
 def expected_text(q):
     """The ground truth shown to the judge: the expected answer, its key facts, and what a correct answer must not
     say or do (the v2 semantic question format), or just `expected` for older sets."""
-    out = q.get('expected') or ''
-    facts = [f for f in (q.get('expected_facts') or []) if f]
+    out = str(q.get('expected') or '')                  # LongMemEval answers and facts can be numbers
+    facts = [str(f) for f in (q.get('expected_facts') or []) if f not in (None, '')]
     if facts:
         out += '\nKey facts:\n' + '\n'.join('- ' + f for f in facts)
-    bad = [f for f in (q.get('must_not') or []) if f]
+    bad = [str(f) for f in (q.get('must_not') or []) if f]
     if bad:
         out += '\nA correct answer must NOT:\n' + '\n'.join('- ' + f for f in bad)
     return out
