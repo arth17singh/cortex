@@ -35,7 +35,9 @@ P47 = {'grep': ('grep', [], True), 'gc': ('grep-cortex', [], True), 'gc-cand': (
        'cand2': ('cortex-hybrid', ['CORTEX_PROFILE=candidate', 'CORTEX_GREP_DEDUPE=1', 'CORTEX_OPEN_CHARS=12000', 'CORTEX_TOOLS=lean'], False),
        'gc-cand2': ('grep-cortex', ['CORTEX_PROFILE=candidate', 'CORTEX_GREP_DEDUPE=1', 'CORTEX_OPEN_CHARS=12000', 'CORTEX_TOOLS=lean'], True),
        # #54 search-first gate: #49's G+C-cand + CORTEX_SEARCH_FIRST=1
-       'gc-cand-sf': ('grep-cortex', ['CORTEX_PROFILE=candidate', 'CORTEX_SEARCH_FIRST=1'], True)}
+       'gc-cand-sf': ('grep-cortex', ['CORTEX_PROFILE=candidate', 'CORTEX_SEARCH_FIRST=1'], True),
+       # #55: the same arm on the fixed gate (d64fa70); a new name keeps its results apart from the void #54 arm
+       'gc-cand-sf2': ('grep-cortex', ['CORTEX_PROFILE=candidate', 'CORTEX_SEARCH_FIRST=1'], True)}
 LEAN_VARIANTS = ('cand2', 'gc-cand2')
 P47_FLAGS = ['--fair-grep', '--call-chars', '29500', '--call-ceil', '12', '--no-inject']
 
