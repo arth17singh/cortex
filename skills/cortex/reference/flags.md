@@ -21,7 +21,7 @@ anything set explicitly still wins.
 | `CORTEX_DEDUPE=1` | Drop repeated passages in the pack | v8 behaviour |
 | `memory_grep` tool (always present) | Exact regex search of the whole archive with windows | #1; its cost under a 3-call cap is being measured (#38, #38b) |
 | `CORTEX_PIN_BUDGET=4000`, `CORTEX_STEER_BUDGET=3500` | Loss-aware compaction: PreCompact steer + SessionStart repair pins | pins recover .444 of needed-and-lost details (random .189) |
-| `CORTEX_OUT_CEIL=50000` | memory_open / memory_timeline output cut at 50,000 chars with a marker (above ~56k the client errors and the call is lost) | #41a: changes no output that worked (largest success 46k) |
+| `CORTEX_OUT_CEIL=50000` | memory_open / memory_timeline output cut below 50,000 chars with a marker (Claude Code moves larger text results to a file) | #41a: changes no output that worked (largest success 46k); the marker fits under the ceiling |
 
 ## Candidates (referee win, answer confirmation pending)
 | Flag | What it does | Evidence |
@@ -34,6 +34,12 @@ anything set explicitly still wins.
 | `CORTEX_CHUNK_FIX=1` | Split long blocks shown in the right order, the right "next:" row | #46: non-inferior by the letter (+0.003) |
 | `CORTEX_PACK_FIT=1` + `CORTEX_PACK_BUDGET=<chars>` | Pack fitted to a smaller budget | #34 keep at 2k/4k; #35 answers: -11% context at the same accuracy |
 | `CORTEX_GREP=v2` | memory_grep count mode also returns windows; other matching chats listed | #40 replay: 37% of recorded count calls carry evidence, +6.8k chars per call |
+| `CORTEX_GREP=v3` | v2 + `and` / `not` filters, a lines view (one clipped line per hit, round-robin over chats) and `width` | C1: built 2026-11-09; to be tested as its own #47 arm |
+| `CORTEX_GREP_DEDUPE=1` | Repeated lines folded into the copy shown, with pointers to the others | C3 replay: evidence units per call 2.40 -> 2.67 (6 up, 0 down) at about the same size; in the #50 bundle |
+| `CORTEX_OPEN_CHARS=<chars>` | memory_open keeps the requested blocks first and cuts at a block boundary with an exact resume pointer | C4: in the #50 bundle (12,000) |
+| `CORTEX_TOOLS=lean` (+ arm `--lean-rules`) | Reading surface: three tools with short descriptions and instructions; reading-profile rules | C8: tool definitions 4,876 -> 2,169 chars; in the #50 bundle; a reading profile (no writing tools) |
+| `CORTEX_FUSE=cc` (`CORTEX_FUSE_ALPHA`, default 0.5) | Min-max convex combination of lexical and dense scores instead of RRF | C9: #51 referee pending |
+| `CORTEX_EMBED=nomic-embed-text` | Longer-window local embedder (all-minilm truncates at 256 word pieces) | C7: #51 referee pending (dev projects being embedded) |
 
 ## Off: null, negative or inconclusive (do not retry without a new mechanism)
 | Flag | Idea | Result |
