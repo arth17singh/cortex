@@ -210,5 +210,17 @@ class ConvexFusion(unittest.TestCase):
         self.assertEqual(S.minmax({'k': 3.0}), {'k': 1.0})
 
 
+
+class GradeStripRecall(unittest.TestCase):
+    def test_strip_recall_line(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent / 'tools'))
+        import grade_eval as G
+        a = 'You met Tom first.\n\n◈◈ recalled · chats · 2 sources · ~6 lines · 2023-05-28 · Tom met months ago'
+        self.assertEqual(G.strip_recall(a), 'You met Tom first.')
+        b = 'Answer.\n\n_◈ recalled · L1 · 6w · gist_\n◈ superseded record: x\nTail line kept'
+        self.assertEqual(G.strip_recall(b), 'Answer.\n\nTail line kept')
+        self.assertEqual(G.strip_recall('No footer here.'), 'No footer here.')
+        self.assertEqual(G.strip_recall(None), '')
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
