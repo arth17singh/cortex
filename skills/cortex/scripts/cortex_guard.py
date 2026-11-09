@@ -16,7 +16,7 @@ PostToolUse (Edit|Write|MultiEdit): lints the write that just happened (a sessio
 
 Silent and exit 0 outside CORTEX projects, inside nested CORTEX calls (CORTEX_NESTED), or on any error.
 """
-import json, os, re, sys
+import json, os, re, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -49,13 +49,36 @@ def touches_archive(tool, inp, rel):
     return False
 
 
-def searched(transcript):
-    """True if memory_search was called earlier in this session (or the transcript cannot be read: never block)."""
+GATE_DIR = Path(tempfile.gettempdir()) / 'cortex-gate'     # per-session markers: "memory_search has run"
+
+
+def _sid(data):
+    return re.sub(r'[^A-Za-z0-9_-]', '', str(data.get('session_id') or ''))[:80]
+
+
+def mark_searched(data):
+    """Record that this session called memory_search (the guard sees the call on PreToolUse)."""
+    sid = _sid(data)
+    if sid:
+        try:
+            GATE_DIR.mkdir(parents=True, exist_ok=True)
+            (GATE_DIR / sid).touch()
+        except OSError:
+            pass
+
+
+def searched(data):
+    """True if memory_search was called earlier in this session. Sources: the guard's own session marker (works when no
+    transcript is saved, e.g. claude -p --no-session-persistence: the #54 (b) failure, 2026-11-09), then the transcript.
+    Never blocks when there is neither a session id nor a readable transcript."""
+    sid = _sid(data)
+    if sid and (GATE_DIR / sid).exists():
+        return True
     try:
-        with open(transcript, encoding='utf-8', errors='replace') as f:
+        with open(data.get('transcript_path'), encoding='utf-8', errors='replace') as f:
             return any('"mcp__cortex__memory_search"' in line and 'tool_use' in line for line in f)
     except (OSError, TypeError):
-        return True
+        return not sid
 
 
 def count_lines(p):
@@ -128,6 +151,10 @@ def pre(data, root, switch):
     n = count_lines(data.get('transcript_path') or '')
     write_cmd = f'python3 {HERE / "cortex_write.py"} --type … --subject … --statement … --why …'
 
+    if tool == 'mcp__cortex__memory_search':                            # #54 gate: remember that this session searched
+        mark_searched(data)
+        return None
+
     if tool.endswith('memory_record') and tool.startswith('mcp__'):     # native tool: same provenance as the CLI
         if sid and not inp.get('session'):
             inp['session'], inp['line'] = data.get('session_id'), n
@@ -136,7 +163,7 @@ def pre(data, root, switch):
 
     if SEARCH_FIRST and switch != 'off' and tool in ('Bash', 'Read', 'Grep', 'Glob'):
         p0 = inp.get('file_path') or inp.get('path') or ''
-        if touches_archive(tool, inp, rel_memory(root, p0) if p0 else None) and not searched(data.get('transcript_path')):
+        if touches_archive(tool, inp, rel_memory(root, p0) if p0 else None) and not searched(data):
             return deny(SEARCH_FIRST_MSG)
 
     if tool == 'Bash':

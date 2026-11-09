@@ -24,7 +24,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|Bash|Read|Grep|Glob|mcp__cortex__memory_record",
+        "matcher": "Edit|Write|MultiEdit|Bash|Read|Grep|Glob|mcp__cortex__memory_record|mcp__cortex__memory_search",
         "hooks": [
           {
             "type": "command",

@@ -234,13 +234,19 @@ class SearchFirstGate(unittest.TestCase):
         self.assertFalse(GD.touches_archive('Bash', {'command': 'ls src/'}, None))
         self.assertFalse(GD.touches_archive('Read', {'file_path': '/p/src/main.py'}, None))
         with tempfile.TemporaryDirectory() as d:
+            GD.GATE_DIR = Path(d) / 'gate'
             tr = Path(d) / 't.jsonl'
             tr.write_text('{"type":"user","message":{"content":"q"}}\n')
-            self.assertFalse(GD.searched(str(tr)))
+            self.assertFalse(GD.searched({'session_id': 's1', 'transcript_path': str(tr)}))
             with open(tr, 'a') as f:
                 f.write('{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__cortex__memory_search"}]}}\n')
-            self.assertTrue(GD.searched(str(tr)))
-        self.assertTrue(GD.searched(None))          # unreadable transcript: never block
+            self.assertTrue(GD.searched({'session_id': 's1', 'transcript_path': str(tr)}))
+            # the harness case (claude -p --no-session-persistence): the transcript path does not exist
+            gone = {'session_id': 's2', 'transcript_path': str(Path(d) / 'missing.jsonl')}
+            self.assertFalse(GD.searched(gone))
+            GD.pre({'tool_name': 'mcp__cortex__memory_search', 'tool_input': {'question': 'q'}, **gone}, Path(d), 'on')
+            self.assertTrue(GD.searched(gone))      # the guard's own marker, written when memory_search was called
+            self.assertTrue(GD.searched({}))        # neither a session id nor a transcript: never block
 
 if __name__ == '__main__':
     unittest.main(verbosity=1)

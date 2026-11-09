@@ -153,7 +153,7 @@ def arm_cortex(dst, project, skill, title, env):
     pre = ''.join(f'{k}={v} ' for k, v in env.items())
     py = f'{pre}python3 {skill}/scripts/'
     hooks = {'UserPromptSubmit': [{'hooks': [{'type': 'command', 'command': py + 'cortex_inject.py', 'timeout': 15}]}],
-             'PreToolUse': [{'matcher': 'Edit|Write|MultiEdit|Bash|Read|Grep|Glob|mcp__cortex__memory_record',
+             'PreToolUse': [{'matcher': 'Edit|Write|MultiEdit|Bash|Read|Grep|Glob|mcp__cortex__memory_record|mcp__cortex__memory_search',
                              'hooks': [{'type': 'command', 'command': py + 'cortex_guard.py', 'timeout': 5}]}]}
     settings(dst, hooks, [f'Bash(python3 *{n}*)' for n in ('cortex_search.py', 'cortex_tools.py')] + TOOLS, env or None)
     (dst / '.mcp.json').write_text(json.dumps({'mcpServers': {'cortex': {
