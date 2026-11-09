@@ -27,12 +27,48 @@ SEALED = Path.home() / 'Developer' / 'cortex-sealed'
 TEST = LA.DATA / 'questions-test400.json'
 MAX_LOOKS = 5
 EXTRA_PROFILES = {'candidate': ['CORTEX_PROFILE=candidate']}     # profile arms (cortex_lib.PROFILES)
+# protocol #47 arms (--p47): name -> (builder arm, extra env, native shell/file tools kept)
+P47 = {'grep': ('grep', [], True), 'gc': ('grep-cortex', [], True), 'gc-cand': ('grep-cortex', ['CORTEX_PROFILE=candidate'], True),
+       'bundle': ('cortex-hybrid', [], False), 'cand': ('cortex-hybrid', ['CORTEX_PROFILE=candidate'], False)}
+P47_FLAGS = ['--fair-grep', '--call-chars', '29500', '--call-ceil', '12', '--no-inject']
 
 
 def arm_dir(root, qid, variant, budget):
     b = f'-b{budget}' if budget else ''
     name = {'grep': f'grep-iso{b}', 'bundle': f'cortex-hybrid-iso{b}'}.get(variant, f'cortex-hybrid-iso{b}-{variant}')
     return root / qid / 'lme' / name
+
+
+def cond(cap):
+    return 'free' if not cap else f'cap{cap}'
+
+
+def p47_dir(root, qid, v, cap):
+    arm = P47[v][0]
+    return root / qid / 'lme' / f'{arm}-iso-{v}-{cond(cap)}'
+
+
+def p47_build(qid, root, v, cap):
+    mark = root / qid / f'.built-{v}-{cond(cap)}'
+    if mark.exists():
+        return qid, 0, ''
+    arm, extra, _ = P47[v]
+    r = subprocess.run([sys.executable, str(HERE / 'build_arms_v2.py'), str(root / qid), '--corpus', 'lme',
+                        '--project', str(LA.DATA / 'projects' / qid), '--iso', '--only', arm, '--ctx-cap', str(cap),
+                        *P47_FLAGS, f'--suffix=-{v}-{cond(cap)}'] + sum((['--extra-env', kv] for kv in extra), []),
+                       capture_output=True, text=True)
+    if not r.returncode:
+        mark.write_text('ok\n')
+    return qid, r.returncode, (r.stdout + r.stderr)[-600:]
+
+
+def p47_run(job):
+    qid, lab, armdir, qfile, out, native = job
+    dis = LA.BASE_DISALLOW + ('' if native else ',Bash,Read,Grep,Glob')
+    r = subprocess.run([sys.executable, str(HERE / 'run_eval.py'), '--arm', str(armdir), '--name', lab, '--questions', str(qfile),
+                        '--ids', qid, '--out', str(out / lab), '--workers', '1', '--effort', 'medium', '--timeout', '300',
+                        '--disallow', dis], capture_output=True, text=True)
+    return qid, lab, r.returncode, (r.stdout + r.stderr)[-400:]
 
 
 def eligible(qs):
@@ -43,6 +79,8 @@ def eligible(qs):
 def split(name):
     if name == 'lme-dev-smoke':
         return LA.questions()[:3], LA.DEV
+    if name == 'lme-dev':
+        return LA.questions(), LA.DEV
     qs = sorted(eligible(json.load(open(TEST))), key=lambda q: hashlib.sha1(q['id'].encode()).hexdigest())
     return (qs[:300] if name == 'lme-test300' else qs[300:400]), TEST
 
@@ -67,7 +105,7 @@ def stream_tokens(stream):
     return (min(ctx), max(ctx), sum(ctx), cost) if ctx else (None, None, None, cost)
 
 
-def per_question(out, lab, armroot, qids, variant, budget):
+def per_question(out, lab, armroot, qids, variant, budget, p47=False):
     gp = out / lab / 'grades.json'
     g = json.load(open(gp)) if gp.exists() else {}
     g = {x['id']: x for x in g} if isinstance(g, list) else g
@@ -75,7 +113,8 @@ def per_question(out, lab, armroot, qids, variant, budget):
     for q in qids:
         if q not in g:
             continue
-        calls, chars, leaks = LA.tool_stats(out / lab / f'{q}.stream.jsonl', arm_dir(armroot, q, variant, budget))
+        ad = p47_dir(armroot, q, variant, budget) if p47 else arm_dir(armroot, q, variant, budget)
+        calls, chars, leaks = LA.tool_stats(out / lab / f'{q}.stream.jsonl', ad)
         first, peak, proc, cost = stream_tokens(out / lab / f'{q}.stream.jsonl')
         rp = out / lab / f'{q}.json'
         wall = (json.load(open(rp)).get('wall_ms') or 0) / 1000 if rp.exists() else None
@@ -89,9 +128,10 @@ def mean(xs):
     return round(sum(xs) / len(xs), 4) if xs else None
 
 
-def totals(out, armroot, qs, variants, budget):
+def totals(out, armroot, qs, variants, budget, p47=False):
     qtype = {q['id']: q.get('category') or q.get('question_type') or 'other' for q in qs}
-    R = {v: per_question(out, LA.label(v, budget), armroot, [q['id'] for q in qs], v, budget) for v in variants}
+    lab = (lambda v: f'{v}-{cond(budget)}') if p47 else (lambda v: LA.label(v, budget))
+    R = {v: per_question(out, lab(v), armroot, [q['id'] for q in qs], v, budget, p47) for v in variants}
     res = {'n_questions': len(qs), 'arms': {}, 'pairs': {}, 'by_type': {}}
     for v, rows in R.items():
         vals = list(rows.values())
@@ -119,7 +159,8 @@ def totals(out, armroot, qs, variants, budget):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--set', required=True, choices=('lme-test300', 'lme-final100', 'lme-dev-smoke'))
+    ap.add_argument('--set', required=True, choices=('lme-test300', 'lme-final100', 'lme-dev-smoke', 'lme-dev'))
+    ap.add_argument('--p47', action='store_true', help='protocol #47 arms (fair grep, grep+CORTEX, CORTEX); --budget = cap in chars')
     ap.add_argument('--name', required=True)
     ap.add_argument('--variants', default='grep,bundle')
     ap.add_argument('--budget', type=int, default=0, help='tool-call budget (0 = free search)')
@@ -130,7 +171,7 @@ def main():
     a = ap.parse_args()
     if a.set == 'lme-final100' and not a.final:
         sys.exit('final100 is reserved for the final claim: pass --final only for that run')
-    sealed = a.set != 'lme-dev-smoke'
+    sealed = a.set not in ('lme-dev-smoke', 'lme-dev')
     base = SEALED if sealed else LA.REPO / 'tests' / 'results' / 'sealed-smoke'
     looks_f = SEALED / 'looks.json'
     SEALED.mkdir(parents=True, exist_ok=True)
@@ -138,13 +179,14 @@ def main():
     if a.set == 'lme-test300' and sum(1 for x in looks if x['set'] == 'lme-test300') >= MAX_LOOKS and not a.allow_extra_look:
         sys.exit(f'{MAX_LOOKS} looks on test300 already used; a further look needs --allow-extra-look and a ledger entry')
     variants = a.variants.split(',')
-    unknown = [v for v in variants if v not in ('grep', 'bundle', 'best') and v not in LA.EXTRA and v not in EXTRA_PROFILES]
+    unknown = [v for v in variants if v not in P47] if a.p47 else \
+        [v for v in variants if v not in ('grep', 'bundle', 'best') and v not in LA.EXTRA and v not in EXTRA_PROFILES]
     if unknown:
         sys.exit(f'unknown variants: {unknown}')
     LA.EXTRA.update(EXTRA_PROFILES)
     qs, src = split(a.set)
     out = base / 'runs' / a.name
-    armroot = SEALED / 'arms' if sealed else Path.home() / 'Developer' / 'cortex-sealed-smoke' / 'arms'   # arms live outside the repo
+    armroot = SEALED / 'arms' if sealed else Path.home() / 'Developer' / ('cortex-arms-p47-lme' if a.set == 'lme-dev' else 'cortex-sealed-smoke') / 'arms'   # arms live outside the repo
     out.mkdir(parents=True, exist_ok=True)
     armroot.mkdir(parents=True, exist_ok=True)
     qfile = out / 'questions-dated.json'
@@ -157,6 +199,8 @@ def main():
         looks.append(look)
         looks_f.write_text(json.dumps(looks, indent=1))
     fails = defaultdict(int)
+    if a.p47:
+        return run_p47(a, qs, variants, out, armroot, qfile, log, look, fails)
     with ThreadPoolExecutor(a.workers) as ex:                                   # arms (shared builder from #31)
         for qid, rc, tail in ex.map(lambda q: LA.build(q['id'], armroot, a.budget), qs):
             if rc:
@@ -196,6 +240,45 @@ def main():
            **totals(out, armroot, ok, variants, a.budget)}
     (out / 'summary.json').write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))                                           # totals only, nothing per question
+
+
+def run_p47(a, qs, variants, out, armroot, qfile, log, look, fails):
+    for v in variants:
+        with ThreadPoolExecutor(a.workers) as ex:
+            for qid, rc, tail in ex.map(lambda q: p47_build(q['id'], armroot, v, a.budget), qs):
+                if rc:
+                    fails[f'build-{v}'] += 1
+                    log.write(f'BUILD FAILED ({v}) {qid} {tail}\n')
+    ok = [q for q in qs if all((armroot / q['id'] / f'.built-{v}-{cond(a.budget)}').exists() for v in variants)]
+    stopped = None
+    batches = [ok[i:i + 30] for i in range(0, len(ok), 30)]
+    for k, chunk in enumerate(batches, 1):        # arms interleaved per question so machine load hits them alike
+        jobs = [(q['id'], f'{v}-{cond(a.budget)}', p47_dir(armroot, q['id'], v, a.budget), qfile, out, P47[v][2])
+                for q in chunk for v in variants]
+        with ThreadPoolExecutor(a.workers) as ex:
+            for qid, lab, rc, tail in ex.map(p47_run, jobs):
+                if rc:
+                    fails['run'] += 1
+                    log.write(f'RUN FAILED {qid} {lab} {rc} {tail}\n')
+        u = LA.usage7d()
+        if u is None or u >= a.stop_usage:
+            stopped = f'after batch {k} of {len(batches)}: 7-day usage {u}'
+            break
+    for v in variants:
+        d = out / f'{v}-{cond(a.budget)}'
+        if not d.is_dir():
+            fails[f'no-answers-{v}'] += 1
+            continue
+        for tag, env in (('', {}), ('-v2', {'CORTEX_JUDGE_V2': '1'})):
+            r = subprocess.run([sys.executable, str(HERE / 'grade_eval.py'), '--questions', str(qfile), '--results', str(d),
+                                '--judges', '3'], capture_output=True, text=True, env={**__import__('os').environ, **env})
+            log.write(r.stdout[-2000:] + r.stderr[-2000:])
+            if r.returncode:
+                fails[f'grade{tag}-{v}'] += 1
+    res = {'look': look, 'failures': dict(fails), 'stopped': stopped, 'built': len(ok),
+           **totals(out, armroot, ok, variants, a.budget, p47=True)}
+    (out / 'summary.json').write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))
 
 
 if __name__ == '__main__':
