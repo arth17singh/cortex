@@ -12,7 +12,11 @@ STATUS = {'keep': ('#0ca30c', '✓', 'KEEP'), 'drop': ('#d03b3b', '✕', 'DROP')
           'inconclusive': ('#fab219', '?', 'INCONCLUSIVE'), 'incomplete': ('#898781', '…', 'INCOMPLETE'),
           'not-measured': ('#898781', '–', 'NOT MEASURED'), 'built': ('#ec835a', '◆', 'BUILT, UNMEASURED'),
           'control': ('#6f6d68', '○', 'CONTROL'), 'flagged': ('#ec835a', '!', 'REGRESSION FLAGGED'),
-          'letter': ('#ec835a', '≈', 'KEEP BY LETTER ONLY')}
+          'letter': ('#ec835a', '≈', 'KEEP BY LETTER ONLY'), 'notkept': ('#d03b3b', '✕', 'NOT KEPT'),
+          'candidate': ('#0ca30c', '◇', 'REFEREE KEEP · CANDIDATE'), 'unread': ('#898781', '…', 'READING PENDING'),
+          'holds': ('#0ca30c', '✓', 'HOLDS'), 'fails': ('#6f6d68', '✕', 'DOES NOT HOLD'),
+          'helpful': ('#0ca30c', '✓', 'HELPFUL'), 'harmful': ('#d03b3b', '✕', 'HARMFUL'),
+          'notresolved': ('#fab219', '?', 'NOT RESOLVED')}
 
 CSS = """
 :root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#6f6d68;--line:#e1e0d9;--axis:#c3c2b7;
@@ -164,7 +168,7 @@ def bars(groups, series, values, title, ylabel, ymax=1.0, width=760, fmt='{:.3f}
 def page(title, eyebrow, subtitle, nav, body, foot):
     links = ''.join(f'<a href="#{E(i)}">{E(t)}</a>' for i, t in nav)
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, '
-            f'initial-scale=1"><title>{E(title)}</title><style>{CSS}</style></head><body>'
+            f'initial-scale=1"><link rel="icon" href="data:,"><title>{E(title)}</title><style>{CSS}</style></head><body>'
             f'<header class="top"><div class="wrap"><div class="eyebrow">{E(eyebrow)}</div><h1>{E(title)}</h1>'
             f'<p>{subtitle}</p></div></header><nav class="toc" aria-label="Sections"><div class="wrap">{links}</div></nav>'
             f'<main class="wrap">{body}</main><footer class="wrap">{foot}</footer></body></html>')
