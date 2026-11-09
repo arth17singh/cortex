@@ -753,8 +753,12 @@ def render(p):
                 used += len(line) + 1
             strip = keep if len(keep) > 1 else []
         out.extend(strip)
-    out.append('  for specifics (names, numbers, exact wording): memory_grep "<words|regex>" (shell: grep -n -i "<term>" '
-               'memory/chats/*.txt)  ·  read a pointer with its neighbours: memory_open "<chat> L<a>-<b>" context=2')
+    if os.environ.get('CORTEX_FOOTER') == 'lean' and any(x.startswith('  lines with the most question words') for x in out):
+        out.append('  the lines above already are the archive lines with the most question words (what a first grep shows); '
+                   'answer from this pack when it holds the fact; memory_grep only for a name or number not shown here')
+    else:
+        out.append('  for specifics (names, numbers, exact wording): memory_grep "<words|regex>" (shell: grep -n -i "<term>" '
+                   'memory/chats/*.txt)  ·  read a pointer with its neighbours: memory_open "<chat> L<a>-<b>" context=2')
     c = p['counts']
     out.append(f'  counts: {c["sources"]} sources · ~{c["lines"]} lines · layers {", ".join(c["layers"])}')
     return '\n'.join(out)
