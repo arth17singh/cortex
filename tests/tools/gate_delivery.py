@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """#55 delivery check of the search-first gate, computed on the recorded streams before any score is read.
 
-usage: gate_delivery.py DIR [DIR ...]   (answer folders holding <qid>.stream.jsonl)
+usage: gate_delivery.py DIR [DIR ...]   (answer folders holding <qid>.stream.jsonl; give all folders of one arm
+       for the arm-level verdict on the last line)
 
 Pre-registered 2026-11-09 06:46 CST (ledger #55): the run is void unless (1) its streams contain gate denials and (2) in
 at most 2% of questions an archive read (Bash/Read/Grep/Glob on the chat archive, recognised by the guard's own
@@ -61,10 +62,14 @@ def check(stream):
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    tot = [0, 0, 0]                                   # answers, questions with a denial, questions allowed before search
     for d in map(Path, sys.argv[1:]):
         streams = sorted(d.glob('*.stream.jsonl'))
         rows = [check(st) for st in streams]
         n = len(rows)
+        tot[0] += n
+        tot[1] += sum(1 for a, _ in rows if a)
+        tot[2] += sum(1 for _, b in rows if b)
         q_den = sum(1 for a, _ in rows if a)
         fail = [st.name[:-len('.stream.jsonl')] for st, (_, b) in zip(streams, rows) if b]
         share = len(fail) / n if n else 0.0
@@ -72,6 +77,10 @@ def main():
         print(f'{d}: answers {n}, questions with a gate denial {q_den}, gate denials {sum(a for a, _ in rows)}, '
               f'questions with an allowed archive read before the first search {len(fail)} ({share:.1%}) {fail[:8]} '
               f'-> {"delivered" if ok else ("FAILS: no gate denial (so far)" if not q_den else "FAILS: > 2% allowed before the first search")}')
+    # the pre-registered check is arm-level ("the arm's streams"): denials anywhere in the arm, <= 2% allowed overall
+    share = tot[2] / tot[0] if tot[0] else 0.0
+    print(f'ARM (all folders given): answers {tot[0]}, questions with a gate denial {tot[1]}, allowed archive reads before the '
+          f'first search {tot[2]} ({share:.1%}) -> {"DELIVERED" if tot[1] and share <= 0.02 else "NOT DELIVERED"}')
 
 
 if __name__ == '__main__':
