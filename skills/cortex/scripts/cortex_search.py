@@ -548,6 +548,7 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
         lv = line_view(root, R, all_terms)                   # v9: grep inside the ranker (line-level coordination)
         if lv:
             lexical = rrf([lexical, lv], [1.0, float(os.environ.get('CORTEX_LINES_W', '1'))])
+    lex_pre = lexical[:1]                                  # #51 diagnostic (CORTEX_RANK_TRACE): lexical rank-1
     emb_model = os.environ.get('CORTEX_EMBED')              # optional semantic layer (local Ollama model)
     if emb_model:
         try:
@@ -589,6 +590,13 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
                     lexical = rrf([lexical, dl], [1.0, w])
         except Exception as e:                      # keyword ranking still works; the miss is logged, not silent
             _embed_fallback(root, emb_model, type(e).__name__ + ': ' + str(e)[:120])
+    if os.environ.get('CORTEX_RANK_TRACE') and lex_pre:     # opt-in diagnostic: where the lexical rank-1 lands after fusion
+        try:
+            pos = lexical.index(lex_pre[0]) if lex_pre[0] in lexical[:600] else -1
+            with open(os.environ['CORTEX_RANK_TRACE'], 'a', encoding='utf-8') as f:
+                f.write(json.dumps({'q': query[:200], 'lex1': lex_pre[0], 'fused_rank': pos}) + '\n')
+        except (OSError, ValueError):
+            pass
     hints = []
     if os.environ.get('CORTEX_PASS2', '0') == '1' and lexical:
         lexical, hints = second_pass(R, query, lexical)
