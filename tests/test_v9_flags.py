@@ -146,5 +146,37 @@ class GrepVisibility(unittest.TestCase):
                 B.assert_grep_sees_archive(d, 'memory/chats')         # hidden by an ignore file: fails
 
 
+class Fixes20261108(unittest.TestCase):
+    """#41a output ceiling, #42a strip tag, #46 chunk order (2026-11-08 diagnosis)."""
+    def setUp(self):
+        import cortex_search as S
+        self.S = S
+        for k in ('CORTEX_STRIP_TAG', 'CORTEX_CHUNK_FIX'):
+            os.environ.pop(k, None)
+
+    def test_ceiling_keeps_small_and_cuts_large(self):
+        small = 'a\n' * 100
+        self.assertEqual(self.S.ceil_out(small, 1000), small)
+        big = ('x' * 99 + '\n') * 100                      # 10,000 chars
+        out = self.S.ceil_out(big, 1000)
+        self.assertLessEqual(len(out.split('\n[...')[0]), 1000)
+        self.assertIn('more characters not shown', out)
+
+    def test_strip_tag_modes(self):
+        raw = '[L7 2023-10-30 07:19 USER] I started the year with 250 followers'
+        self.assertEqual(self.S._strip_text(raw, 20), raw[:20])                     # default: unchanged head cut
+        os.environ['CORTEX_STRIP_TAG'] = 'compact'
+        self.assertEqual(self.S._strip_text(raw, 20), '(2023-10-30 USER) I started the year w')
+        os.environ['CORTEX_STRIP_TAG'] = 'none'
+        self.assertEqual(self.S._strip_text(raw, 20), 'I started the year w')
+        os.environ['CORTEX_STRIP_TAG'] = 'compact'
+        self.assertEqual(self.S._strip_text('[L103 2026-05-22 17:29 TOOL Bash] git push', 99), '(2026-05-22 TOOL) git push')
+        os.environ.pop('CORTEX_STRIP_TAG')
+
+    def test_chunk_suffix_is_numeric(self):
+        self.assertEqual(sorted(['c:54:10', 'c:54:8', 'c:54:9'], key=self.S._chunk_k), ['c:54:8', 'c:54:9', 'c:54:10'])
+        self.assertEqual(self.S._chunk_k('odd'), 0)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

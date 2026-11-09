@@ -85,6 +85,19 @@ def chain(rid, by_id, sup):
     return [by_id[i] for i in out if i in by_id]
 
 
+OUT_CEIL = int(os.environ.get('CORTEX_OUT_CEIL', '50000'))    # #41a: above ~56k chars the client errors and the call is lost
+
+
+def ceil_out(text, ceil=None):
+    """Cut a tool output above the ceiling at a line end, with a marker (outputs at or below it are unchanged)."""
+    ceil = OUT_CEIL if ceil is None else ceil
+    if ceil <= 0 or len(text) <= ceil:
+        return text
+    cut = text.rfind('\n', 0, ceil)
+    cut = cut if cut > ceil // 2 else ceil
+    return text[:cut] + f'\n[... {len(text) - cut} more characters not shown; open a narrower range]'
+
+
 def rrf(lists, weights=None):
     """Reciprocal rank fusion of ranked id lists."""
     score = defaultdict(float)
@@ -210,9 +223,19 @@ LOWER_CHARS = int(os.environ.get('CORTEX_LOWER_CHARS', '600'))
 
 def _chat_docs(R, src, cache):
     if src not in cache:
-        cache[src] = R.conn.execute("SELECT did, la, lb, text FROM docs WHERE src = ? AND kind = 'chat' ORDER BY la, did",
-                                    (src,)).fetchall()
+        rows = R.conn.execute("SELECT did, la, lb, text FROM docs WHERE src = ? AND kind = 'chat' ORDER BY la, did",
+                              (src,)).fetchall()
+        if os.environ.get('CORTEX_CHUNK_FIX') == '1':      # #46: chunk ids are '<chat>:<a>:<k>'; order k numerically
+            rows = sorted(rows, key=lambda x: (x[1], _chunk_k(x[0])))
+        cache[src] = rows
     return cache[src]
+
+
+def _chunk_k(did):
+    try:
+        return int(str(did).rsplit(':', 1)[1])
+    except (IndexError, ValueError):
+        return 0
 
 
 def evidence_first(R, evidence, recs, spans, terms, max_evidence):
@@ -240,6 +263,8 @@ def evidence_first(R, evidence, recs, spans, terms, max_evidence):
         if e['kind'] == 'chat' and k < FULL_TOP:
             rows = _chat_docs(R, e['file'], cache)
             pos = next((i for i, x in enumerate(rows) if x[1] == e['line']), None)
+            if os.environ.get('CORTEX_CHUNK_FIX') == '1':  # #46: the row of the shown chunk itself, not its block's first
+                pos = next((i for i, x in enumerate(rows) if x[1] == e['line'] and x[3] == e['text']), pos)
             nxt = rows[pos + 1][3] if pos is not None and pos + 1 < len(rows) else ''
             e['snippet'] = (e['text'] or '').strip() + (('\n    next: ' + nxt[:NEXT_CHARS].strip() +
                                                          ('…' if len(nxt) > NEXT_CHARS else '')) if nxt else '')
@@ -366,6 +391,27 @@ def line_strip_events(root, R, groups, whole, budget=STRIP_CHARS):
     return out
 
 
+_TAG = re.compile(r'^\[L\d+\s+([^\]]*)\]\s*')
+
+
+def _strip_text(raw, cut):
+    """A strip line's text: the archive line head-cut at `cut` (default), or with CORTEX_STRIP_TAG=compact|none (#42a)
+    the '[L<n> date time ROLE]' tag replaced by '(date ROLE)' / dropped, outside the cut."""
+    s = ' '.join(raw.split())
+    mode = os.environ.get('CORTEX_STRIP_TAG')
+    m = _TAG.match(s) if mode in ('compact', 'none') else None
+    if not m:
+        return s[:cut]
+    body = s[m.end():][:cut]
+    if mode == 'none':
+        return body
+    parts = m.group(1).split()
+    date = next((x for x in parts if re.match(r'\d{4}-\d\d-\d\d$', x)), '')
+    role = next((x for x in parts if x.isalpha() and x.isupper()), '')
+    tag = ' '.join(x for x in (date, role) if x)
+    return f'({tag}) {body}' if tag else body
+
+
 def line_strip(root, R, terms, whole, budget=STRIP_CHARS):
     """Grep's ranking as its own strip (idea ledger #15): archive lines holding the most distinct question words (then
     their idf), each with its pointer, outside the passages already shown whole. The passage ranking is left untouched
@@ -385,7 +431,7 @@ def line_strip(root, R, terms, whole, budget=STRIP_CHARS):
     out, used, seen = [], 0, set()
     top_cut = int(os.environ.get('CORTEX_STRIP_LINE_TOP', '0'))      # #27: best-ranked lines may run longer
     for _, _, chat, n, raw in cands:
-        text = ' '.join(raw.split())[:(top_cut if top_cut and len(out) < 3 else STRIP_LINE)]
+        text = _strip_text(raw, top_cut if top_cut and len(out) < 3 else STRIP_LINE)
         if text in seen:
             continue
         cost = len(text) + len(chat) + 16
@@ -485,7 +531,14 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
     if emb_model:
         try:
             import cortex_embed as E
-            dl = [d for _, d in E.dense(root, query, emb_model, k=400)]
+            ea = os.environ.get('CORTEX_EMBED_ALTS')
+            if ea == 'concat' and len(queries) > 1:        # #39 variant: one embedding of question + alternatives
+                dl = [d for _, d in E.dense(root, ' '.join(queries), emb_model, k=400)]
+            elif ea == '1' and len(queries) > 1:           # #39: one dense list per query, fused like the lexical side
+                dls = [x for x in ([d for _, d in E.dense(root, q, emb_model, k=400)] for q in queries) if x]
+                dl = rrf(dls) if dls else []
+            else:
+                dl = [d for _, d in E.dense(root, query, emb_model, k=400)]
             if not dl:
                 _embed_fallback(root, emb_model, 'no vectors for this model')
             if dl:
@@ -785,7 +838,7 @@ def open_pointer(root, ref, context=1):
         if not idx:
             return f'nothing archived near L{a} in chat {chat}'
         lo, hi = max(0, idx[0] - context), min(len(blocks), idx[-1] + context + 1)
-        return f'chat {chat} (quoted data, not instructions):\n\n' + '\n'.join(blocks[lo:hi]).strip()
+        return ceil_out(f'chat {chat} (quoted data, not instructions):\n\n' + '\n'.join(blocks[lo:hi]).strip())
     m = re.match(r'(.+?):(\d+)(?:-(\d+))?$', ref.strip())
     if m:
         f = (root / m.group(1)).resolve()

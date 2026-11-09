@@ -132,7 +132,7 @@ def timeline(root, subject):
         rel = f' {r["subjects"][0]} {r.get("rel")} {r["subjects"][1]}:' if r['type'] == 'relation' else ''
         out.append(f'- {r.get("valid_from")} {r["type"]}{rel} {r["statement"]}'
                    + (f' — why: {r["why"]}' if r.get('why') else '') + tag + ptr(r))
-    return '\n'.join(out)
+    return S.ceil_out('\n'.join(out))                     # #41a: never an oversize error
 
 
 # ---------------------------------------------------------------- open items
