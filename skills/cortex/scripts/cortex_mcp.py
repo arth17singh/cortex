@@ -66,7 +66,9 @@ TOOLS = [
          'pattern': {'type': 'string', 'description': 'Words or a regex, e.g. "rate limit|throttl" or "port 87"'},
          'context': {'type': 'integer', 'description': 'Lines of context around each hit (default 8, max 40).'},
          'chat': {'type': 'string', 'description': 'Only this chat (its 8-character id), to read one chat closely.'},
-         'count': {'type': 'boolean', 'description': 'Only count matches per chat, with dates (a cheap overview).'}},
+         'count': {'type': 'boolean', 'description': ('Per-chat match counts with dates, then the top windows (same size as a '
+                                                       'normal call).' if os.environ.get('CORTEX_GREP') == 'v2' else
+                                                       'Only count matches per chat, with dates (a cheap overview).')}},
          'required': ['pattern']}},
     {'name': 'memory_timeline',
      'description': ("One subject's full history in this project, old to new: every decision, rejection, change and fact "
