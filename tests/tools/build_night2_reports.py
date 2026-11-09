@@ -290,7 +290,8 @@ def readings_table(D):
     rows = []
     yes = lambda b: K.badge('holds' if b else 'fails')
     for r in R:
-        inc = '' if r['complete'] else ' <span class="pill">grading incomplete</span>'
+        inc = '' if r['complete'] else (' <span class="pill">D-shop free: run stopped at 21 answers, not graded</span>'
+                                        if r['x'] == 'gc-cand-sf' else ' <span class="pill">grading incomplete</span>')
         if 'beats_grep_dev' in r:
             rows.append([E(r['pair']) + inc, fmt3(r['cap24000']), fmt3(r['free']),
                          'INCOMPLETE' if not r['chars_free'] else f"{r['chars_free'][0]:+,.0f} [{r['chars_free'][1]:+,.0f}, {r['chars_free'][2]:+,.0f}]",

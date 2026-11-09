@@ -132,7 +132,9 @@ in free search and −0.002 [−0.040, +0.038] at the cap: small, but the same s
 <div class="card"><h3>What failed</h3><p>Two treatments never reached their arms (the #50 bundle, the #54 gate run): both
 are void, the gate is fixed and re-running as #55, and the builder now refuses missing flags. Adding grep to CORTEX
 changes nothing on average (−0.004 at the cap, +0.021 free): agents that grep first lose questions CORTEX alone answers
-(−0.333 on those D-shop questions) and the rest gain a little. No referee feature of the night was kept (#51).</p></div>
+(−0.333 on those D-shop questions), and agents that search first are on par with CORTEX alone. Of the night's referee
+work, the candidate profile was kept (#48, +0.022 [+0.009, +0.036] over the previous best) and is the CORTEX measured in
+#49; the longer-window embedder and convex fusion were not (#51).</p></div>
 </div>"""
 VSGREP_LEAD = ("Protocol #47 gives grep its best chance: every read-only text tool, a search note written with the same care as "
                "CORTEX's instructions, the same context hook and per-call ceiling, and two budgets (free search and a 24,000-character "
@@ -248,7 +250,7 @@ better of the two. When the grep + CORTEX agent's first call reads the archive w
 alone on the same questions (D-shop, four arm-conditions pooled: .322 vs .656, −0.333 [−0.467, −0.200]); when it
 searches first it matches CORTEX alone (+0.013 [−0.027, +0.052]). On D-hack the split replicates at the pre-registered
 threshold (−0.150 [−0.350, 0.000]) but on only 10 question-cells (#54 a). The loss sits in task-scenario questions:
-on D-shop CORTEX alone beats grep there by +0.364 [+0.205, +0.545], grep + CORTEX by −0.023 [−0.159, +0.114]. A gate
+on D-shop CORTEX alone scores +0.364 [+0.205, +0.545] above grep there, grep + CORTEX −0.023 [−0.159, +0.114]. A gate
 that enforces one search before archive reads was built; its first answer run never applied it (void) and the fixed
 gate runs as #55.</p></div>
 <div class="card"><h3>Evidence size bounds any cap</h3><p>The cited evidence of a D-shop question is 6,059 characters at
@@ -284,11 +286,13 @@ more for CORTEX) are reported as first-turn tokens, not capped.</li>
 </ul></div>"""
 RECS = """
 <div class="card"><ol>
-<li><b>Make CORTEX the first move.</b> Both CORTEX arms beat a fair grep on the development sets, and CORTEX alone gets
-there with fewer turns. Keep grep available after a search rather than as a parallel first move; the gate that enforces
+<li><b>Make CORTEX the first move.</b> Both CORTEX arms meet the pre-registered "beats grep on dev" reading against a fair
+grep, and CORTEX alone gets there with fewer turns. Keep grep available after a search rather than as a parallel first move; the gate that enforces
 that order is being tested (#55) and stays opt-in until an answer run confirms it.</li>
-<li><b>Promote the candidate profile only after the sealed look.</b> It is the arm the rule selected; a claim of "beats
-grep" waits for test300 and, finally, final100.</li>
+<li><b>Make the candidate profile the default after the sealed look.</b> The opt-in rule makes a feature the default once
+an answer run confirms it; #49 confirmed the candidate against grep (the goal), not against the previous default
+configuration, which was not in the run. The look is the held-out check of exactly the goal comparison, so it is the
+natural gate for the default; a claim of "beats grep" waits for test300 and, finally, final100.</li>
 <li><b>Measure run-to-run variation in every decisive comparison.</b> The one replicate shows shifts as large as the margins
 at the cap; two runs per arm would settle readings that one run leaves on the edge.</li>
 <li><b>Treat delivery as part of the experiment.</b> A build that refuses missing flags and a stream check before every
