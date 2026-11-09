@@ -70,18 +70,137 @@ report: <code>python3 tests/tools/p47_report.py --pairs gc-cand:grep,cand:grep,.
 <code>CORTEX_CALL_CEIL=12</code>), registered by <code>tests/tools/build_arms_v2.py --ctx-cap ... --fair-grep --no-inject</code>.</li>
 <li><b>Profiles</b>: <code>CORTEX_PROFILE=best-referee</code> or <code>candidate</code> (<code>skills/cortex/scripts/cortex_lib.py</code>);
 every flag and its evidence: <code>skills/cortex/reference/flags.md</code>.</li>
+<li><b>First-tool split</b> (#54 a): <code>python3 tests/tools/first_tool.py --sets D-shop,D-hack</code>.</li>
+<li><b>Delivery checks</b>: the arm builder exits when a <code>CORTEX_*</code> flag is not implemented in the arm's skill
+snapshot; gate denials are counted in the streams (the "What the gate did" table); the tools offered are in each stream's
+init event.</li>
 <li><b>Unit tests</b>: <code>python3 tests/test_v9_flags.py</code>. <b>Usage</b>: <code>python3 tests/tools/usage7d.py</code>.</li>
 <li><b>These pages</b>: <code>python3 tests/tools/build_night2_reports.py</code> (about two minutes; bootstrap in pure Python).</li>
 </ul></div>"""
 
 # Filled after the last runs are read (none of these may be written before the results they interpret).
-WORK_SUMMARY = None
-P47_LEAD = None
-NEXT = None
-BOTTOM = None
-VSGREP_LEAD = None
-VSGREP = None
-WORKED = None
+WORK_SUMMARY = """
+<div class="card"><p>The night after the 2026-11-08 reports ran in four strands. <b>Fair answer runs</b> (protocol #47,
+#49): a grep agent with every read-only text tool against CORTEX alone and grep + CORTEX, free and at a 24,000-character
+cap, on D-shop, D-hack and LongMemEval dev; both CORTEX arms meet the pre-registered "beats grep on dev" reading.
+<b>Explanations</b>: the parts of the old best configuration at a 3-call budget (#38, #38b), cross-call repetition (#52),
+evidence per character by tool (#53) and the first-tool split behind the routing loss (#54 a). <b>Referee</b>: a
+longer-window embedder and convex score fusion (#51, none kept). <b>Integrity</b>: a delivery audit found two treatments
+that never reached their arms (#50, #54 b); both are void, the gate is fixed and re-running (#55), and the arm builder now
+refuses flags missing from an arm's code. Sealed look 1 (grep vs CORTEX alone, chosen by the pre-registered rule) runs
+after these reports.</p></div>"""
+P47_LEAD = ("Arms: G = plain grep with every read-only text tool and a careful search note; C = CORTEX alone (candidate profile); "
+            "G+C = the same grep plus CORTEX; C2 / G+C2 = the #50 arms, which received only the lean rules file (void as a bundle "
+            "test, descriptive); G+C run 2 = the #54 gate arm with the gate inert (a replicate of G+C). Conditions: free search "
+            "and a 24,000-character cap on tool output (same hook, same marker in every arm). Readings are the pre-registered "
+            "#47 rules, applied by the builder.")
+NEXT = """
+<div class="card"><ol>
+<li><b>#55, running since 07:09:</b> the fixed search-first gate, with a delivery check before any score is read, then the
+pre-registered reading against the mean of the two G+C-cand runs.</li>
+<li><b>Sealed look 1 on test300:</b> grep against CORTEX alone, free and 24k in one invocation, recall line stripped in
+both arms, totals only.</li>
+<li><b>Replicates:</b> a second run of G and C on the development sets, to see whether the margins at the cap survive
+run-to-run variation.</li>
+<li><b>Grep's remaining wins:</b> indirectly stated details and multi-session counting; memory_grep precision (71-84% of its
+calls add no new evidence, #53).</li>
+<li><b>The #50 bundle on a fresh arms root</b>, if still worth it: the lean rules alone cut tokens processed by 8,807 per
+question in free search (C2 − C) at a score change that is not resolved.</li>
+<li>Write-time Haiku keys for questions that share no words with their evidence (parked behind the answer runs).</li>
+</ol></div>"""
+BOTTOM = """
+<div class="callout"><p><b>On the development sets, under a fair protocol, CORTEX meets the pre-registered "beats grep on
+dev" reading in both forms tested: alone and alongside grep.</b> Against a grep agent with every read-only text tool and a
+careful search note, over 262 questions in three sets: CORTEX alone +0.055 [+0.002, +0.109] at a 24,000-character cap and
++0.055 [+0.010, +0.103] in free search; grep + CORTEX +0.052 [+0.004, +0.097] and +0.076 [+0.032, +0.120]. These are
+development results, one run per arm on sets used for every decision, with thin margins at the cap. The sealed test300
+look (grep against CORTEX alone, the arm the pre-registered rule selected) is the first held-out check.</p></div>
+<div class="grid g2">
+<div class="card"><h3>Where the gain is</h3><p>Low-overlap projects carry it: CORTEX alone +0.130 on D-hack at the cap and
++0.100 on D-shop in free search. On LongMemEval dev, whose questions share words with their evidence, CORTEX ties grep
+(−0.022 at the cap, +0.033 free) and reads more. By question type, task scenarios (+0.364 on D-shop), vague-temporal
+questions (+0.300) and knowledge updates (+0.200 on LongMemEval) favour CORTEX; indirectly stated details (−0.125
+[−0.292, 0.000] on D-shop) and multi-session counting (−0.077, not resolved) lean towards grep.</p></div>
+<div class="card"><h3>What it costs</h3><p>Tool characters equal grep's (free search −75 [−1,985, +1,828] per question),
+but a CORTEX agent takes fewer turns, so the model processes about 30,000 fewer tokens per question in free search
+(−30,127 [−37,813, −22,683]) and 19,213 fewer at the cap. CORTEX pays about 1,556 more first-turn tokens for its tool
+definitions and rules.</p></div>
+<div class="card"><h3>How firm it is</h3><p>The cap result for CORTEX alone is fragile: the second judge does not confirm
+it (+0.031 [−0.025, +0.088]), and leaving out the questions with run errors puts its lower bound at −0.002. Grep +
+CORTEX holds under that check (+0.052 [+0.008, +0.100]). The one run-to-run replicate moved by −0.006 [−0.041, +0.029]
+in free search and −0.002 [−0.040, +0.038] at the cap: small, but the same size as the margins at the cap.</p></div>
+<div class="card"><h3>What failed</h3><p>Two treatments never reached their arms (the #50 bundle, the #54 gate run): both
+are void, the gate is fixed and re-running as #55, and the builder now refuses missing flags. Adding grep to CORTEX
+changes nothing on average (−0.004 at the cap, +0.021 free): agents that grep first lose questions CORTEX alone answers
+(−0.333 on those D-shop questions) and the rest gain a little. No referee feature of the night was kept (#51).</p></div>
+</div>"""
+VSGREP_LEAD = ("Protocol #47 gives grep its best chance: every read-only text tool, a search note written with the same care as "
+               "CORTEX's instructions, the same context hook and per-call ceiling, and two budgets (free search and a 24,000-character "
+               "cap on tool output). Three development sets, 262 questions per condition; Haiku ×3 per-fact judge (primary) with "
+               "the v2 judge as a check; paired bootstrap over questions.")
+VSGREP = """
+<div class="grid g2">
+<div class="card"><h3>The readings</h3><ul>
+<li><b>CORTEX alone (C − G):</b> more accurate at the cap (+0.055 [+0.002, +0.109]), not worse in free search (+0.055
+[+0.010, +0.103]), no set clearly worse: <b>beats grep on dev</b>. Same accuracy with less context: no (tool characters
+are equal).</li>
+<li><b>Grep + CORTEX (G+C − G):</b> +0.052 [+0.004, +0.097] at the cap, +0.076 [+0.032, +0.120] free: <b>beats grep on
+dev</b>.</li>
+<li><b>C2 and G+C2</b> (candidate + lean rules; the bundle never reached them): not more accurate at the cap (+0.023,
++0.042). C2 is not worse than grep in free search (+0.053 [+0.004, +0.103]) and reads 3,394 fewer tool characters per
+question.</li>
+<li><b>Sealed look 1</b> runs grep against CORTEX alone, the rule's choice (pooled score at the cap .7996 vs .7958 for grep
++ CORTEX).</li></ul></div>
+<div class="card"><h3>How to read them</h3><p>Pre-registered and applied mechanically, and still a development signal:
+one run per arm, development sets reused for every decision, margins at the cap the size of the one measured run-to-run
+shift, and a 24k result for CORTEX alone that the second judge does not confirm. "Beats grep" as a claim waits for the
+sealed sets: test300 looks for milestones, final100 for the final claim.</p></div>
+</div>"""
+WORKED = """
+<div class="grid g2">
+<div class="card"><h3>Worked: CORTEX alone against a fair grep</h3><p>With the candidate profile (dense query built from
+the agent's alternatives, untagged leftover strip, chunk fix), CORTEX alone answers better than an agent with every
+read-only text tool and a careful search note: +0.055 at the 24,000 cap and +0.055 in free search over 262 development
+questions (#49, primary judge). It needs fewer turns, so the model processes about 30,000 fewer tokens per question in
+free search. The gains sit where the question's words differ from the evidence or the latest state matters: task
+scenarios (+0.364 on D-shop, +0.175 on D-hack), vague-temporal questions (+0.300, D-shop), holistic overviews (+0.222,
+D-hack) and knowledge updates (+0.200, LongMemEval dev).</p></div>
+<div class="card"><h3>Where grep still wins</h3><p>Exact details stated indirectly (D-shop indirect-detail: grep .96, CORTEX
+.83, −0.125 [−0.292, 0.000]), how a decision's rationale evolved (D-hack, −0.114 [−0.250, +0.023]) and multi-session
+counting on LongMemEval (−0.077 [−0.212, +0.058]). On LongMemEval dev the two tie overall (24k −0.022, free +0.033) and
+CORTEX reads more: +7,134 tool characters per question in free search. Grep's strength is wide, exhaustive reading of
+lexical matches; CORTEX's is finding evidence that shares few words with the question.</p></div>
+<div class="card"><h3>Failed or not kept</h3><ul>
+<li>A longer-window embedder (nomic-embed-text) lowered evidence seen and was harmful on D-shop (−0.033 [−0.066,
+−0.001]); convex score fusion kept the exact lexical winner near the top but did not move evidence seen (+0.009
+[−0.009, +0.028]) (#51).</li>
+<li>Removing memory_grep from the best configuration (#38b) was not resolved under either judge.</li>
+<li>The leftover-strip feature, decisive at the referee, is the one part of the old best configuration with a measured
+harm in answers (keyword arm on D-hack, −0.093 [−0.167, −0.025]; #38).</li>
+<li>Giving the agent grep and CORTEX together did not add up to the better of the two (routing, see the gate section).</li>
+</ul></div>
+<div class="card"><h3>Why</h3><p>An agent iterates: a better first result is worth less than its evidence gain suggests,
+and a grep agent recovers lexical evidence by reformulating. CORTEX wins when the evidence cannot be reached by the
+question's words at all, and when fewer, denser results save turns. It loses where exhaustive lexical reading is the
+task. The two failed treatments (#50, #54 b) are a separate lesson: a feature is not tested until the run's own
+transcripts show it acting.</p></div>
+</div>"""
+GATE_LEAD = ("When grep and CORTEX are both available, the agent's first move decides the outcome (#54 a). The search-first "
+             "gate makes that move for it: no archive read until memory_search has run once, then grep is fully available. "
+             "Its first answer run tested nothing, because the gate never fired in the harness.")
+GATE = """
+<div class="grid g2">
+<div class="card"><h3>What the void run measured instead</h3><p>Every answer of the gate arm ran with the gate inert, so
+the arm repeats #49's G+C-cand under identical settings. That makes it the first run-to-run replicate in this project:
+in free search the second run differs from the first by −0.006 [−0.041, +0.029] (D-hack + LongMemEval dev pooled); the
+charts above show both conditions. Differences of that size are noise for one arm and one judge.</p></div>
+<div class="card"><h3>The fix and the re-run</h3><p>The guard now writes a per-session marker when memory_search is
+called and checks it before the transcript, so it works without a saved session. Through the same harness and flags, an
+archive grep before any search was denied with the gate's message and the same grep after memory_search was allowed.
+#55 re-runs the arm on that code with the #54 (b) design, compares it with the mean of the two G+C-cand runs, and is void
+unless its own streams show the gate acting (at most 2% of questions with an unblocked archive read before the first
+search).</p></div>
+</div>"""
 INTERACTIONS = """
 <p class="lead">#38 split the best configuration of 2026-11-08 into its parts at the answer level (3-call budget, one run per
 new arm, D-shop 90 + D-hack 81). The parts do not add up, and the two low-overlap projects disagree.</p>
@@ -115,17 +234,23 @@ ARCH = """
 call and punishes cheap precise probes: the "count-mode trap" seen under 3 calls is an artefact of that cap. Protocol #47
 budgets characters of tool output instead (free search and a 24,000-character cap, the same hook and marker in every
 arm). Measured on the recorded D-shop answers, CORTEX's outputs carry 1.2-1.4× the new cited evidence per character
-of plain grep's (#53).</p></div>
+of plain grep's (#53). Because a CORTEX agent needs fewer turns, the model processes about 30,000 fewer tokens per
+question in free search (−30,127 [−37,813, −22,683], #49) while the tool characters are the same (−75 [−1,985, +1,828]):
+every extra grep turn re-sends the whole conversation.</p></div>
 <div class="card"><h3>Where the context goes</h3><p>Agents rarely re-read: 1-2.5% of tool characters repeat a line
 already received in the same question (#52), so session de-duplication is not the lever. The lever is the precision of
 each result: memory_search adds new evidence in 75-83% of its calls, memory_grep in only 16-29% (#53). CORTEX also pays a
 fixed price every turn: tool definitions and rules raise the first-turn context from 18.7k tokens (grep) to 20.3k
-(CORTEX) and 22.8k (grep + CORTEX); the lean reading surface (C8) cuts the tool definitions from 4,876 to 2,169
-characters.</p></div>
+(CORTEX) and 22.8k (grep + CORTEX); the lean reading surface (C8) would cut the tool definitions from 4,876 to 2,169
+characters (measured on the code; it never reached the #50 arms).</p></div>
 <div class="card"><h3>A superset must also route</h3><p>Giving the agent grep and CORTEX together does not give it the
-better of the two. On D-shop the grep + CORTEX agent that greps the archive first scores .17-.46 on those questions
-where CORTEX alone scores .58-.78, and matches or beats CORTEX alone when it searches first (#54, exploratory; the gate
-that enforces one search before archive reads is pre-registered with its primary reading on other sets).</p></div>
+better of the two. When the grep + CORTEX agent's first call reads the archive with grep, it scores far below CORTEX
+alone on the same questions (D-shop, four arm-conditions pooled: .322 vs .656, −0.333 [−0.467, −0.200]); when it
+searches first it matches CORTEX alone (+0.013 [−0.027, +0.052]). On D-hack the split replicates at the pre-registered
+threshold (−0.150 [−0.350, 0.000]) but on only 10 question-cells (#54 a). The loss sits in task-scenario questions:
+on D-shop CORTEX alone beats grep there by +0.364 [+0.205, +0.545], grep + CORTEX by −0.023 [−0.159, +0.114]. A gate
+that enforces one search before archive reads was built; its first answer run never applied it (void) and the fixed
+gate runs as #55.</p></div>
 <div class="card"><h3>Evidence size bounds any cap</h3><p>The cited evidence of a D-shop question is 6,059 characters at
 the median and 25,583 at the 90th percentile; only 59% of questions fit their evidence in 8,000 characters. An 8,000 cap
 tests one truncated call, so development uses 24,000 and free search, and 8,000 is kept for the final claim.</p></div>
@@ -133,10 +258,18 @@ tests one truncated call, so development uses 24,000 and free search, and 8,000 
 LIMITS = """
 <div class="card"><ul>
 <li><b>One run per arm.</b> The 95% intervals are paired bootstraps over questions; they do not include run-to-run
-variation of the agent, which earlier rounds showed is not small.</li>
+variation of the agent. One replicate exists by accident (the void #54 arm repeats G+C-cand): in free search it differs
+from the first run by −0.006 [−0.041, +0.029] (D-hack + LongMemEval dev). A shift of that size leaves the free reading of
+C − G intact but could move its 24k lower bound (+0.002) across zero.</li>
 <li><b>LLM judges.</b> A Haiku ×3 per-fact judge with majority vote is the primary metric, the v2 judge a check; judges
-disagree on disputed verdicts, and CORTEX's recall line reached the judge in 86-100% of CORTEX answers of #49 (one
-confirmed wrong verdict). The pre-registered grading stands; future runs strip that line.</li>
+disagree on disputed verdicts. The v2 judge does not confirm the 24k part of C − G (+0.031 [−0.025, +0.088]).
+CORTEX's recall line reached the judge in 86-100% of CORTEX answers of #49 (one confirmed wrong verdict); the
+pre-registered grading stands and the sealed look strips that line in both arms.</li>
+<li><b>Treatments not delivered.</b> #50 (bundle) and #54 (b) (gate) ran without their treatment; their arms are
+reported as what they were ("candidate + lean rules", a second G+C-cand run). Earlier experiments were not audited
+the same way; from now on every build refuses missing flags and every run gets a delivery check.</li>
+<li><b>One refused question.</b> D-hack TF04 was refused by the API's safety filter in every arm; it scores 0 everywhere
+and lowers each D-hack mean by 1/81.</li>
 <li><b>Development sets reused.</b> D-shop, D-hack and LongMemEval dev have been used for every decision; adaptive reuse
 inflates apparent gains. Claims wait for the sealed test300 looks (at most five) and the final100 split.</li>
 <li><b>Set mix.</b> D-shop and D-hack questions were written to share few words with their evidence (grep is weak there
@@ -144,10 +277,28 @@ by design); LongMemEval questions are lexical and synthetic (grep is strong). Po
 every reading also checks each set.</li>
 <li><b>Earlier grep baselines were handicapped.</b> The round-3 grep arm lost a call to its narrow allowlist in 8-12
 questions per run; #37/#38 comparisons against it are descriptive only. Protocol #47's fair grep arm fixes this.</li>
-<li><b>Exploratory findings.</b> The first-tool pattern behind #54 was found post hoc on D-shop; its primary test uses
-only D-hack and LongMemEval dev.</li>
+<li><b>Exploratory findings.</b> The first-tool pattern behind #54 was found post hoc on D-shop; on D-hack it
+replicates only at the threshold and on 10 question-cells, and the answer test of the gate (#55) is still running.</li>
 <li><b>What a cap counts.</b> The context cap counts tool output only; instructions and tool definitions (about 2k tokens
 more for CORTEX) are reported as first-turn tokens, not capped.</li>
 </ul></div>"""
-RECS = None
+RECS = """
+<div class="card"><ol>
+<li><b>Make CORTEX the first move.</b> Both CORTEX arms beat a fair grep on the development sets, and CORTEX alone gets
+there with fewer turns. Keep grep available after a search rather than as a parallel first move; the gate that enforces
+that order is being tested (#55) and stays opt-in until an answer run confirms it.</li>
+<li><b>Promote the candidate profile only after the sealed look.</b> It is the arm the rule selected; a claim of "beats
+grep" waits for test300 and, finally, final100.</li>
+<li><b>Measure run-to-run variation in every decisive comparison.</b> The one replicate shows shifts as large as the margins
+at the cap; two runs per arm would settle readings that one run leaves on the edge.</li>
+<li><b>Treat delivery as part of the experiment.</b> A build that refuses missing flags and a stream check before every
+reading are now in place; two of the night's experiments were lost without them.</li>
+<li><b>Work on what grep still does better:</b> exhaustive reading for counting and indirectly stated details, and the
+precision of memory_grep, which adds no new evidence in 71-84% of its calls.</li>
+<li><b>Re-test the cheap context savers properly.</b> The lean rules alone saved about 8,800 processed tokens per question in
+free search with a score change that is not resolved; the full bundle (lean tools, duplicate folding, bounded opens) has
+never been run.</li>
+<li><b>Future research:</b> routing learned from the first-tool signal; write-time keys (doc2query-style) for evidence that
+shares no words with its question; LongMemEval multi-session counting, where grep's exhaustive reading still leads.</li>
+</ol></div>"""
 REF_STATUS = {'cand+nomic': 'notkept', 'cand+cc': 'notkept', 'cand+nomic+cc': 'notkept'}   # #51, ledger 04:22

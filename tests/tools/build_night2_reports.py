@@ -29,6 +29,7 @@ LME_RUNS = {'free': ['free', 'free-b', 'p54'], 'cap24000': ['cap24000', 'cap2400
 ARM_LABEL = {'grep': 'G: plain grep', 'cand': 'C: CORTEX candidate', 'gc-cand': 'G+C: grep + CORTEX candidate',
              'cand2': 'C2: candidate + lean rules (#50 bundle code absent)', 'gc-cand2': 'G+C2: grep + candidate + lean rules (#50 bundle code absent)',
              'gc-cand-sf': 'G+C run 2: #54 gate arm, gate inert (replicate of G+C)'}
+SHORT = {'grep': 'G', 'cand': 'C', 'gc-cand': 'G+C', 'cand2': 'C2', 'gc-cand2': 'G+C2', 'gc-cand-sf': 'G+C run 2'}
 P54_SETS = ['D-hack', 'LME-dev']                    # #54 primary reading: confirmatory sets only (D-shop generated the hypothesis)
 GATE_MSG = 'CORTEX: search memory before reading the chat archive'
 COND_LABEL = {'free': 'free search', 'cap24000': '24,000-character cap'}
@@ -381,13 +382,13 @@ def p54_section(D, N, for_conclusions=False):
     inc = '' if R['complete'] else ' <span class="pill">grading incomplete: provisional</span>'
     frows = []
     for cond in ('free', 'cap24000'):
-        c = R['conds'][cond]
+        c, cl = R['conds'][cond], ('free' if cond == 'free' else '24k cap')
         for s in P54_SETS:
             t = c['per_set'].get(s)
-            frows.append((f'{s} · {COND_LABEL[cond]}', t[:3] if t else None, 'control' if t else 'incomplete'))
-        frows.append((f'POOLED D-hack + LME-dev · {COND_LABEL[cond]}', c['score'][:3] if c['score'] else None,
+            frows.append((f'{s} · {cl}', t[:3] if t else None, 'control' if t else 'incomplete'))
+        frows.append((f'POOLED D-hack + LME-dev · {cl}', c['score'][:3] if c['score'] else None,
                       ('replicate' if void else st) if c['score'] else 'incomplete'))
-        frows.append((f'D-shop (hypothesis set) · {COND_LABEL[cond]}', c['D-shop'][:3] if c['D-shop'] else None,
+        frows.append((f'D-shop{"" if void else " (hypothesis set)"} · {cl}', c['D-shop'][:3] if c['D-shop'] else None,
                       'control' if c['D-shop'] else 'incomplete'))
     head = (f'<div class="card"><p>Pre-registered reading (#54 b, primary judge): {K.badge(st)} <b>{E(R["reading"])}</b>{inc}</p>' +
             (f'<p>{R["gate_messages"]} gate messages in {R["answers"]} answers of the gate arm. The answer harness runs agents without '
@@ -436,12 +437,12 @@ def p47_section(D, N, for_conclusions=False):
         for x, y in (('gc-cand', 'grep'), ('cand', 'grep'), ('gc-cand2', 'grep'), ('cand2', 'grep'), ('cand2', 'cand'), ('gc-cand2', 'gc-cand')):
             per, tot = p47_pair(D, cond, x, y)
             for s in P47_SETS:
-                rows.append((f'{x} − {y} · {s}', per.get(s)[:3] if per.get(s) else None, 'control' if per.get(s) else 'incomplete'))
-            rows.append((f'{x} − {y} · POOLED', tot[:3] if tot else None, 'control' if tot else 'incomplete'))
+                rows.append((f'{SHORT[x]} − {SHORT[y]} · {s}', per.get(s)[:3] if per.get(s) else None, 'control' if per.get(s) else 'incomplete'))
+            rows.append((f'{SHORT[x]} − {SHORT[y]} · POOLED', tot[:3] if tot else None, 'control' if tot else 'incomplete'))
         if not for_conclusions:
             parts.append(K.forest(rows, f'Paired score differences, {COND_LABEL[cond]} (primary judge; per-set rows are descriptive, pooled rows carry the reading)', 'score difference (positive = first arm better)'))
         else:
-            sel = [r for r in rows if r[0].startswith(('gc-cand − grep', 'cand − grep', 'gc-cand2 − grep', 'cand2 − grep'))]
+            sel = [r for r in rows if r[0].startswith(('G+C − G ', 'C − G ', 'G+C2 − G ', 'C2 − G '))]
             parts.append(K.forest(sel, f'CORTEX vs plain grep, {COND_LABEL[cond]}', 'score difference vs grep (positive = CORTEX better)'))
     parts.append(readings_table(D))
     # context and tokens
@@ -467,7 +468,7 @@ def p47_section(D, N, for_conclusions=False):
         for x, y in (('gc-cand', 'grep'), ('cand', 'grep'), ('cand2', 'cand'), ('gc-cand2', 'gc-cand')):
             for key, lab in (('chars', 'tool characters'), ('processed', 'tokens processed')):
                 per, tot = p47_pair(D, cond, x, y, key)
-                crow.append([E(COND_LABEL[cond]), E(f'{x} − {y}'), E(lab)] +
+                crow.append([E(COND_LABEL[cond]), E(f'{SHORT[x]} − {SHORT[y]}'), E(lab)] +
                             [('INCOMPLETE' if s not in per else f'{per[s][0]:+,.0f} [{per[s][1]:+,.0f}, {per[s][2]:+,.0f}]') for s in P47_SETS] +
                             ['INCOMPLETE' if not tot else f'{tot[0]:+,.0f} [{tot[1]:+,.0f}, {tot[2]:+,.0f}]'])
     parts.append('<h3>Context used: paired differences (negative = first arm uses less)</h3>' + K.table(
@@ -590,9 +591,9 @@ def work_page(d, N):
     body.append(sec('failures', 'Failures, incidents and fixes', '', narrative(N, 'FAILURES')))
     body.append(sec('repro', 'Reproducibility', '', narrative(N, 'REPRO')))
     body.append(sec('next', 'Next steps', '', narrative(N, 'NEXT')))
-    nav = [('overview', 'Overview'), ('timeline', 'Timeline'), ('protocol', 'Protocol'), ('referee', 'Referee'), ('answers3', '3-call runs'),
-           ('p47', 'Fair runs #49/#50'), ('gate', 'Gate #54'), ('features', 'Features'), ('measure', 'Measurements'), ('ledger', 'Ledger'),
-           ('literature', 'Literature'), ('usage', 'Usage'), ('failures', 'Failures'), ('repro', 'Reproduce'), ('next', 'Next')]
+    nav = [('overview', 'Overview'), ('timeline', 'Timeline'), ('protocol', 'Protocol'), ('referee', 'Referee'), ('answers3', '3-call'),
+           ('p47', '#49/#50'), ('gate', 'Gate'), ('features', 'Features'), ('measure', 'Measures'), ('ledger', 'Ledger'),
+           ('literature', 'Literature'), ('usage', 'Usage'), ('failures', 'Failures'), ('repro', 'Repro'), ('next', 'Next')]
     return K.page('CORTEX overnight work, 2026-11-09', f'v8 branch · built {d["built"]}', narrative(N, 'WORK_SUBTITLE', 'Everything done after the morning reports of 2026-11-08, with every number read from the result files at build time.'),
                   nav, ''.join(body), f'Built {E(d["built"])} by tests/tools/build_night2_reports.py from the result files; dev sets only (no protected set was opened). Previous reports: reports/2026-11-08/.')
 
