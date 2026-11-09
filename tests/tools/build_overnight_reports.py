@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build OVERNIGHT_WORK.html and OVERNIGHT_CONCLUSIONS.html (repo root) from the night's raw artifacts.
+"""Build OVERNIGHT_WORK.html and OVERNIGHT_CONCLUSIONS.html (archived in reports/2026-11-08/) from the night's raw artifacts.
 
 usage: build_overnight_reports.py [--out DIR]
 
@@ -114,7 +114,7 @@ def results_table(run, base, configs):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default=str(REPO))
+    ap.add_argument('--out', default=str(REPO / 'reports' / '2026-11-08'))   # archived 2026-11-09; the root holds the newest reports
     a = ap.parse_args()
     import overnight_narrative as N
     data = {'runs': runs(), 'pins': pins(), 'lme4': lme4(), 'usage': usage(), 'git': gitlog(), 'timeline': timeline(),
