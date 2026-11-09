@@ -16,7 +16,8 @@ STATUS = {'keep': ('#0ca30c', '✓', 'KEEP'), 'drop': ('#d03b3b', '✕', 'DROP')
           'candidate': ('#0ca30c', '◇', 'REFEREE KEEP · CANDIDATE'), 'unread': ('#898781', '…', 'READING PENDING'),
           'holds': ('#0ca30c', '✓', 'HOLDS'), 'fails': ('#6f6d68', '✕', 'DOES NOT HOLD'),
           'helpful': ('#0ca30c', '✓', 'HELPFUL'), 'harmful': ('#d03b3b', '✕', 'HARMFUL'),
-          'notresolved': ('#fab219', '?', 'NOT RESOLVED')}
+          'notresolved': ('#fab219', '?', 'NOT RESOLVED'),
+          'void': ('#d03b3b', '⊘', 'VOID · TREATMENT NOT DELIVERED'), 'replicate': ('#6f6d68', '↻', 'REPLICATE (DESCRIPTIVE)')}
 
 CSS = """
 :root{--bg:#f9f9f7;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#6f6d68;--line:#e1e0d9;--axis:#c3c2b7;

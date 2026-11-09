@@ -25,9 +25,12 @@ E = html.escape
 SINCE = 'baa874e'                                   # previous reports' final build, 2026-11-08 14:44 CST
 AB = REPO / 'tests' / 'results' / 'ablation'
 P47_SETS = ['D-shop', 'D-hack', 'LME-dev']
-LME_RUNS = {'free': ['free', 'free-b'], 'cap24000': ['cap24000', 'cap24000-b']}
+LME_RUNS = {'free': ['free', 'free-b', 'p54'], 'cap24000': ['cap24000', 'cap24000-b', 'p54']}
 ARM_LABEL = {'grep': 'G: plain grep', 'cand': 'C: CORTEX candidate', 'gc-cand': 'G+C: grep + CORTEX candidate',
-             'cand2': 'C2: CORTEX candidate + bundle', 'gc-cand2': 'G+C2: grep + CORTEX candidate + bundle'}
+             'cand2': 'C2: candidate + lean rules (#50 bundle code absent)', 'gc-cand2': 'G+C2: grep + candidate + lean rules (#50 bundle code absent)',
+             'gc-cand-sf': 'G+C run 2: #54 gate arm, gate inert (replicate of G+C)'}
+P54_SETS = ['D-hack', 'LME-dev']                    # #54 primary reading: confirmatory sets only (D-shop generated the hypothesis)
+GATE_MSG = 'CORTEX: search memory before reading the chat archive'
 COND_LABEL = {'free': 'free search', 'cap24000': '24,000-character cap'}
 REF_RUNS = [  # (run, base, experiment) — detail tables
     ('budget2000', 'grep-ranked', '#32 budget sweep at 2,000 chars (vs grep-ranked lines)'),
@@ -252,7 +255,8 @@ def p47_readings(D):
     """The pre-registered readings of #47/#49 (CORTEX vs grep) and #50 (bundle), applied mechanically (primary judge)."""
     out = []
     for x, y, role in (('gc-cand', 'grep', '#49 primary (G+C − G)'), ('cand', 'grep', '#49 secondary (C − G)'),
-                       ('gc-cand2', 'grep', '#50 arm vs G (G+C2 − G)'), ('cand2', 'grep', '#50 arm vs G (C2 − G)')):
+                       ('gc-cand2', 'grep', 'G+C2 (candidate + lean rules) − G · descriptive'), ('cand2', 'grep', 'C2 (candidate + lean rules) − G · descriptive'),
+                       ('gc-cand-sf', 'grep', 'G+C run 2 (gate inert) − G · replicate, descriptive')):
         per_c, tot_c = p47_pair(D, 'cap24000', x, y)
         per_f, tot_f = p47_pair(D, 'free', x, y)
         _, ch_f = p47_pair(D, 'free', x, y, 'chars')
@@ -274,8 +278,9 @@ def p47_readings(D):
             n_ok = all(per.get(s, (0, 0, 0, 0))[3] >= EXPECTED_N[s] * 0.97 for s in P47_SETS)
             helps = bool(tot and ((tot[1] >= -0.02 and ((ch and ch[2] < 0) or (pr and pr[2] < 0))) or tot[1] > 0))
             hurts = bool(tot and tot[2] < 0)
-            out.append({'pair': f'#50 bundle ({x} − {y}), {COND_LABEL[cond]}', 'x': x, 'y': y, 'cond': cond, 'complete': n_ok,
-                        'score': tot, 'chars': ch, 'processed': pr, 'reading': 'helps' if helps else ('hurts' if hurts else 'not resolved')})
+            out.append({'pair': f'#50 bundle ({x} − {y}), {COND_LABEL[cond]}: lean rules only', 'x': x, 'y': y, 'cond': cond, 'complete': n_ok,
+                        'score': tot, 'chars': ch, 'processed': pr, 'reading': 'void',
+                        'rule_if_applied': 'helps' if helps else ('hurts' if hurts else 'not resolved')})
     return out
 
 
@@ -296,16 +301,121 @@ def readings_table(D):
     for r in R:
         if 'reading' in r:
             inc = '' if r['complete'] else ' <span class="pill">grading incomplete</span>'
-            st = {'helps': 'helpful', 'hurts': 'harmful'}.get(r['reading'], 'notresolved')
+            st = {'helps': 'helpful', 'hurts': 'harmful', 'void': 'void'}.get(r['reading'], 'notresolved')
             f = lambda t: 'INCOMPLETE' if not t else f'{t[0]:+,.0f} [{t[1]:+,.0f}, {t[2]:+,.0f}]'
             rows.append([E(r['pair']) + inc, fmt3(r['score']), f(r['chars']), f(r['processed']), K.badge(st)])
-    t2 = K.table(['Bundle contrast (pooled)', 'Score Δ', 'Chars Δ', 'Processed tokens Δ', 'Reading'], rows, num_cols=(1, 2, 3))
+    t2 = K.table(['#50 contrast as run (pooled): only the lean rules file differs', 'Score Δ', 'Chars Δ', 'Processed tokens Δ', 'Pre-registered bundle reading'], rows, num_cols=(1, 2, 3))
     return ('<h3>Pre-registered readings, applied mechanically (primary judge)</h3>'
             '<p class="lead">#47/#49: "more accurate at 24k" = pooled score lower bound &gt; 0 at the cap; "same accuracy with less context" = '
             'free-condition score lower bound ≥ −0.02 and characters upper bound &lt; 0; "beats grep on dev" = more accurate at 24k, non-inferior '
             'in free and no set\'s score upper bound &lt; 0 in either condition. #50: "helps" = score lower bound ≥ −0.02 with characters or '
             'processed tokens upper bound &lt; 0, or score lower bound &gt; 0; "hurts" = score upper bound &lt; 0. One run per arm: '
-            'a development signal, not a claim.</p>' + t1 + t2)
+            'a development signal, not a claim. <b>#50 is void as a bundle test</b>: the arms\' skill snapshot lacked the code of '
+            'duplicate folding, bounded opens and the lean tool surface, so C2 and G+C2 differ from C and G+C only by the lean rules '
+            'file; their rows are descriptive (ledger 2026-11-09 06:41).</p>' + t1 + t2)
+
+
+def p54_readings(D):
+    """#54 (b) pre-registered reading, applied mechanically (primary judge): gc-cand-sf − gc-cand(#49) pooled over D-hack +
+    LME-dev per condition; "gate helps" if a condition's pooled lower bound > 0 and no condition's pooled upper bound < 0,
+    "gate hurts" if a condition's pooled upper bound < 0, otherwise not resolved. D-shop is reported separately."""
+    conds = {}
+    for cond in ('free', 'cap24000'):
+        per, tot = p47_pair(D, cond, 'gc-cand-sf', 'gc-cand', sets=P54_SETS)
+        per_s, _ = p47_pair(D, cond, 'gc-cand-sf', 'gc-cand', sets=['D-shop'])
+        _, ch = p47_pair(D, cond, 'gc-cand-sf', 'gc-cand', 'chars', sets=P54_SETS)
+        _, pr = p47_pair(D, cond, 'gc-cand-sf', 'gc-cand', 'processed', sets=P54_SETS)
+        conds[cond] = {'score': tot, 'per_set': per, 'D-shop': per_s.get('D-shop'), 'chars': ch, 'processed': pr,
+                       'complete': all(per.get(s, (0, 0, 0, 0))[3] >= EXPECTED_N[s] * 0.97 for s in P54_SETS)}
+    tots = [c['score'] for c in conds.values()]
+    hurts = any(t and t[2] < 0 for t in tots)
+    helps = not hurts and any(t and t[1] > 0 for t in tots)
+    g = gate_stats()
+    fired = sum(r[4] for r in g)
+    rule = 'gate hurts' if hurts else ('gate helps' if helps else 'not resolved')
+    # ledger 2026-11-09 06:41: the gate failed open under the harness's --no-session-persistence; void when it never fired
+    return {'conds': conds, 'complete': all(c['complete'] for c in conds.values()), 'gate_messages': fired,
+            'answers': sum(r[2] for r in g), 'rule_if_applied': rule,
+            'reading': rule if fired else 'void: the gate never fired (treatment not delivered)'}
+
+
+def gate_stats():
+    """Per set and condition of the gate arm: questions, questions with >= 1 gate denial, denials, first tool memory_search."""
+    import first_tool as FT
+    rows = []
+    for cond in ('free', 'cap24000'):
+        for s in P47_SETS:
+            n = q_den = den = srch = 0
+            for d in P.dirs_for(s, 'gc-cand-sf', cond, LME_RUNS):
+                for st in sorted(d.glob('*.stream.jsonl')) if d.is_dir() else []:
+                    n += 1
+                    k = st.read_text(encoding='utf-8', errors='replace').count(GATE_MSG)
+                    # the message appears once in the tool_result and may be echoed in the result's permission_denials
+                    den += k
+                    q_den += k > 0
+                    srch += FT.first_tool(st) == FT.SEARCH
+            rows.append((cond, s, n, q_den, den, srch))
+    return rows
+
+
+def strip_rows(D):
+    """Strip-graded copies (recall line removed before judging) of the gate arm vs the same answers graded with it."""
+    out = []
+    for cond in ('free', 'cap24000'):
+        for s, corpus in (('D-shop', 'D-shop'), ('D-hack', 'D-hack')):
+            d = REPO / 'tests' / 'results' / '2026-11-09' / 'p47' / corpus / f'gc-cand-sf-{cond}-nr'
+            A, B = P.arm([d]) if d.is_dir() else {}, D.get((cond, s, 'gc-cand-sf')) or {}
+            qs = sorted(set(A) & set(B))
+            if not qs:
+                out.append((cond, s, 0, None, None, None))
+                continue
+            e, lo, hi = boot([A[q]['v1'] - B[q]['v1'] for q in qs])
+            out.append((cond, s, len(qs), sum(A[q]['v1'] for q in qs) / len(qs), sum(B[q]['v1'] for q in qs) / len(qs), (e, lo, hi)))
+    return out
+
+
+def p54_section(D, N, for_conclusions=False):
+    R = p54_readings(D)
+    void = R['reading'].startswith('void')
+    st = 'void' if void else {'gate helps': 'helpful', 'gate hurts': 'harmful'}.get(R['reading'], 'notresolved')
+    inc = '' if R['complete'] else ' <span class="pill">grading incomplete: provisional</span>'
+    frows = []
+    for cond in ('free', 'cap24000'):
+        c = R['conds'][cond]
+        for s in P54_SETS:
+            t = c['per_set'].get(s)
+            frows.append((f'{s} · {COND_LABEL[cond]}', t[:3] if t else None, 'control' if t else 'incomplete'))
+        frows.append((f'POOLED D-hack + LME-dev · {COND_LABEL[cond]}', c['score'][:3] if c['score'] else None,
+                      ('replicate' if void else st) if c['score'] else 'incomplete'))
+        frows.append((f'D-shop (hypothesis set) · {COND_LABEL[cond]}', c['D-shop'][:3] if c['D-shop'] else None,
+                      'control' if c['D-shop'] else 'incomplete'))
+    head = (f'<div class="card"><p>Pre-registered reading (#54 b, primary judge): {K.badge(st)} <b>{E(R["reading"])}</b>{inc}</p>' +
+            (f'<p>{R["gate_messages"]} gate messages in {R["answers"]} answers of the gate arm. The answer harness runs agents without '
+             'session persistence, so the gate (which reads the session transcript) could never see the transcript and, by design, '
+             'never blocked. The arm is therefore a second run of G+C-cand under identical settings: the differences below measure '
+             'run-to-run variation of one arm, not the gate.</p>' if void else '') + '</div>')
+    title = ('G+C-cand run 2 (gate inert) − run 1 (#49): run-to-run variation, paired (primary judge)' if void else
+             'Search-first gate: G+C-sf − G+C (#49), paired score differences (primary judge)')
+    parts = [head, K.forest(frows, title, 'score difference (positive = run 2 higher)' if void else 'score difference (positive = gate better)')]
+    if for_conclusions:
+        return ''.join(parts)
+    f = lambda t: 'INCOMPLETE' if not t else f'{t[0]:+,.0f} [{t[1]:+,.0f}, {t[2]:+,.0f}]'
+    rows = [[E(COND_LABEL[c]), fmt3(R['conds'][c]['score']), str(R['conds'][c]['score'][3]) if R['conds'][c]['score'] else '0',
+             f(R['conds'][c]['chars']), f(R['conds'][c]['processed']), fmt3(R['conds'][c]['D-shop'])] for c in ('free', 'cap24000')]
+    parts.append('<h3>Reading inputs</h3>' + K.table(['Condition', 'Score Δ pooled (D-hack + LME-dev)', 'n', 'Tool chars Δ pooled',
+                                                       'Processed tokens Δ pooled', 'D-shop score Δ (separate)'], rows, num_cols=(1, 2, 3, 4, 5)))
+    g = gate_stats()
+    parts.append('<h3>What the gate did</h3>' + K.table(
+        ['Condition', 'Set', 'Answers', 'Questions with a gate denial', 'Gate messages in the stream', 'First tool = memory_search'],
+        [[E(COND_LABEL[c]), E(s), str(n), f'{q} ({q / n:.0%})' if n else '0', str(dn), f'{sr} ({sr / n:.0%})' if n else '0']
+         for c, s, n, q, dn, sr in g], num_cols=(2, 3, 4, 5)) +
+        '<p class="note">Gate messages are counted as occurrences of the gate\'s fixed text in the recorded stream (a denial can appear twice: in the tool result and in the run\'s list of denials).</p>')
+    sr = strip_rows(D)
+    parts.append('<h3>Secondary: the same answers graded without the recall line</h3>' + K.table(
+        ['Condition', 'Set', 'n', 'Score, recall line removed', 'Score, recall line kept', 'Δ removed − kept [95% CI]'],
+        [[E(COND_LABEL[c]), E(s), str(n), 'INCOMPLETE' if a is None else f'{a:.3f}', 'INCOMPLETE' if b is None else f'{b:.3f}',
+          fmt3(t)] for c, s, n, a, b, t in sr], num_cols=(2, 3, 4, 5)))
+    return ''.join(parts)
 
 
 # ---------- sections shared by both pages ----------
@@ -457,6 +567,8 @@ def work_page(d, N):
                     effects_section(d['ae'])))
     body.append(sec('p47', 'Fair answer runs under protocol #47 (#49, #50)', narrative(N, 'P47_LEAD', 'Arms: G = plain grep with every read-only text tool and a careful search note; C = CORTEX only; G+C = the same grep plus CORTEX. Conditions: free search and a 24,000-character cap on tool output (same hook, same marker in every arm). Bundle (#50) = duplicate folding + bounded opens + lean tool surface.'),
                     p47_section(d['p47'], N)))
+    body.append(sec('gate', 'Search-first gate (#54)', narrative(N, 'GATE_LEAD', 'G+C-sf = #49\'s grep + CORTEX candidate arm with CORTEX_SEARCH_FIRST=1: archive reads are denied until memory_search has run once, then grep is fully available. Same protocol, judges and sets as #49.'),
+                    p54_section(d['p47'], N) + narrative(N, 'GATE', '')))
     ft = d['flags']
     frows = ''.join(f'<h3>{E(t)}</h3>' + K.table(h, [[md(c) for c in r] for r in rows]) for t, (h, rows) in ft.items())
     body.append(sec('features', 'Features and flags (registry)', 'From skills/cortex/reference/flags.md: every switch, its status and its evidence. New features stay opt-in until an answer run confirms them.', frows))
@@ -479,7 +591,7 @@ def work_page(d, N):
     body.append(sec('repro', 'Reproducibility', '', narrative(N, 'REPRO')))
     body.append(sec('next', 'Next steps', '', narrative(N, 'NEXT')))
     nav = [('overview', 'Overview'), ('timeline', 'Timeline'), ('protocol', 'Protocol'), ('referee', 'Referee'), ('answers3', '3-call runs'),
-           ('p47', 'Fair runs #49/#50'), ('features', 'Features'), ('measure', 'Measurements'), ('ledger', 'Ledger'),
+           ('p47', 'Fair runs #49/#50'), ('gate', 'Gate #54'), ('features', 'Features'), ('measure', 'Measurements'), ('ledger', 'Ledger'),
            ('literature', 'Literature'), ('usage', 'Usage'), ('failures', 'Failures'), ('repro', 'Reproduce'), ('next', 'Next')]
     return K.page('CORTEX overnight work, 2026-11-09', f'v8 branch · built {d["built"]}', narrative(N, 'WORK_SUBTITLE', 'Everything done after the morning reports of 2026-11-08, with every number read from the result files at build time.'),
                   nav, ''.join(body), f'Built {E(d["built"])} by tests/tools/build_night2_reports.py from the result files; dev sets only (no protected set was opened). Previous reports: reports/2026-11-08/.')
@@ -488,13 +600,14 @@ def work_page(d, N):
 def conclusions_page(d, N):
     body = [sec('bottom', 'Bottom line', '', narrative(N, 'BOTTOM'))]
     body.append(sec('vsgrep', 'CORTEX against plain grep, fairly measured (#49, #50)', narrative(N, 'VSGREP_LEAD', ''), p47_section(d['p47'], N, for_conclusions=True) + narrative(N, 'VSGREP', '')))
+    body.append(sec('gate', 'Routing grep and CORTEX: the search-first gate (#54)', narrative(N, 'GATE_LEAD', ''), p54_section(d['p47'], N, for_conclusions=True) + narrative(N, 'GATE', '')))
     body.append(sec('worked', 'What worked, what failed, and why', '', narrative(N, 'WORKED')))
     body.append(sec('interactions', 'Interactions: the parts of the best configuration (#38)', '', narrative(N, 'INTERACTIONS') + effects_section({k: v for k, v in d['ae'].items() if k.endswith('v1')})))
     body.append(sec('refans', 'Referee versus answers', '', narrative(N, 'REFANS')))
     body.append(sec('architecture', 'Architectural findings', '', narrative(N, 'ARCH')))
     body.append(sec('limits', 'Limitations', '', narrative(N, 'LIMITS')))
     body.append(sec('recs', 'Recommendations and future research', '', narrative(N, 'RECS')))
-    nav = [('bottom', 'Bottom line'), ('vsgrep', 'vs grep'), ('worked', 'What worked'), ('interactions', 'Interactions'),
+    nav = [('bottom', 'Bottom line'), ('vsgrep', 'vs grep'), ('gate', 'Gate'), ('worked', 'What worked'), ('interactions', 'Interactions'),
            ('refans', 'Referee vs answers'), ('architecture', 'Architecture'), ('limits', 'Limitations'), ('recs', 'Recommendations')]
     return K.page('CORTEX overnight conclusions, 2026-11-09', f'Scientific synthesis · built {d["built"]}', narrative(N, 'CONC_SUBTITLE', 'What the night established about beating plain grep on the raw archive, with 95% intervals.'),
                   nav, ''.join(body), f'Built {E(d["built"])}; numbers from the result files, interpretation in tests/tools/night2_narrative.py. Dev sets only.')
@@ -506,7 +619,8 @@ def main():
     ap.add_argument('--readings', action='store_true', help='print the #49/#50 readings as JSON and exit')
     a = ap.parse_args()
     if a.readings:
-        print(json.dumps(p47_readings(p47_data()), indent=1, default=str))
+        D = p47_data()
+        print(json.dumps({'p47': p47_readings(D), 'p54': p54_readings(D)}, indent=1, default=str))
         return
     try:
         import night2_narrative as N
