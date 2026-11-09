@@ -29,7 +29,11 @@ MAX_LOOKS = 5
 EXTRA_PROFILES = {'candidate': ['CORTEX_PROFILE=candidate']}     # profile arms (cortex_lib.PROFILES)
 # protocol #47 arms (--p47): name -> (builder arm, extra env, native shell/file tools kept)
 P47 = {'grep': ('grep', [], True), 'gc': ('grep-cortex', [], True), 'gc-cand': ('grep-cortex', ['CORTEX_PROFILE=candidate'], True),
-       'bundle': ('cortex-hybrid', [], False), 'cand': ('cortex-hybrid', ['CORTEX_PROFILE=candidate'], False)}
+       'bundle': ('cortex-hybrid', [], False), 'cand': ('cortex-hybrid', ['CORTEX_PROFILE=candidate'], False),
+       # cand2 = candidate + the free context components C3 (duplicate folding), C4 (bounded open), C8 (lean surface)
+       'cand2': ('cortex-hybrid', ['CORTEX_PROFILE=candidate', 'CORTEX_GREP_DEDUPE=1', 'CORTEX_OPEN_CHARS=12000', 'CORTEX_TOOLS=lean'], False),
+       'gc-cand2': ('grep-cortex', ['CORTEX_PROFILE=candidate', 'CORTEX_GREP_DEDUPE=1', 'CORTEX_OPEN_CHARS=12000', 'CORTEX_TOOLS=lean'], True)}
+LEAN_VARIANTS = ('cand2', 'gc-cand2')
 P47_FLAGS = ['--fair-grep', '--call-chars', '29500', '--call-ceil', '12', '--no-inject']
 
 
@@ -55,7 +59,8 @@ def p47_build(qid, root, v, cap):
     arm, extra, _ = P47[v]
     r = subprocess.run([sys.executable, str(HERE / 'build_arms_v2.py'), str(root / qid), '--corpus', 'lme',
                         '--project', str(LA.DATA / 'projects' / qid), '--iso', '--only', arm, '--ctx-cap', str(cap),
-                        *P47_FLAGS, f'--suffix=-{v}-{cond(cap)}'] + sum((['--extra-env', kv] for kv in extra), []),
+                        *P47_FLAGS, f'--suffix=-{v}-{cond(cap)}'] + sum((['--extra-env', kv] for kv in extra), [])
+                       + (['--lean-rules'] if v in LEAN_VARIANTS else []),
                        capture_output=True, text=True)
     if not r.returncode:
         mark.write_text('ok\n')
