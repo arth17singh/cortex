@@ -132,4 +132,4 @@ only D-hack and LongMemEval dev.</li>
 more for CORTEX) are reported as first-turn tokens, not capped.</li>
 </ul></div>"""
 RECS = None
-REF_STATUS = {}
+REF_STATUS = {'cand+nomic': 'notkept', 'cand+cc': 'notkept', 'cand+nomic+cc': 'notkept'}   # #51, ledger 04:22

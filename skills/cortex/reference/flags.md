@@ -38,8 +38,6 @@ anything set explicitly still wins.
 | `CORTEX_GREP_DEDUPE=1` | Repeated lines folded into the copy shown, with pointers to the others | C3 replay: evidence units per call 2.40 -> 2.67 (6 up, 0 down) at about the same size; in the #50 bundle |
 | `CORTEX_OPEN_CHARS=<chars>` | memory_open keeps the requested blocks first and cuts at a block boundary with an exact resume pointer | C4: in the #50 bundle (12,000) |
 | `CORTEX_TOOLS=lean` (+ arm `--lean-rules`) | Reading surface: three tools with short descriptions and instructions; reading-profile rules | C8: tool definitions 4,876 -> 2,169 chars; in the #50 bundle; a reading profile (no writing tools) |
-| `CORTEX_FUSE=cc` (`CORTEX_FUSE_ALPHA`, default 0.5) | Min-max convex combination of lexical and dense scores instead of RRF | C9: #51 referee pending |
-| `CORTEX_EMBED=nomic-embed-text` | Longer-window local embedder (all-minilm truncates at 256 word pieces) | C7: #51 referee pending (dev projects being embedded) |
 
 ## Off: null, negative or inconclusive (do not retry without a new mechanism)
 | Flag | Idea | Result |
@@ -59,10 +57,13 @@ anything set explicitly still wins.
 | `CORTEX_FOOTER=lean` | No memory_grep nudge in the footer | #36 null |
 | `CORTEX_PIN_MATCH=v2` | Whole-token pin matcher | #14 failed its rule |
 | `CORTEX_EMBED_ONLY=1` | Dense ranking alone | below hybrid and keyword |
+| `CORTEX_EMBED=nomic-embed-text` | Longer-window local embedder (C7) | #51 not kept: pooled -0.018 [-0.041, +0.003], D-shop -0.033 [-0.066, -0.001]; truncation affects 9% of cited lines |
+| `CORTEX_FUSE=cc` (`CORTEX_FUSE_ALPHA`) | Min-max convex score fusion instead of RRF (C9) | #51 not kept: pooled +0.009 [-0.009, +0.028], target sets ~0; D-bb relational +0.070 [+0.027, +0.120] |
 
 ## Tuning and infrastructure knobs
 `CORTEX_BM25_LIMIT` (400), `CORTEX_EMBED_COV` (1.0), `CORTEX_EMBED_W` (fixed dense weight), `CORTEX_EMBED_URL`,
 `CORTEX_EMBED_TIMEOUT`, `CORTEX_FULL_TOP` (2), `CORTEX_NEXT_CHARS` (600), `CORTEX_LOWER_CHARS` (600),
 `CORTEX_WINDOW_CHARS` (900), `CORTEX_MAX_EVIDENCE`, `CORTEX_STRIP_LINE` (240), `CORTEX_PPR_EPS`, `CORTEX_PPR_PUSH`,
 `CORTEX_NO_GRAPH`, `CORTEX_NO_RENDER`, `CORTEX_NO_STALENESS`, `CORTEX_QUIET`, `CORTEX_CAPTURE_MODEL` (haiku),
-`CORTEX_CAPTURE_DRYRUN`, `CORTEX_NESTED` (internal: marks CORTEX's own nested `claude -p` calls).
+`CORTEX_CAPTURE_DRYRUN`, `CORTEX_NESTED` (internal: marks CORTEX's own nested `claude -p` calls), `CORTEX_RANK_TRACE` (diagnostic: logs where the
+lexical rank-1 lands after fusion).
