@@ -276,7 +276,17 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     skill = root / '_skill'
     if not skill.exists():
-        shutil.copytree(SKILL_SRC, skill, ignore=shutil.ignore_patterns('__pycache__'))
+        try:
+            shutil.copytree(SKILL_SRC, skill, ignore=shutil.ignore_patterns('__pycache__'))
+        except FileExistsError:                 # a parallel build created it first (2026-11-09 #54 race)
+            time.sleep(5)
+    # delivery check (2026-11-09, after #50/#54): every CORTEX_* flag given to an arm must be implemented in the code the
+    # arm runs. A snapshot taken before a flag's commit silently ignores it (#50's bundle never reached its arms).
+    code = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for p in (skill / 'scripts').glob('*.py'))
+    missing = [k for k in (kv.split('=', 1)[0] for kv in a.extra_env) if k.startswith('CORTEX_') and k not in code]
+    if missing:
+        sys.exit(f'flags not implemented in the arm skill snapshot {skill}: {", ".join(missing)} '
+                 '(the snapshot predates them: use a fresh arms root)')
     base = root / a.corpus
     base.mkdir(exist_ok=True)
     title = f'{a.corpus} (test project)'

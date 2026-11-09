@@ -4,6 +4,24 @@ computed from the result files at build time. Sections still None render as "nar
 
 FAILURES = """
 <div class="grid g2">
+<div class="card"><h3>Two treatments never reached their arms</h3><p>Found at 06:30-06:41 on 2026-11-09 by checking the
+recorded streams, before the remaining grades were read. <b>#54 (b), the search-first gate:</b> 0 gate messages in 455
+answers of the gate arm, although some agents grepped the archive first. The answer harness starts agents with
+<code>claude -p --no-session-persistence</code>; a probe with exactly those flags showed that hooks receive a transcript
+path that does not exist, and the gate treats an unreadable transcript as "already searched" so that it never blocks a real
+user by mistake. The earlier check and the unit test used hand-made transcript files. <b>#50, the free-components
+bundle:</b> its arms ran from skill snapshots taken before the code for duplicate folding, bounded opens and the lean tool
+surface was committed; the streams show all six CORTEX tools offered, exactly as in C. Only the lean rules file (721
+instead of 5,196 characters) reached the arms. Both experiments are void as tests of their treatment and their
+pre-registered readings are not applied; the gate arm is reported as a second run of G+C-cand and the #50 arms as
+"candidate + lean rules". <b>Fix (applied):</b> the arm builder now stops when a flag it is given is not implemented in the
+arm's snapshot (tested on the stale snapshot); every answer run gets a delivery check on its streams before its reading.</p></div>
+<div class="card"><h3>Smaller incidents of the night</h3><ul>
+<li>One D-hack question (TF04) was refused by the API's safety filter in every arm and condition (12 of 12 folders). It
+scores 0 everywhere, so it adds nothing to any paired difference but lowers each D-hack arm's mean by 1/81.</li>
+<li>Four gate-arm builds started in parallel raced to create the shared skill snapshot; one failed (D-shop, free search).
+It was rerun, then stopped at 21 answers when the gate failure was found. The builder now tolerates the race.</li>
+</ul></div>
 <div class="card"><h3>Integrity: the round-3 grep arm was handicapped</h3><p>The plain-grep arm of round 3 allowed only
 <code>grep|rg|head|tail|sed -n|cat|wc|ls|find|cd</code>, and the call budget counted a call before the permission check, so
 a denied pipe through <code>cut</code>/<code>sort</code>/<code>uniq</code> cost one of the 3 calls. Real allowlist denials
