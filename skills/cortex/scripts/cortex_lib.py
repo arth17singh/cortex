@@ -11,6 +11,34 @@ import fcntl, json, math, os, re, secrets, time
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+# Named flag profiles: one switch for a tested combination, so it is never lost or half-applied. CORTEX_PROFILE=<name>
+# fills in the profile's CORTEX_* values; any variable set explicitly still wins. Every flag's status and evidence:
+# skills/cortex/reference/flags.md. Applied here because every CORTEX module imports this one before reading flags.
+PROFILES = {
+    # the referee's best combination on 2026-11-08 (#15d strip + #24 dense weight + strip cap); the #37 answer arm
+    'best-referee': {'CORTEX_EMBED': 'all-minilm:l6-v2', 'CORTEX_STRIP': 'fill', 'CORTEX_STRIP_DEDUPE': '1',
+                     'CORTEX_STRIP_REFILL': '1', 'CORTEX_EMBED_W_HI': '2', 'CORTEX_STRIP_CHARS': '3000'},
+    # best-referee + the 2026-11-08 referee candidates (#39 concat dense query, #42a untagged strip lines, #46 chunk
+    # order): what the next answer runs test against the default; promoted to default only if they confirm it
+    'candidate': {'CORTEX_EMBED': 'all-minilm:l6-v2', 'CORTEX_STRIP': 'fill', 'CORTEX_STRIP_DEDUPE': '1',
+                  'CORTEX_STRIP_REFILL': '1', 'CORTEX_EMBED_W_HI': '2', 'CORTEX_STRIP_CHARS': '3000',
+                  'CORTEX_EMBED_ALTS': 'concat', 'CORTEX_STRIP_TAG': 'none', 'CORTEX_CHUNK_FIX': '1'},
+}
+
+
+def apply_profile(name=None):
+    """Fill in a profile's flags without overriding explicitly set ones; returns the keys it set."""
+    name = name or os.environ.get('CORTEX_PROFILE')
+    done = []
+    for k, v in PROFILES.get(name or '', {}).items():
+        if k not in os.environ:
+            os.environ[k] = v
+            done.append(k)
+    return done
+
+
+apply_profile()
+
 TYPES = ('decision', 'rejection', 'fact', 'preference', 'status', 'lesson', 'open', 'relation')
 RELS = ('uses', 'depends-on', 'part-of', 'owned-by', 'rejected-for', 'decided-in')
 NEEDS_WHY = ('decision', 'rejection')

@@ -178,5 +178,25 @@ class Fixes20261108(unittest.TestCase):
         self.assertEqual(self.S._chunk_k('odd'), 0)
 
 
+class Profiles(unittest.TestCase):
+    """CORTEX_PROFILE fills in a named combination; explicitly set flags win; no profile = no change."""
+    def test_profile_fills_but_never_overrides(self):
+        import cortex_lib as L
+        keys = set(L.PROFILES['candidate'])
+        saved = {k: os.environ.pop(k) for k in list(os.environ) if k in keys}
+        try:
+            self.assertEqual(L.apply_profile('no-such-profile'), [])
+            os.environ['CORTEX_STRIP_CHARS'] = '1234'
+            done = L.apply_profile('candidate')
+            self.assertNotIn('CORTEX_STRIP_CHARS', done)
+            self.assertEqual(os.environ['CORTEX_STRIP_CHARS'], '1234')
+            self.assertEqual(os.environ['CORTEX_EMBED_ALTS'], 'concat')
+            self.assertTrue(set(L.PROFILES['best-referee']).issubset(keys))
+        finally:
+            for k in keys:
+                os.environ.pop(k, None)
+            os.environ.update(saved)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
