@@ -3,6 +3,7 @@
 
 usage: sealed_eval.py --set lme-test300|lme-final100|lme-dev-smoke --name RUN --variants grep,bundle[,...]
                       [--budget 0] [--workers 4] [--stop-usage 0.75] [--final] [--allow-extra-look]
+                      [--p47 [--budgets 0,24000] [--strip-recall]]
 
 Only this process reads the protected questions and answers. It builds the per-question arms, runs one `claude -p`
 per question and arm (tests/tools/lme_answers.py machinery), grades them (grade_eval.py, Haiku x3 per-fact judge) and
@@ -32,7 +33,9 @@ P47 = {'grep': ('grep', [], True), 'gc': ('grep-cortex', [], True), 'gc-cand': (
        'bundle': ('cortex-hybrid', [], False), 'cand': ('cortex-hybrid', ['CORTEX_PROFILE=candidate'], False),
        # cand2 = candidate + the free context components C3 (duplicate folding), C4 (bounded open), C8 (lean surface)
        'cand2': ('cortex-hybrid', ['CORTEX_PROFILE=candidate', 'CORTEX_GREP_DEDUPE=1', 'CORTEX_OPEN_CHARS=12000', 'CORTEX_TOOLS=lean'], False),
-       'gc-cand2': ('grep-cortex', ['CORTEX_PROFILE=candidate', 'CORTEX_GREP_DEDUPE=1', 'CORTEX_OPEN_CHARS=12000', 'CORTEX_TOOLS=lean'], True)}
+       'gc-cand2': ('grep-cortex', ['CORTEX_PROFILE=candidate', 'CORTEX_GREP_DEDUPE=1', 'CORTEX_OPEN_CHARS=12000', 'CORTEX_TOOLS=lean'], True),
+       # #54 search-first gate: #49's G+C-cand + CORTEX_SEARCH_FIRST=1
+       'gc-cand-sf': ('grep-cortex', ['CORTEX_PROFILE=candidate', 'CORTEX_SEARCH_FIRST=1'], True)}
 LEAN_VARIANTS = ('cand2', 'gc-cand2')
 P47_FLAGS = ['--fair-grep', '--call-chars', '29500', '--call-ceil', '12', '--no-inject']
 
@@ -173,6 +176,9 @@ def main():
     ap.add_argument('--stop-usage', type=float, default=0.75)
     ap.add_argument('--final', action='store_true')
     ap.add_argument('--allow-extra-look', action='store_true')
+    ap.add_argument('--budgets', help='--p47 only: several caps in one look, e.g. 0,24000 (one invocation = one look)')
+    ap.add_argument('--arms-root', help='lme-dev only: arms folder outside the repo (default ~/Developer/cortex-arms-p47-lme/arms)')
+    ap.add_argument('--strip-recall', action='store_true', help='grade without the CORTEX recall line (CORTEX_JUDGE_STRIP_RECALL=1)')
     a = ap.parse_args()
     if a.set == 'lme-final100' and not a.final:
         sys.exit('final100 is reserved for the final claim: pass --final only for that run')
@@ -192,6 +198,8 @@ def main():
     qs, src = split(a.set)
     out = base / 'runs' / a.name
     armroot = SEALED / 'arms' if sealed else Path.home() / 'Developer' / ('cortex-arms-p47-lme' if a.set == 'lme-dev' else 'cortex-sealed-smoke') / 'arms'   # arms live outside the repo
+    if a.arms_root and not sealed:
+        armroot = Path(a.arms_root).expanduser()
     out.mkdir(parents=True, exist_ok=True)
     armroot.mkdir(parents=True, exist_ok=True)
     qfile = out / 'questions-dated.json'
@@ -200,6 +208,10 @@ def main():
     commit = subprocess.run(['git', '-C', str(LA.REPO), 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
     look = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'set': a.set, 'name': a.name, 'variants': variants,
             'budget': a.budget, 'commit': commit, 'n': len(qs)}
+    if a.budgets:
+        look['budgets'] = [int(x) for x in a.budgets.split(',')]
+    if a.strip_recall:
+        look['strip_recall'] = True
     if sealed:
         looks.append(look)
         looks_f.write_text(json.dumps(looks, indent=1))
@@ -248,18 +260,20 @@ def main():
 
 
 def run_p47(a, qs, variants, out, armroot, qfile, log, look, fails):
-    for v in variants:
-        with ThreadPoolExecutor(a.workers) as ex:
-            for qid, rc, tail in ex.map(lambda q: p47_build(q['id'], armroot, v, a.budget), qs):
-                if rc:
-                    fails[f'build-{v}'] += 1
-                    log.write(f'BUILD FAILED ({v}) {qid} {tail}\n')
-    ok = [q for q in qs if all((armroot / q['id'] / f'.built-{v}-{cond(a.budget)}').exists() for v in variants)]
+    budgets = [int(x) for x in a.budgets.split(',')] if a.budgets else [a.budget]
+    for b in budgets:
+        for v in variants:
+            with ThreadPoolExecutor(a.workers) as ex:
+                for qid, rc, tail in ex.map(lambda q: p47_build(q['id'], armroot, v, b), qs):
+                    if rc:
+                        fails[f'build-{v}-{cond(b)}'] += 1
+                        log.write(f'BUILD FAILED ({v} {cond(b)}) {qid} {tail}\n')
+    ok = [q for q in qs if all((armroot / q['id'] / f'.built-{v}-{cond(b)}').exists() for v in variants for b in budgets)]
     stopped = None
     batches = [ok[i:i + 30] for i in range(0, len(ok), 30)]
-    for k, chunk in enumerate(batches, 1):        # arms interleaved per question so machine load hits them alike
-        jobs = [(q['id'], f'{v}-{cond(a.budget)}', p47_dir(armroot, q['id'], v, a.budget), qfile, out, P47[v][2])
-                for q in chunk for v in variants]
+    for k, chunk in enumerate(batches, 1):        # arms (and conditions) interleaved per question so machine load hits them alike
+        jobs = [(q['id'], f'{v}-{cond(b)}', p47_dir(armroot, q['id'], v, b), qfile, out, P47[v][2])
+                for q in chunk for b in budgets for v in variants]
         with ThreadPoolExecutor(a.workers) as ex:
             for qid, lab, rc, tail in ex.map(p47_run, jobs):
                 if rc:
@@ -269,22 +283,27 @@ def run_p47(a, qs, variants, out, armroot, qfile, log, look, fails):
         if u is None or u >= a.stop_usage:
             stopped = f'after batch {k} of {len(batches)}: 7-day usage {u}'
             break
-    for v in variants:
-        d = out / f'{v}-{cond(a.budget)}'
-        if not d.is_dir():
-            fails[f'no-answers-{v}'] += 1
-            continue
-        for tag, env in (('', {}), ('-v2', {'CORTEX_JUDGE_V2': '1'})):
-            r = subprocess.run([sys.executable, str(HERE / 'grade_eval.py'), '--questions', str(qfile), '--results', str(d),
-                                '--judges', '3'], capture_output=True, text=True, env={**__import__('os').environ, **env})
-            log.write(r.stdout[-2000:] + r.stderr[-2000:])
-            if r.returncode:
-                fails[f'grade{tag}-{v}'] += 1
-    res = {'look': look, 'failures': dict(fails), 'stopped': stopped, 'built': len(ok),
-           **totals(out, armroot, ok, variants, a.budget, p47=True)}
+    strip = {'CORTEX_JUDGE_STRIP_RECALL': '1'} if a.strip_recall else {}
+    for b in budgets:
+        for v in variants:
+            d = out / f'{v}-{cond(b)}'
+            if not d.is_dir():
+                fails[f'no-answers-{v}-{cond(b)}'] += 1
+                continue
+            for tag, env in (('', {}), ('-v2', {'CORTEX_JUDGE_V2': '1'})):
+                r = subprocess.run([sys.executable, str(HERE / 'grade_eval.py'), '--questions', str(qfile), '--results', str(d),
+                                    '--judges', '3'], capture_output=True, text=True, env={**__import__('os').environ, **env, **strip})
+                log.write(r.stdout[-2000:] + r.stderr[-2000:])
+                if r.returncode:
+                    fails[f'grade{tag}-{v}-{cond(b)}'] += 1
+    if not a.budgets:                               # single condition: the original output, unchanged
+        res = {'look': look, 'failures': dict(fails), 'stopped': stopped, 'built': len(ok),
+               **totals(out, armroot, ok, variants, a.budget, p47=True)}
+    else:
+        res = {'look': look, 'failures': dict(fails), 'stopped': stopped, 'built': len(ok),
+               'conditions': {cond(b): totals(out, armroot, ok, variants, b, p47=True) for b in budgets}}
     (out / 'summary.json').write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
-
 
 if __name__ == '__main__':
     try:
