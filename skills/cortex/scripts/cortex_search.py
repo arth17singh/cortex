@@ -99,6 +99,25 @@ def ceil_out(text, ceil=None):
     return text[:cut] + f'\n[... {len(text) - cut} more characters not shown; open a narrower range]'
 
 
+def minmax(scores):
+    if not scores:
+        return {}
+    lo, hi = min(scores.values()), max(scores.values())
+    return {k: ((v - lo) / (hi - lo) if hi > lo else 1.0) for k, v in scores.items()}
+
+
+def convex_fuse(lex_lists, dense, alpha=0.5):
+    """C9 (Bruch et al. 2023): per-query min-max normalised lexical scores (max over the queries) and min-max
+    normalised dense cosines, combined as alpha*lex + (1-alpha)*dense over the union; a missing channel counts 0."""
+    lex = {}
+    for sc in lex_lists:
+        for d, v in minmax(sc).items():
+            lex[d] = max(lex.get(d, 0.0), v)
+    den = minmax(dense)
+    pool = set(lex) | set(den)
+    return sorted(pool, key=lambda d: (-(alpha * lex.get(d, 0.0) + (1 - alpha) * den.get(d, 0.0)), d))
+
+
 def rrf(lists, weights=None):
     """Reciprocal rank fusion of ranked id lists."""
     score = defaultdict(float)
@@ -506,13 +525,14 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
                 if r['id'] in sup:
                     sc *= .85
         return sc
-    lists, first = [], []
+    lists, first, lex_sc = [], [], []
     for k, q in enumerate(queries):
         sc = R.bm25(L.tokens(q))
         ranked_q = sorted(((boost(s, d), d) for s, d in sc), reverse=True)
         if k == 0:
             first = ranked_q
         lists.append([d for _, d in ranked_q])
+        lex_sc.append({d: s for s, d in ranked_q})
     lexical = rrf(lists) if len(lists) > 1 else (lists[0] if lists else [])
     if os.environ.get('CORTEX_KEYS'):                         # idea ledger #22/#19: append-only keys vote for passages
         import cortex_keys as KY
@@ -533,13 +553,22 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
         try:
             import cortex_embed as E
             ea = os.environ.get('CORTEX_EMBED_ALTS')
+            dsims = {}                                     # best cosine per doc (for score fusion, C9)
             if ea == 'concat' and len(queries) > 1:        # #39 variant: one embedding of question + alternatives
-                dl = [d for _, d in E.dense(root, ' '.join(queries), emb_model, k=400)]
+                pairs = E.dense(root, ' '.join(queries), emb_model, k=400)
+                dl = [d for _, d in pairs]
+                dsims = {d: x for x, d in pairs}
             elif ea == '1' and len(queries) > 1:           # #39: one dense list per query, fused like the lexical side
-                dls = [x for x in ([d for _, d in E.dense(root, q, emb_model, k=400)] for q in queries) if x]
+                per = [E.dense(root, q, emb_model, k=400) for q in queries]
+                dls = [x for x in ([d for _, d in ps] for ps in per) if x]
                 dl = rrf(dls) if dls else []
+                for ps in per:
+                    for x, d in ps:
+                        dsims[d] = max(dsims.get(d, -1.0), x)
             else:
-                dl = [d for _, d in E.dense(root, query, emb_model, k=400)]
+                pairs = E.dense(root, query, emb_model, k=400)
+                dl = [d for _, d in pairs]
+                dsims = {d: x for x, d in pairs}
             if not dl:
                 _embed_fallback(root, emb_model, 'no vectors for this model')
             if dl:
@@ -552,7 +581,12 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
                     cov = (sum(1 for t in rare if t in seen) / len(rare)) if rare else 0.0
                     hi = float(os.environ.get('CORTEX_EMBED_W_HI', '4'))
                     w = 1.0 if cov >= float(os.environ.get('CORTEX_EMBED_COV', '1.0')) else hi   # tuned on dev + bb19 only (2026-11-05)
-                lexical = rrf([lexical, dl], [1.0, w]) if os.environ.get('CORTEX_EMBED_ONLY') != '1' else dl
+                if os.environ.get('CORTEX_EMBED_ONLY') == '1':
+                    lexical = dl
+                elif os.environ.get('CORTEX_FUSE') == 'cc':  # C9: min-max convex combination keeps the exact winner
+                    lexical = convex_fuse(lex_sc, dsims, float(os.environ.get('CORTEX_FUSE_ALPHA', '0.5')))
+                else:
+                    lexical = rrf([lexical, dl], [1.0, w])
         except Exception as e:                      # keyword ranking still works; the miss is logged, not silent
             _embed_fallback(root, emb_model, type(e).__name__ + ': ' + str(e)[:120])
     hints = []

@@ -198,5 +198,17 @@ class Profiles(unittest.TestCase):
             os.environ.update(saved)
 
 
+class ConvexFusion(unittest.TestCase):
+    """C9: the exact lexical winner stays on top unless dense evidence is strong on both channels."""
+    def test_lexical_winner_kept(self):
+        import cortex_search as S
+        lex = [{'a': 10.0, 'b': 5.0, 'c': 1.0}]
+        dense = {'x': 0.9, 'y': 0.8, 'b': 0.85, 'c': 0.3}
+        out = S.convex_fuse(lex, dense, 0.5)
+        self.assertEqual(out[0], 'b')          # strong on both channels
+        self.assertLess(out.index('a'), out.index('y'))   # lexical rank-1 absent from dense still beats dense-only y
+        self.assertEqual(S.minmax({'k': 3.0}), {'k': 1.0})
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
