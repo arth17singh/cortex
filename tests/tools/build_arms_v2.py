@@ -255,7 +255,7 @@ def main():
     ap.add_argument('--project', required=True)
     ap.add_argument('--notes')
     ap.add_argument('--v5-project')
-    ap.add_argument('--embed-model', default='all-minilm:l6-v2')
+    ap.add_argument('--embed-model', default='all-minilm:l6-v2', help="'none': no CORTEX_EMBED (keyword-only CORTEX, the shipped default)")
     ap.add_argument('--only')
     ap.add_argument('--code-date')
     ap.add_argument('--no-code', action='store_true')
@@ -299,15 +299,16 @@ def main():
             shutil.rmtree(mo)
         memory_only(a.project, mo)
         a.project, a.v5_project = str(mo), None
+    emb = {} if a.embed_model == 'none' else {'CORTEX_EMBED': a.embed_model}   # 'none': keyword-only (#60 default arm)
     plan = {
         'none': lambda d: arm_none(d, a.project, title),
         'grep': lambda d: arm_grep(d, a.project, a.notes, title),
         'cortex-kw': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env)),
         'cortex-emb': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model, CORTEX_EMBED_ONLY='1')),
-        'cortex-hybrid': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model)),
+        'cortex-hybrid': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, **emb)),
         # #47 grep + CORTEX: the CORTEX arm with the native shell/file tools kept (run_eval keeps them for labels that
         # start with "grep") and the same allowlist and search note as the fair grep arm
-        'grep-cortex': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model)),
+        'grep-cortex': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, **emb)),
     }
     if a.v5_project:
         plan['v5'] = lambda d: arm_v5(d, a.v5_project)

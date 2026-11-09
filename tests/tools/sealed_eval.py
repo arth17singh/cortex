@@ -29,7 +29,8 @@ TEST = LA.DATA / 'questions-test400.json'
 MAX_LOOKS = 5
 EXTRA_PROFILES = {'candidate': ['CORTEX_PROFILE=candidate']}     # profile arms (cortex_lib.PROFILES)
 # protocol #47 arms (--p47): name -> (builder arm, extra env, native shell/file tools kept)
-P47 = {'grep': ('grep', [], True), 'gc': ('grep-cortex', [], True), 'gc-cand': ('grep-cortex', ['CORTEX_PROFILE=candidate'], True),
+P47 = {'gc-kw': ('grep-cortex', ['--embed-model=none'], True),     # #60: grep + keyword-only CORTEX (the shipped default)
+       'grep': ('grep', [], True), 'gc': ('grep-cortex', [], True), 'gc-cand': ('grep-cortex', ['CORTEX_PROFILE=candidate'], True),
        'bundle': ('cortex-hybrid', [], False), 'cand': ('cortex-hybrid', ['CORTEX_PROFILE=candidate'], False),
        # cand2 = candidate + the free context components C3 (duplicate folding), C4 (bounded open), C8 (lean surface)
        'cand2': ('cortex-hybrid', ['CORTEX_PROFILE=candidate', 'CORTEX_GREP_DEDUPE=1', 'CORTEX_OPEN_CHARS=12000', 'CORTEX_TOOLS=lean'], False),
@@ -64,7 +65,7 @@ def p47_build(qid, root, v, cap):
     arm, extra, _ = P47[v]
     r = subprocess.run([sys.executable, str(HERE / 'build_arms_v2.py'), str(root / qid), '--corpus', 'lme',
                         '--project', str(LA.DATA / 'projects' / qid), '--iso', '--only', arm, '--ctx-cap', str(cap),
-                        *P47_FLAGS, f'--suffix=-{v}-{cond(cap)}'] + sum((['--extra-env', kv] for kv in extra), [])
+                        *P47_FLAGS, f'--suffix=-{v}-{cond(cap)}'] + sum(([kv] if kv.startswith('--') else ['--extra-env', kv] for kv in extra), [])
                        + (['--lean-rules'] if v in LEAN_VARIANTS else []),
                        capture_output=True, text=True)
     if not r.returncode:
