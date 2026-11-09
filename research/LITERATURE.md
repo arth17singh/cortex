@@ -4925,3 +4925,26 @@ Entered from research_notes/Grep superset design/research.json; each work was op
 - **Evidence level:** vendor or blog page (not peer reviewed)
 - **What we learned for CORTEX:** Manually read failing transcripts before trusting a null: a 42%->95% swing came from grader and task faults. Start every question/arm from a clean sandbox (no shared state, no previous-trial files), isolate per-fact judges, and record turns, calls, total tokens and time per trial in the same schema for all three arms. Vendor blog, not peer reviewed.
 - **Topic:** Eval methodology
+
+## 2026-11-09 · Tool choice and retrieval decisions (context for the search-first gate, #54)
+Why these: #49/#50 showed that a grep + CORTEX agent's first tool predicts its loss on low-overlap questions (D-shop:
+grep-first questions score far below CORTEX-only on the same questions). The question "when, and with which tool, should
+an agent retrieve?" has a literature; these three set the frame. All read at abstract depth (arXiv API metadata).
+
+**[yao2023react] ReAct: Synergizing Reasoning and Acting in Language Models.** Yao, Zhao, Yu, Du, Shafran, Narasimhan, Cao. ICLR 2023 (arXiv:2210.03629).
+- **What it is:** Interleaves reasoning traces with actions (e.g. search, lookup) so the model plans, acts, observes and revises; the loop every Claude Code agent in our answer runs follows.
+- **Evidence level:** peer-reviewed (ICLR).
+- **What we learned for CORTEX:** in an interleaved loop the first action conditions every later one (what the agent observes first frames its next query). That is the mechanism the #54 gate targets: one ranked memory_search before any archive grep puts associative evidence into the first observation.
+- **Topic:** Agentic search
+
+**[asai2023selfrag] Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection.** Asai, Wu, Wang, Sil, Hajishirzi. arXiv:2310.11511 (2023).
+- **What it is:** Trains a model to decide on demand whether to retrieve and to critique retrieved passages and its own output with reflection tokens, instead of retrieving a fixed number of passages every time.
+- **Evidence level:** preprint (abstract read).
+- **What we learned for CORTEX:** retrieval decisions can be made per need rather than fixed; CORTEX cannot train the agent, so it can only shape the decision with tool descriptions, rules or hooks. The gate is a hard, rule-based version of "retrieve before answering", applied only to the order of tools, not to whether grep may be used.
+- **Topic:** Retrieval decisions
+
+**[schick2023toolformer] Toolformer: Language Models Can Teach Themselves to Use Tools.** Schick, Dwivedi-Yu, Dessì, Raileanu, Lomeli, Zettlemoyer, Cancedda, Scialom. arXiv:2302.04761 (2023).
+- **What it is:** A model learns, self-supervised, which API to call, when, and with what arguments, keeping calls that reduce its loss on the following tokens.
+- **Evidence level:** preprint (abstract read).
+- **What we learned for CORTEX:** tool choice is a learned skill tied to what helps the next tokens; a general agent's habits (grep for lookups) need not match which tool helps a memory question. Without training, CORTEX's levers are the tool surface (descriptions, order) and guards: #54 tests the guard.
+- **Topic:** Tool use
