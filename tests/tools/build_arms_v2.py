@@ -298,7 +298,7 @@ def main():
             shutil.rmtree(d)
         build(d)
         stale = d / 'memory' / 'chats' / '.gitignore'   # written by the LongMemEval adapter (`*`); the shipped archive
-        if name.startswith('cortex') and stale.exists():  # never has one (cortex_archive.chats_dir) and it hides every
+        if (name.startswith('cortex') or name == 'grep-cortex') and stale.exists():  # never has one (cortex_archive.chats_dir); it hides every
             stale.unlink()                                # chat from Claude Code's grep, so the copy mirrors the product
         kind = 'cortex' if name.startswith('cortex') else 'grep-cortex' if name == 'grep-cortex' else 'grep' if name == 'grep' else 'none'
         if a.iso or a.budget:

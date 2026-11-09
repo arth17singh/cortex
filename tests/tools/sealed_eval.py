@@ -172,7 +172,7 @@ def main():
     if a.set == 'lme-final100' and not a.final:
         sys.exit('final100 is reserved for the final claim: pass --final only for that run')
     sealed = a.set not in ('lme-dev-smoke', 'lme-dev')
-    base = SEALED if sealed else LA.REPO / 'tests' / 'results' / 'sealed-smoke'
+    base = SEALED if sealed else LA.REPO / 'tests' / 'results' / ('p47-lme' if a.set == 'lme-dev' else 'sealed-smoke')
     looks_f = SEALED / 'looks.json'
     SEALED.mkdir(parents=True, exist_ok=True)
     looks = json.load(open(looks_f)) if looks_f.exists() else []
