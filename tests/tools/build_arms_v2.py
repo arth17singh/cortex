@@ -26,6 +26,20 @@ SKILL_SRC = REPO / 'skills' / 'cortex'
 V5_SKILL = Path.home() / '.claude' / 'skills' / 'cortex.v5-backup-2026-11-04'
 READ_ONLY = ['Bash(grep:*)', 'Bash(rg:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(sed -n:*)', 'Bash(cat:*)',
              'Bash(wc:*)', 'Bash(ls:*)', 'Bash(find:*)', 'Bash(cd:*)']
+# protocol #47 (2026-11-08): the plain-grep arm gets every read-only text tool its agents reached for in round 3
+# (cut/sort/uniq/awk/tr were denied then and each denial cost one of 3 calls) plus a search note written with the
+# same care as CORTEX's instructions; the same allowlist and note go into the grep + CORTEX arm.
+READ_ONLY_FULL = READ_ONLY + ['Bash(cut:*)', 'Bash(sort:*)', 'Bash(uniq:*)', 'Bash(awk:*)', 'Bash(tr:*)', 'Bash(nl:*)',
+                              'Bash(printf:*)', 'Bash(echo:*)', 'Bash(rev:*)', 'Bash(comm:*)', 'Bash(column:*)']
+GREP_NOTE = ('\n## Searching the history\nThe full text of every past chat is in `{d}`, one file per chat; every block starts with '
+             '`[L<n> <date> <time> <ROLE>]`. Read it with the shell (grep or rg, cut, sort, uniq, awk, tr, head, tail, '
+             '`sed -n`, cat, wc, ls, find) or the Grep, Read and Glob tools. What works: start with one broad case-insensitive '
+             'alternation over every chat, clipped so many hits fit, e.g. `grep -rniE \'word|synonym|other word\' {d} | '
+             'cut -c1-300 | head -60`; learn the archive\'s own words, names and ids from those hits and search again with '
+             'them; combine conditions with `grep -iE \'A\' ... | grep -iE \'B\'`; read around a hit with '
+             '`sed -n \'120,170p\' {d}<file>.txt`; for the current state, prefer the newest dated mention. If the answer '
+             'is not there, say so instead of guessing.\n')
+CTX_HOOK = REPO / 'tests' / 'tools' / 'context_cap_hook.py'
 TOOLS = ['mcp__cortex__memory_search', 'mcp__cortex__memory_open', 'mcp__cortex__memory_timeline',
          'mcp__cortex__memory_brief', 'mcp__cortex__memory_grep']
 
@@ -175,6 +189,46 @@ def add_budget(dst, n, kind):
     md.write_text(md.read_text(encoding='utf-8').rstrip() + '\n' + ISO_NOTE[kind], encoding='utf-8')
 
 
+def fair_grep(dst, kind, on):
+    """#47: the grep arm (and the grep side of grep + CORTEX) with the full read-only allowlist and the search note;
+    the round-3 isolation note that listed only a few shell tools is replaced."""
+    if not on:
+        if kind == 'grep-cortex':
+            raise SystemExit('grep-cortex needs --fair-grep')
+        return
+    sp = dst / '.claude' / 'settings.json'
+    s = json.loads(sp.read_text())
+    s['permissions']['allow'] = READ_ONLY_FULL + (TOOLS if kind == 'grep-cortex' else [])
+    sp.write_text(json.dumps(s, indent=1))
+    md = dst / 'CLAUDE.md'
+    text = md.read_text(encoding='utf-8').replace(ISO_NOTE['grep'], '\n').replace(ISO_NOTE['cortex'], '\n')
+    md.write_text(text.rstrip() + '\n' + GREP_NOTE.format(d='chats/' if kind == 'grep' else 'memory/chats/'), encoding='utf-8')
+
+
+def drop_inject(dst):
+    sp = dst / '.claude' / 'settings.json'
+    s = json.loads(sp.read_text())
+    s.get('hooks', {}).pop('UserPromptSubmit', None)
+    sp.write_text(json.dumps(s, indent=1))
+
+
+def add_ctx(dst, cap, per, ceil):
+    """#47: the context-budget hook first in PreToolUse and PostToolUse (every tool), identical in every arm, with
+    one fixed note on the budget when a cap is set."""
+    sp = dst / '.claude' / 'settings.json'
+    s = json.loads(sp.read_text())
+    hook = {'matcher': '*', 'hooks': [{'type': 'command', 'timeout': 10, 'command': f'python3 {CTX_HOOK}'}]}
+    for ev in ('PreToolUse', 'PostToolUse'):
+        s.setdefault('hooks', {}).setdefault(ev, []).insert(0, hook)
+    s.setdefault('env', {}).update({'CORTEX_CTX_CAP': str(cap), 'CORTEX_CALL_CHARS': str(per), 'CORTEX_CALL_CEIL': str(ceil)})
+    sp.write_text(json.dumps(s, indent=1))
+    if cap > 0:
+        md = dst / 'CLAUDE.md'
+        md.write_text(md.read_text(encoding='utf-8').rstrip() + f'\n\n## Budget\nTool output for this question is limited to '
+                      f'{cap:,} characters in total; once it is used up, further calls are refused. Answer from what you '
+                      'found and say what you could not confirm.\n', encoding='utf-8')
+
+
 def arm_v5(dst, v5_project):
     shutil.copytree(v5_project, dst, symlinks=True)
     idx = dst / 'memory' / 'INDEX.md'
@@ -199,6 +253,11 @@ def main():
     ap.add_argument('--budget', type=int, default=0, help='hard tool-call budget per question (PreToolUse hook)')
     ap.add_argument('--extra-env', action='append', default=[], help='K=V added to the cortex arms\' environment (v9 flags)')
     ap.add_argument('--suffix', default='', help='appended to arm folder names (two variants of one arm side by side)')
+    ap.add_argument('--fair-grep', action='store_true', help='#47: full read-only shell allowlist + search note in grep arms')
+    ap.add_argument('--ctx-cap', type=int, default=-1, help='#47: cumulative tool-output cap in chars (0 = count only; -1 = no hook)')
+    ap.add_argument('--call-chars', type=int, default=0, help='#47: per-call output ceiling in chars, every tool alike')
+    ap.add_argument('--call-ceil', type=int, default=0, help='#47: loose safety ceiling on attempted calls')
+    ap.add_argument('--no-inject', action='store_true', help='#47: no UserPromptSubmit injection (it would escape the cap)')
     a = ap.parse_args()
     root = Path(a.arms).resolve()
     if REPO in [root, *root.parents]:
@@ -225,6 +284,9 @@ def main():
         'cortex-kw': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env)),
         'cortex-emb': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model, CORTEX_EMBED_ONLY='1')),
         'cortex-hybrid': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model)),
+        # #47 grep + CORTEX: the CORTEX arm with the native shell/file tools kept (run_eval keeps them for labels that
+        # start with "grep") and the same allowlist and search note as the fair grep arm
+        'grep-cortex': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model)),
     }
     if a.v5_project:
         plan['v5'] = lambda d: arm_v5(d, a.v5_project)
@@ -238,9 +300,16 @@ def main():
         stale = d / 'memory' / 'chats' / '.gitignore'   # written by the LongMemEval adapter (`*`); the shipped archive
         if name.startswith('cortex') and stale.exists():  # never has one (cortex_archive.chats_dir) and it hides every
             stale.unlink()                                # chat from Claude Code's grep, so the copy mirrors the product
+        kind = 'cortex' if name.startswith('cortex') else 'grep-cortex' if name == 'grep-cortex' else 'grep' if name == 'grep' else 'none'
         if a.iso or a.budget:
-            add_budget(d, a.budget, 'cortex' if name.startswith('cortex') else 'grep' if name == 'grep' else 'none')
-        if name.startswith('cortex'):
+            add_budget(d, a.budget, 'cortex' if kind == 'grep-cortex' else kind)
+        if kind in ('grep', 'grep-cortex'):
+            fair_grep(d, kind, a.fair_grep)
+        if kind in ('cortex', 'grep-cortex') and a.no_inject:
+            drop_inject(d)
+        if a.ctx_cap >= 0:
+            add_ctx(d, a.ctx_cap, a.call_chars, a.call_ceil)
+        if name.startswith('cortex') or name == 'grep-cortex':
             assert_grep_sees_archive(d, 'memory/chats')
         elif name == 'grep':
             assert_grep_sees_archive(d, 'chats')
