@@ -253,28 +253,41 @@ class Release90(unittest.TestCase):
     session; a v8-format project is 'current', not told to upgrade."""
 
     def test_push_is_opt_in(self):
-        import io
+        """Without CORTEX_PUSH=1 the hook never searches (no memory pack); with it, it does."""
+        import io, json as J, types
         import cortex_inject as I
-
-        class Probe(io.StringIO):
-            read_called = False
-
-            def read(self, *a):
-                Probe.read_called = True
-                return '{}'
-        old_in, old_env = sys.stdin, os.environ.pop('CORTEX_PUSH', None)
-        try:
-            sys.stdin = Probe()
-            I.main()
-            self.assertFalse(Probe.read_called, 'the push must not even read the prompt unless CORTEX_PUSH=1')
-            os.environ['CORTEX_PUSH'] = '1'
-            I.main()
-            self.assertTrue(Probe.read_called)
-        finally:
-            sys.stdin = old_in
-            os.environ.pop('CORTEX_PUSH', None)
-            if old_env is not None:
-                os.environ['CORTEX_PUSH'] = old_env
+        calls = []
+        fake = types.ModuleType('cortex_search')
+        fake.search = lambda root, q, *a, **k: calls.append(q) or {'abstain': True, 'strength': 0, 'linked_subjects': [],
+                                                                  'rejected': [], 'current': [], 'history_chains': [], 'evidence': []}
+        old_mod, old_in = sys.modules.get('cortex_search'), sys.stdin
+        old_env = {k: os.environ.pop(k, None) for k in ('CORTEX_PUSH', 'CLAUDE_PROJECT_DIR', 'CORTEX_NESTED')}
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'memory').mkdir()
+            for f in ('INDEX.md', 'LEDGER.md'):
+                (root / 'memory' / f).write_text('# x\n', encoding='utf-8')
+            (root / 'CLAUDE.md').write_text('# P\n<!-- CORTEX:BEGIN v8 -->\nCORTEX memory.\n<!-- CORTEX:END -->\n', encoding='utf-8')
+            msg = J.dumps({'prompt': 'please reinstall the template packages from the repo', 'cwd': str(root), 'session_id': ''})
+            try:
+                sys.modules['cortex_search'] = fake
+                sys.stdin = io.StringIO(msg)
+                I.main()
+                self.assertEqual(calls, [], 'no search without CORTEX_PUSH=1')
+                os.environ['CORTEX_PUSH'] = '1'
+                sys.stdin = io.StringIO(msg)
+                I.main()
+                self.assertEqual(len(calls), 1)
+            finally:
+                sys.stdin = old_in
+                if old_mod is not None:
+                    sys.modules['cortex_search'] = old_mod
+                else:
+                    sys.modules.pop('cortex_search', None)
+                os.environ.pop('CORTEX_PUSH', None)
+                for k, v in old_env.items():
+                    if v is not None:
+                        os.environ[k] = v
 
     def test_never_resend(self):
         import uuid

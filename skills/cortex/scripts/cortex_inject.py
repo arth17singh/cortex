@@ -17,7 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 BUDGET_CHARS = 1600      # ~400 tokens
 MIN_STRENGTH = .30
-# v9.0: the per-message push is opt-in (CORTEX_PUSH=1). Evidence (research/EXPERIMENTS.md #62, #65, #67): it fired on
+# v9.0: the per-message memory pack is opt-in (CORTEX_PUSH=1); cross-chat news ("meanwhile") and pending-capture
+# reminders still arrive when there is something new (event-driven and short; not part of the tests below).
+# Evidence for the pack (research/EXPERIMENTS.md #62, #65, #67): it fired on
 # 89% of real prompts at ~350 tokens each, a quarter of it repeated, with no accuracy gain in long sessions, and no
 # rule built from its own scores kept it quiet when history did not matter. PUSH_DEFAULT is set by the pre-registered
 # v9.0 product rule (on only if #64 stage 2 shows a clear win with no cost on the controls).
@@ -80,8 +82,9 @@ def unsent(lines, session_id):
 
 
 def main():
-    if os.environ.get('CORTEX_NESTED') or os.environ.get('CORTEX_PUSH', PUSH_DEFAULT) != '1':
+    if os.environ.get('CORTEX_NESTED'):
         return
+    push = os.environ.get('CORTEX_PUSH', PUSH_DEFAULT) == '1'   # the topical memory pack; news and pending stay
     try:
         data = json.loads(sys.stdin.read() or '{}')
         prompt = (data.get('prompt') or '').strip()
@@ -94,8 +97,10 @@ def main():
         import cortex_hook as H
         if H.memory_switch(root, data.get('session_id') or '')[0]:   # reading off or CORTEX off
             return
-        import cortex_search as S
-        p = S.search(root, prompt[:600])
+        p = None
+        if push:
+            import cortex_search as S
+            p = S.search(root, prompt[:600])
         pending = []
         try:
             for x in json.loads((root / 'memory' / '.pending.json').read_text())[:3]:
@@ -105,7 +110,7 @@ def main():
                                f'{c.get("id")} or --coexists, then carry on.')
         except (OSError, ValueError):
             pass
-        relevant = not (p['abstain'] or (p['strength'] < MIN_STRENGTH and not p['linked_subjects'] and not p['rejected']))
+        relevant = bool(p) and not (p['abstain'] or (p['strength'] < MIN_STRENGTH and not p['linked_subjects'] and not p['rejected']))
         import cortex_tools as T
         try:
             news = T.meanwhile(root, data.get('session_id') or '')
