@@ -4948,3 +4948,709 @@ an agent retrieve?" has a literature; these three set the frame. All read at abs
 - **Evidence level:** preprint (abstract read).
 - **What we learned for CORTEX:** tool choice is a learned skill tied to what helps the next tokens; a general agent's habits (grep for lookups) need not match which tool helps a memory question. Without training, CORTEX's levers are the tool surface (descriptions, order) and guards: #54 tests the guard.
 - **Topic:** Tool use
+
+## 2026-11-10 · Selective injection gating and win-or-strip design (research notes "Selective memory injection gating" and "Making always on memory beat grep")
+
+Entered 2026-11-10 from six research notes. Only works those notes cite with a source (URL, arXiv id or DOI) appear. Numbers are as the notes give them, with conditions; none were re-verified against the papers here. Entries whose evidence level says SECONDARY, UNVERIFIED, abstract only or snippet only got their content from summaries, aggregator pages, catalogue records or search snippets and must be checked before citing. Where the notes give no authors, title or year, the entry says so, and the BibTeX note field repeats it (a title in the heading may then be a descriptive label, not the paper's own title). Items already in this record (for example Self-RAG, FLARE, Adaptive-RAG, The Power of Noise, Lost in the Middle, Context Rot, the AGENTS.md evaluation, MMR, Anderson and Schooler 1991, the Claude Code memory and hooks docs, Cursor rules, Windsurf and Devin docs, Cline, Copilot Memory docs, MemGPT, Mem0, Zep) were not re-entered.
+
+**[moskvoretskii2025adaptive] Benchmark of 35 adaptive-retrieval methods (uncertainty estimation versus trained pipelines).** Moskvoretskii et al.. arXiv 2501.12835, 2025. https://arxiv.org/abs/2501.12835
+- **What it is / what it found:** Compares 8 adaptive-retrieval pipelines and 27 uncertainty-estimation scores on 6 QA sets (500 test questions each, LLaMA-3.1-8B-Instruct, BM25 over Wikipedia) by accuracy, LM calls and retriever calls. Always-RAG is hard to beat; on TriviaQA and MuSiQue always retrieving is below never retrieving; FLARE, DRAGIN, SeaKR and Rowen cost 2-80 LM calls per question for no gain; cheap consistency or entropy scores tie or beat Always-RAG while retrieving on 22-73% of questions; a single threshold fitted on a log grid was as good as learned classifiers.
+- **Evidence level:** preprint (read via the HTML version, tables extracted; independent re-test).
+- **What we learned for CORTEX:** The best-grounded cheap gate for CORTEX is a simple fitted threshold on a free signal (retrieval-score shape), not an LLM-in-the-loop judge; self-knowledge of the base model predicts need poorly (AUC .44-.78), so the gate should not ask the agent whether it needs memory.
+- **Topic:** Adaptive retrieval and gating
+
+**[zhang2024retrievalqa] RetrievalQA (benchmark of 1,271 short-form questions that all require retrieval; TA-ARE prompt).** Zhang et al.. arXiv 2402.16457, 2024. https://arxiv.org/abs/2402.16457
+- **What it is / what it found:** Asked directly whether they need retrieval, models say yes on only 39-94% of questions that all need it; adaptive accuracy ends far below always-retrieve (GPT-3.5 20.8 vs 38.2, GPT-4 37.6 vs 46.0). Self-RAG 7B's threshold is brittle: t=0.25 retrieves 100%, t=0.5 23%, t=0.75 0%. Their TA-ARE prompt raises retrieval rate by +14.9 and accuracy by +6.7 on average.
+- **Evidence level:** preprint (HTML version read).
+- **What we learned for CORTEX:** Do not let the answering model decide whether memory is needed, and do not trust one global threshold carried over from another distribution; a CORTEX gate threshold has to be calibrated on its own prompts.
+- **Topic:** Adaptive retrieval and gating
+
+**[su2024dragin] DRAGIN (dynamic retrieval-augmented generation driven by token-level information need).** Su et al.. ACL 2024; arXiv 2403.10081. https://arxiv.org/abs/2403.10081
+- **What it is / what it found:** Per-token score = entropy x max attention from later tokens x non-stopword indicator; retrieval fires when any token exceeds a threshold. LLaMA-2-13B-Chat beats single retrieval on 2Wiki and HotpotQA but loses to it on IIRC; a threshold sweep (0.3-1.0) left accuracy roughly flat while retrieval count fell, and the deployed thresholds were chosen per dataset and model without a stated procedure. In the independent re-test of 2501.12835 it costs 4.5-5.1 LM calls per question.
+- **Evidence level:** peer-reviewed (ACL 2024 per the notes); results read from the HTML version.
+- **What we learned for CORTEX:** Evidence that threshold tuning is rarely principled in the adaptive-retrieval literature; CORTEX needs a pre-registered threshold rule with a calibration set, not a per-dataset hand pick.
+- **Topic:** Adaptive retrieval and gating
+
+**[yao2024seakr] SeaKR (self-aware knowledge retrieval for adaptive RAG).** Yao et al.. arXiv 2406.19215, 2024. https://arxiv.org/abs/2406.19215
+- **What it is / what it found:** Uncertainty = determinant of the Gram matrix of 20 sampled middle-layer EOS hidden states; retrieve when U > -6, a cut-off set where fewer than 80% of questions were answered correctly on its own data. Gains over DRAGIN, FLARE and Self-RAG on 2Wiki/HotpotQA, but in the independent re-test it cost 9.9-14.6 LM calls per question and lost on NQ (.406 vs Always-RAG .496).
+- **Evidence level:** preprint (HTML version read).
+- **What we learned for CORTEX:** A white-box uncertainty gate needs model internals CORTEX does not have for the Claude agent, and its cut-off was set on the same data it is reported on; do not copy it.
+- **Topic:** Adaptive retrieval and gating
+
+**[ctrla2024] CtrlA (honesty and confidence probes decide when to retrieve).** Authors not given in notes. arXiv 2405.18727, 2024. https://arxiv.org/abs/2405.18727
+- **What it is / what it found:** Probes on hidden representations (an honesty probe and a confidence probe) decide when to retrieve; the abstract claims superiority over existing adaptive RAG.
+- **Evidence level:** abstract only; no numbers verified.
+- **What we learned for CORTEX:** Listed for completeness of the gate-method map; needs hidden states, so it is not usable by a hook-based gate.
+- **Topic:** Adaptive retrieval and gating
+
+**[probingrag2024] Probing-RAG (a prober on intermediate hidden states guides selective document retrieval).** Authors not given in notes. arXiv 2410.13339, 2024. https://arxiv.org/abs/2410.13339
+- **What it is / what it found:** A pre-trained prober on intermediate hidden states decides whether to retrieve; the abstract claims fewer redundant retrieval steps on five open-domain QA sets.
+- **Evidence level:** abstract only; the '50% fewer retrieval calls' figure is from a secondary review (https://www.themoonlight.io/review/probing-rag-self-probing-to-guide-language-models-in-selective-document-retrieval) and is unverified.
+- **What we learned for CORTEX:** Same limitation as CtrlA: requires internals of the answering model.
+- **Topic:** Adaptive retrieval and gating
+
+**[uar2024] UAR (Unified Active Retrieval).** Authors not given in notes. arXiv 2406.12534, 2024. https://arxiv.org/abs/2406.12534
+- **What it is / what it found:** Four orthogonal criteria (when to retrieve and related decisions) cast as plug-and-play classification tasks with 'negligible extra inference cost'.
+- **Evidence level:** abstract only; no numbers.
+- **What we learned for CORTEX:** Supports the shape of a cheap classifier gate with several small criteria, but gives no numbers to calibrate against.
+- **Topic:** Adaptive retrieval and gating
+
+**[mallen2023whennot] When Not to Trust Language Models: Investigating Effectiveness of Parametric and Non-Parametric Memories.** Mallen et al.. ACL 2023; arXiv 2212.10511. https://arxiv.org/abs/2212.10511
+- **What it is / what it found:** Retrieve only when the subject entity's Wikipedia popularity is below a threshold set per relationship type on a dev split (75% of 14k PopQA to choose, 25% to evaluate, 100 random splits). davinci-003 reaches 46.5% on PopQA, 5.3 points above any non-adaptive method, retrieving on 40% of questions; models under 10B gain little because they retrieve almost always; retrieval made davinci-003 wrong on 10% of questions it answered correctly unaided.
+- **Evidence level:** peer-reviewed (ACL 2023 per the notes); HTML version read.
+- **What we learned for CORTEX:** A query-feature gate (entity popularity) with a split-validated threshold is the cleanest published template for tuning a gate without touching the test data; the 10% harmed-by-retrieval rate is the analogue of irrelevant injection hurting.
+- **Topic:** Adaptive retrieval and gating
+
+**[wang2023skr] SKR (self-knowledge guided retrieval augmentation).** Wang et al.. EMNLP Findings 2023; arXiv 2310.05002. https://arxiv.org/abs/2310.05002
+- **What it is / what it found:** Builds 'self-knowledge' labels by comparing accuracy with and without retrieval on training questions, then elicits it for a new question by prompting, in-context examples, a trained classifier or k-NN; best variant SKR-knn (TemporalQA 61.14 EM vs Manual-CoT 54.85 with InstructGPT).
+- **Evidence level:** peer-reviewed (EMNLP Findings 2023 per the notes; ACL Anthology page https://aclanthology.org/2023.findings-emnlp.691); abstract and secondary tables read.
+- **What we learned for CORTEX:** Labels from replayed with/without outcomes plus nearest-neighbour lookup is the closest published match to CORTEX's idea of silver labels mined from replayed transcripts.
+- **Topic:** Adaptive retrieval and gating
+
+**[ding2024rowen] Rowen (retrieval triggered by cross-language or cross-model answer inconsistency).** Ding et al.. arXiv 2402.10612, 2024. https://arxiv.org/abs/2402.10612
+- **What it is / what it found:** Retrieves only when answers are inconsistent across languages (CL) or models (CM). In the independent benchmark it costs 29-80 LM calls and 7-9.5 retriever calls per question with negative self-knowledge correlations.
+- **Evidence level:** abstract only; headline numbers (hallucination-detection F1 +12.3%, correction +27.6%, overhead -41%) are secondary and unverified; the independent re-test numbers come from 2501.12835.
+- **What we learned for CORTEX:** Consistency over many sampled answers is too expensive for a per-prompt hook budget.
+- **Topic:** Adaptive retrieval and gating
+
+**[wang2025ragate] RAGate (gating knowledge augmentation per turn in task-oriented dialogue).** Wang et al.. NAACL Findings 2025; arXiv 2407.21712. https://arxiv.org/abs/2407.21712
+- **What it is / what it found:** On KETOD (52,063 turns, 12.1% human-labelled as needing augmentation) prompted Llama-2 gates reach F1 .046-.123, a QLoRA-tuned Llama-2-7B .41 and a small attention encoder .43. Augmenting every turn lowers generation confidence 10.43% but the gate only 0.36%; a random gate with the same fire count (787) got BLEU 10.01 vs 12.14 for the learned gate and 9.38 for never augmenting; with only the rank-1 snippet the confidence drop shrinks to 2.9%.
+- **Evidence level:** peer-reviewed (NAACL Findings 2025 per the notes); HTML version read.
+- **What we learned for CORTEX:** The closest conversational analogue: a learned gate beat random by only about 2 BLEU at a 16% fire rate, and fewer, better snippets beat more. Supports a high-precision, low-volume injection policy and a random-gate control in the evaluation.
+- **Topic:** Adaptive retrieval and gating
+
+**[anon2026scoredistribution] Retrieval-score distribution signals (score gap, top-k SD, NQC) for abstention.** Authors not given in notes. arXiv 2609.15578, 2026 (year from the arXiv id). https://arxiv.org/abs/2609.15578
+- **What it is / what it found:** Across 11 retrievers and 28 datasets, thresholding the raw top score (the LangChain/LlamaIndex default) gives abstention AUROC .583 against .724 for the score gap s1 - sk; variance-based signals (Gap@k, top-k SD, NQC, LSMV) add up to .16 AUROC where score magnitude carries little signal, at zero extra inference cost.
+- **Evidence level:** preprint (pages 1-4 read).
+- **What we learned for CORTEX:** Direct support for replacing CORTEX's .30 max-score firing rule with a score-distribution gate computed from the same hit list.
+- **Topic:** Gate calibration and evaluation
+
+**[yoran2024nli] Making Retrieval-Augmented Language Models Robust to Irrelevant Context (NLI filter and mixed-relevance fine-tuning).** Yoran et al.. ICLR 2024; arXiv 2310.01558. https://arxiv.org/abs/2310.01558
+- **What it is / what it found:** With few-shot Llama-2-13B and top-1 retrieval, random context costs 1.4-7.9 points against no retrieval (NQ 28.2 vs 29.6, 2Wiki 27.0 vs 32.0, StrategyQA 58.4 vs 65.6). A BART-large NLI filter that drops passages not entailing the answer recovers most of that loss without touching the LLM but also costs some good passages (NQ top-1 41.0 to 38.4, 2Wiki 56.0 to 39.9); fine-tuning on mixed contexts makes random context harmless.
+- **Evidence level:** peer-reviewed (ICLR 2024 per the notes); HTML version read.
+- **What we learned for CORTEX:** A small local NLI relevance filter on (prompt, candidate) pairs is a published, tuning-free mitigation for irrelevant injection, with a measured recall cost that the pre-registration must weigh.
+- **Topic:** Irrelevant context cost
+
+**[amiraz2025distracting] The Distracting Effect (measuring how much a distractor passage misleads RAG).** Amiraz et al.. arXiv 2505.06914, 2025. https://arxiv.org/abs/2505.06914
+- **What it is / what it found:** With the gold passage plus one hard distractor on NQ, accuracy drops 5.9-11.1 points across Llama-3.2-3B to Llama-3.3-70B, Falcon-3-7B and Qwen-2.5-7B; weak distractors cost 0.5-5.4; the drop persists at 70B; fine-tuning on hard distractors gives up to +7.5 over conventional RAG fine-tuning.
+- **Evidence level:** preprint (HTML version read).
+- **What we learned for CORTEX:** One plausible-but-wrong injected record can cost several points even for large models, so precision of what is injected matters more than recall.
+- **Topic:** Irrelevant context cost
+
+**[wu2024irrelevantskew] How Easily do Irrelevant Inputs Skew the Responses of Large Language Models?.** Wu et al.. arXiv 2404.03302, 2024. https://arxiv.org/abs/2404.03302
+- **What it is / what it found:** GPT-4 Turbo, GPT-3.5 Turbo, Gemini Pro and Llama2-7B are much more likely to be misled by irrelevant information that is semantically related to the question than by completely unrelated information; chain of thought and in-context examples make it worse with highly related distractors.
+- **Evidence level:** preprint; search-level summary only, per-model tables not extracted.
+- **What we learned for CORTEX:** Semantically near but irrelevant memory records (CORTEX's typical false positives) are the most harmful kind, so topical similarity alone is not a safe firing signal.
+- **Topic:** Irrelevant context cost
+
+**[shao2026agentmemoryscale] Agent memory at scale (holding evidence fixed while adding irrelevant sessions).** Shao et al.. NeurIPS 2026 Datasets and Benchmarks per the notes; arXiv 2605.07313. https://arxiv.org/abs/2605.07313
+- **What it is / what it found:** On LongMemEval with task evidence fixed, adding irrelevant sessions costs HippoRAG with Qwen3-8B/32B/235B 20.0/19.1/16.0 Pass@B points at the largest scale; LiCoMemory moves only 53.5% to 52.2% but is already below threshold; flat interfaces keep budget but answer wrongly at scale.
+- **Evidence level:** preprint (pages 1-6 read).
+- **What we learned for CORTEX:** Irrelevant material in the memory itself degrades memory systems; a gate has to hold as the archive grows.
+- **Topic:** Irrelevant context cost
+
+**[conflare2024] CONFLARE (conformal retrieval-score cut-offs).** Authors not given in notes. arXiv 2404.04287, 2024 (year from the notes' 'CONFLARE and a 2025 follow-up'). https://www.arxiv.org/abs/2404.04287
+- **What it is / what it found:** Sets the similarity threshold as the empirical (1-alpha) quantile of scores of relevant snippets in a calibration set (conformal cut-off on retrieval scores).
+- **Evidence level:** secondary-only: a search-level summary; the paper was not read.
+- **What we learned for CORTEX:** A distribution-free way to turn a calibration set of relevant records into a firing threshold; verify against the paper before relying on it.
+- **Topic:** Gate calibration and evaluation
+
+**[shi2023gsmic] Large Language Models Can Be Easily Distracted by Irrelevant Context (GSM-IC).** Shi et al.. ICML 2023; arXiv 2302.00093. https://arxiv.org/abs/2302.00093
+- **What it is / what it found:** One irrelevant sentence added to GSM8K problems cuts code-davinci-002 chain-of-thought accuracy from 95.0 to 72.4 (micro); in-topic and role-name-overlapping distractors hurt most; 'feel free to ignore irrelevant information' lifts 72.4 to 77.8 and self-consistency to 88.1.
+- **Evidence level:** peer-reviewed (ICML 2023); ar5iv version read.
+- **What we learned for CORTEX:** The mechanism behind a cost of irrelevant injection (scope: arithmetic word problems, not agents); also the source of the 'topical distractors are worst' result that applies to near-miss memory hits.
+- **Topic:** Irrelevant context cost
+
+**[hackernoon2026toolsetsize] Tool-set size and wrong-tool rates (secondary blog summary).** Authors not given in notes. Hackernoon article (date not given) (year not given in the notes). https://hackernoon.com/ai-agents-pick-the-wrong-tool-more-often-as-you-add-tools-and-research-shows-why
+- **What it is / what it found:** Blog-reported leaderboard and RAG-MCP figures: accuracy 43% to 2% as tools go from 4 to 51, and 13.62% to 43.13% with retrieval-filtered tools; OpenAI's guide is said to recommend fewer than about 20 functions per turn as a soft suggestion.
+- **Evidence level:** secondary-only, unverified; numbers directional only.
+- **What we learned for CORTEX:** Directional support for keeping CORTEX's tool surface small (memory_grep alone); do not quote the numbers.
+- **Topic:** Irrelevant context cost
+
+**[qdrant2025oxidizing] Oxidizing cross-encoders (CPU latency of ms-marco-MiniLM-L-6-v2).** Qdrant. Qdrant blog (vendor; date not given in notes) (year not given in the notes). https://qdrant.tech/blog/oxidizing-cross-encoders/index.md
+- **What it is / what it found:** ONNX CPU benchmark of the MiniLM-L-6 cross-encoder (scidocs reranking): minimum 13.8-16.6 ms per request, p99 36-51 ms; on macOS the CoreML provider was slower (p50 213 ms) than plain CPU (29 ms). The Metarank guide gives 12.3 ms at batch 1, 58.7 ms at batch 10 and 740 ms at batch 100 (latency grows about linearly with the rerank window).
+- **Evidence level:** vendor engineering blog.
+- **What we learned for CORTEX:** A MiniLM cross-encoder on the top 20 candidates fits a sub-half-second UserPromptSubmit budget on CPU; the model card's 1,800 docs/s is a V100 figure and does not transfer. Other latency pages in the notes (a dev.to reranker comparison, a presenc.ai roundup, HF discussion) disagree widely and are secondary.
+- **Topic:** Gate calibration and evaluation
+
+**[laurer2023debertaxsmall] DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary (model card).** MoritzLaurer (Hugging Face model card). Hugging Face model card (date not given in notes) (year not given in the notes). https://huggingface.co/MoritzLaurer/DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary
+- **What it is / what it found:** 70.8M-parameter binary entail/not-entail NLI model, 92.5% MNLI-m; the card lists about 6 texts/s on an unnamed CPU at batch 128 against 473/s on a P100. Related small NLI cross-encoders in the notes (cross-encoder/nli-deberta-v3-xsmall at about 87.8% MNLI via a promptlayer listing; EttinX-nli-s, 68M, 88.0% MNLI-mm, via a mirrored page) are secondary listings with no latency.
+- **Evidence level:** model card; vendor-reported figures, one latency figure on an unnamed CPU.
+- **What we learned for CORTEX:** A candidate local entailment check for 'does this record collide with the prompt'; CPU throughput is unclear, so latency must be measured on the target machine.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2023ragsurvey] Retrieval-augmented generation survey (cited for the adaptive-retrieval taxonomy).** Authors not given in notes. arXiv 2312.10997 (year from the arXiv id prefix, 2023) (year not given in the notes). https://arxiv.org/abs/2312.10997
+- **What it is / what it found:** Survey of RAG used in the notes to place Adaptive-RAG (trained complexity classifier), FLARE (training-free token-probability trigger) and Self-RAG (fine-tuned reflection tokens).
+- **Evidence level:** preprint; cited in the notes only through a search summary.
+- **What we learned for CORTEX:** Background map only; the gate-relevant evidence comes from the primary papers above.
+- **Topic:** Adaptive retrieval and gating
+
+**[anon2025llmindependentarag] LLM-Independent Adaptive RAG (retrieve decision from external features).** Authors not given in notes. EMNLP 2025 main, paper 439. https://aclanthology.org/2025.emnlp-main.439.pdf
+- **What it is / what it found:** Decides when to retrieve from external features such as entity popularity and question type, without LLM uncertainty.
+- **Evidence level:** peer-reviewed (EMNLP 2025 per the notes); known only from a search summary here.
+- **What we learned for CORTEX:** Supports gating on cheap external features rather than model internals, which is all a hook has.
+- **Topic:** Adaptive retrieval and gating
+
+**[prism2026festina] PRISM (Festina Lente proactivity: risk-sensitive deliberation before a proactive agent acts).** Authors not given in notes. arXiv 2602.01532, 2026; ICLR 2026 slides https://iclr.cc/media/iclr-2026/Slides/10007161.pdf. https://arxiv.org/abs/2602.01532
+- **What it is / what it found:** On ProactiveBench a risk-sensitive, uncertainty-aware deliberation step cuts false alarms from about 50% to 22.9% at higher F1 (Qwen3-8B 86.6% F1 against fine-tuned Qwen2-7B-Proactive 66.5% F1 with 50.2% false alarms and GPT-4o 64.6% F1 with 51.9%; DeepSeek-R1 27.6% false alarm).
+- **Evidence level:** preprint (search summary and slides; not fully read).
+- **What we learned for CORTEX:** Best published 'should I speak' gate; even it fires wrongly about one time in four, so a CORTEX injector without such a gate (12/12 firing on irrelevant prompts) is far from the state of the art.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2026proactbench] ProActBench (embodied proactivity benchmark with negative-trap cases).** Authors not given in notes. arXiv 2602.14048, 2026 (year from the arXiv id). https://arxiv.org/abs/2602.14048
+- **What it is / what it found:** 40 scripted cases with negative-trap cases for false-alarm resistance (embodied setting); the notes warn not to conflate it with ProactiveBench and ProAgentBench.
+- **Evidence level:** preprint; id given in the notes without a URL, not opened.
+- **What we learned for CORTEX:** Shows negative controls are a standard part of proactivity benchmarks; mirrors CORTEX's irrelevant-prompt controls.
+- **Topic:** Gate calibration and evaluation
+
+**[angelopoulos2022crc] Conformal risk control (CRC).** Angelopoulos, Bates, Fisch, Lei, Schuster. arXiv 2208.02814 (id given from memory in the notes) (year not given in the notes). https://arxiv.org/abs/2208.02814
+- **What it is / what it found:** Picks the threshold as the smallest lambda whose corrected empirical risk (n/(n+1)) R_hat(lambda) + B/(n+1) is at most alpha, for losses bounded in [0, B] and monotone in lambda; the guarantee is on expected loss of unseen data averaged over calibration draws, not per example.
+- **Evidence level:** UNVERIFIED id: the notes say it was recalled from memory and not fetched; verify before citing.
+- **What we learned for CORTEX:** Candidate principled rule for setting the firing threshold from a calibration set so the false-fire loss stays under a target; the monotonicity requirement may fail for CORTEX's loss.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2025conformalrisktraining] Conformal Risk Training.** Authors not given in notes. arXiv 2510.08748 (year from the arXiv id) (year not given in the notes). https://arxiv.org/abs/2510.08748
+- **What it is / what it found:** A CRC follow-up used in the notes as the source of the corrected-risk threshold formula.
+- **Evidence level:** preprint; cited through a search summary of CRC follow-ups (which one states a formula was not identified).
+- **What we learned for CORTEX:** Secondary route to the CRC rule; verify against the original CRC paper.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2024crcfollowup] Conformal risk control follow-up (title not given in the notes).** Authors not given in notes. arXiv 2401.11974 (year from the arXiv id) (year not given in the notes). https://arxiv.org/abs/2401.11974
+- **What it is / what it found:** Listed with Conformal Risk Training as a CRC follow-up supporting the corrected-risk threshold formula.
+- **Evidence level:** preprint; cited through a search summary only.
+- **What we learned for CORTEX:** Secondary; verify before use.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2026crcnonmonotone] Conformal risk control with non-monotone losses (2026 result).** Authors not given in notes. arXiv 2604.01502, 2026. https://arxiv.org/abs/2604.01502
+- **What it is / what it found:** When the loss is not monotone in the threshold the standard CRC guarantee can fail; validity then depends on calibration size relative to the threshold grid, with excess risk of order sqrt(log(m)/n) for grid size m and n calibration points (claimed minimax optimal).
+- **Evidence level:** preprint; abstract-level reading.
+- **What we learned for CORTEX:** Warns that a CRC threshold search over a coarse grid on the small number of CORTEX calibration prompts may not carry its guarantee.
+- **Topic:** Gate calibration and evaluation
+
+**[themoonlight2026cvcrc] Cross-validation conformal risk control (secondary review page).** Authors not given in notes. themoonlight.io review page (date not given) (year not given in the notes). https://www.themoonlight.io/review/cross-validation-conformal-risk-control
+- **What it is / what it found:** Reported to reuse data rather than a held-out split and to give smaller sets when data are limited.
+- **Evidence level:** secondary-only review of a paper that the notes do not identify; unverified.
+- **What we learned for CORTEX:** Relevant because CORTEX has few labelled prompts; identify and read the underlying paper before citing.
+- **Topic:** Gate calibration and evaluation
+
+**[themoonlight2026anytimecrc] Anytime-valid conformal risk control (secondary review page).** Authors not given in notes. themoonlight.io review page (date not given) (year not given in the notes). https://www.themoonlight.io/review/anytime-valid-conformal-risk-control
+- **What it is / what it found:** Reported to give a CRC variant that holds for every calibration size n (sequential calibration).
+- **Evidence level:** secondary-only review of a paper that the notes do not identify; unverified.
+- **What we learned for CORTEX:** Possible fit for a gate calibrated incrementally as replayed prompts accumulate; verify the paper first.
+- **Topic:** Gate calibration and evaluation
+
+**[angelopoulos2021ltt] Learn then Test (LTT): risk-controlling parameter selection.** Angelopoulos et al.. arXiv 2110.01052; notes page https://catherineycchen.github.io/data/Learn_then_Test.pdf (year not given in the notes). https://arxiv.org/abs/2110.01052
+- **What it is / what it found:** Treats each candidate parameter value as a null hypothesis 'risk(lambda) > alpha', computes a finite-sample valid p-value (Hoeffding or Bentkus) per value and selects the controlled-risk set by a family-wise-error procedure (Bonferroni or fixed-sequence); works for arbitrary non-monotone risks and multi-dimensional parameters, distribution-free.
+- **Evidence level:** preprint (read via the arXiv PDF and a notes page).
+- **What we learned for CORTEX:** A better fit than CRC for tuning several gate knobs jointly (score gap, record-class tiers) when the false-fire loss is not monotone; the one-sided binomial bound used for zero-fire evidence is its simplest case.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2024altt] Adaptive Learn-then-Test (aLTT).** Authors not given in notes. arXiv 2409.15844 (year from the arXiv id) (year not given in the notes). https://arxiv.org/abs/2409.15844
+- **What it is / what it found:** Replaces LTT's fixed p-values with a sequential e-value procedure and needs far fewer testing rounds.
+- **Evidence level:** preprint; abstract-level reading.
+- **What we learned for CORTEX:** Option if CORTEX's gate calibration is run sequentially over replayed prompts.
+- **Topic:** Gate calibration and evaluation
+
+**[scholz2000confbounds] Confidence bounds for a binomial proportion (lecture slides, F. Scholz).** F. Scholz. University of Washington lecture slides (date not given) (year not given in the notes). https://faculty.washington.edu/fscholz/DATAFILES/ConfBoundsSlides.pdf
+- **What it is / what it found:** Zero events in n trials: the exact one-sided 95% Clopper-Pearson upper bound is 1 - 0.05^(1/n); 3/n is its large-n approximation, advisable only for n of about 30-100 or more.
+- **Evidence level:** lecture slides; first-name initial and author from the URL only.
+- **What we learned for CORTEX:** Gives the rule for how many zero-fire irrelevant controls are needed before claiming a false-fire rate below a target (for example 12 clean controls bound the rate at about 22%, 36 at about 8%).
+- **Topic:** Gate calibration and evaluation
+
+**[bmj2013ruleofthree] Zero-event confidence bound reference in BMJ Quality and Safety (2013).** Authors not given in notes. BMJ Qual Saf 22(12):1042, 2013. https://qualitysafety.bmj.com/content/22/12/1042
+- **What it is / what it found:** Cited for the rule of three for zero events in n trials (upper bound about 3/n).
+- **Evidence level:** journal page (not read beyond the notes' summary).
+- **What we learned for CORTEX:** Second source for the zero-event bound.
+- **Topic:** Gate calibration and evaluation
+
+**[tuyl2009zeroevents] Tuyl, Gerlach and Mengersen (2009) on zero-event binomial bounds.** Tuyl, Gerlach, Mengersen. International Statistical Review 77(2):266-275, 2009 (from the repec URL). https://econpapers.repec.org/RePEc:bla:istatr:v:77:y:2009:i:2:p:266-275
+- **What it is / what it found:** Cited for the interval for a binomial parameter when no events are observed.
+- **Evidence level:** journal record (abstract level).
+- **What we learned for CORTEX:** States that the bound is on the long-run rate, not a prediction of the next experiment's count.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2007ruleofthreeextensions] The Rule of Three, its variants and extensions.** Authors not given in notes. econbiz record 10005005468 (date not given) (year not given in the notes). https://www.econbiz.de/Record/the-rule-of-three-its-variants-and-extensions/10005005468
+- **What it is / what it found:** Cited for the point that the zero-event bound applies to the binomial parameter, not as a predictive bound on the next experiment's count.
+- **Evidence level:** bibliographic record only.
+- **What we learned for CORTEX:** Keep the claim as 'false-fire rate below X', not 'next run will fire at most Y'.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2025fastorbetter] Fast or Better? (a user-controlled accuracy-cost knob in RAG).** Authors not given in notes. arXiv 2502.12145 (year from the arXiv id) (year not given in the notes). https://arxiv.org/abs/2502.12145
+- **What it is / what it found:** Exposes an accuracy-cost trade-off knob for RAG.
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Same decision shape as inject-or-not.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2026abrag] AB-RAG (retrieval under an explicit budget).** Authors not given in notes. arXiv 2606.29090 (year from the arXiv id) (year not given in the notes). https://arxiv.org/abs/2606.29090
+- **What it is / what it found:** Frames retrieval under an explicit budget.
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Same decision shape as inject-or-not; no numbers in the notes.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2026lrag] L-RAG (lazily loads context by entropy).** Authors not given in notes. arXiv 2601.06551 (year from the arXiv id) (year not given in the notes). https://arxiv.org/abs/2601.06551
+- **What it is / what it found:** Loads context lazily according to entropy.
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Retrieval-side analogue of just-in-time loading; no numbers in the notes.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2026prefetch] Predictive prefetching for retrieval-augmented generation (title not given).** Authors not given in notes. arXiv 2605.17989 (year from the arXiv id) (year not given in the notes). https://arxiv.org/abs/2605.17989
+- **What it is / what it found:** Decides retrieval ahead of need (predictive prefetching).
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Relevant to pre-tool-use or prompt-time prefetch of pointers; no numbers in the notes.
+- **Topic:** Gate calibration and evaluation
+
+**[shekhar2026ope] Off-policy evaluation (lecture notebook).** P. Shekhar. lecture notebook (date not given) (year not given in the notes). https://p-shekhar.github.io/notebooks/lectures/02_causal_machine_learning/07_off_policy_evaluation.html
+- **What it is / what it found:** Lists OPE estimators (direct method, IPS, self-normalised IPS, clipped IPS, doubly robust) and importance-weight support/overlap diagnostics; attributes doubly robust to Dudik, Erhan, Langford, Li (2014) and the Open Bandit Dataset to Saito et al. (2020).
+- **Evidence level:** course notes.
+- **What we learned for CORTEX:** Reference for evaluating a gate offline from logged firing decisions; a logging design choice now, a model later.
+- **Topic:** Gate calibration and evaluation
+
+**[shekhar2026recsys] Recommendation systems and ranking (lecture notebook).** P. Shekhar. lecture notebook (date not given) (year not given in the notes). https://p-shekhar.github.io/notebooks/lectures/03_industry_applications/03_recommendation_systems_and_ranking.html
+- **What it is / what it found:** Top-ranked items are more likely to be examined and clicked; counterfactual learning to rank corrects it with inverse examination weights.
+- **Evidence level:** course notes.
+- **What we learned for CORTEX:** Position bias also affects which injected record the agent reads.
+- **Topic:** Gate calibration and evaluation
+
+**[kdd2022counterfactual] Counterfactual learning and evaluation for recommender systems (KDD 2022 tutorial).** Tutorial authors not given in notes. KDD 2022 tutorial. https://counterfactual-ml.github.io/kdd2022-tutorial
+- **What it is / what it found:** Bias-variance trade-off among DM, IPS, SNIPS, doubly robust and shrinkage estimators.
+- **Evidence level:** tutorial page.
+- **What we learned for CORTEX:** Guidance on choosing an OPE estimator once gate decisions are logged with propensities.
+- **Topic:** Gate calibration and evaluation
+
+**[iclr2026rankingope] Off-policy evaluation for ranking under a deterministic logging policy (ICLR 2026 poster).** Authors not given in notes. ICLR 2026 poster 10011924. https://iclr.cc/virtual/2026/poster/10011924
+- **What it is / what it found:** Ranking and position-wise IPS estimators require a sufficiently stochastic data-collection policy and suffer severe bias when the logging policy is deterministic.
+- **Evidence level:** poster abstract.
+- **What we learned for CORTEX:** A deterministic CORTEX gate cannot be evaluated counterfactually; log with some randomisation if online learning is ever wanted.
+- **Topic:** Gate calibration and evaluation
+
+**[vernade2018delayed] Delayed/censored feedback in bandits.** Vernade et al.. arXiv 1807.02089, 2018. https://arxiv.org/abs/1807.02089
+- **What it is / what it found:** The learner cannot distinguish a negative outcome from a positive one that has not arrived yet.
+- **Evidence level:** preprint (abstract level).
+- **What we learned for CORTEX:** Silver labels from later agent behaviour are censored: an injected record not yet used is not proven useless.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2021sparsedelayed] Exploration under sparse and delayed rewards (title not given).** Authors not given in notes. arXiv 2109.12509 (year from the arXiv id) (year not given in the notes). https://arxiv.org/abs/2109.12509
+- **What it is / what it found:** Sparse and delayed rewards make exploration hard.
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Same caution for learning a gate online.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2026pushope] Off-policy evaluation for push notifications (2026).** Authors not given in notes. arXiv 2608.11560, 2026. https://arxiv.org/abs/2608.11560
+- **What it is / what it found:** Warns that teams optimise a fast proxy reward because the true outcome arrives late, and that a marginal 'reward flat across arms' test can miss effects that are conditional on context.
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Do not judge a gate by one pooled flat-arm comparison; look at conditional effects (relevant versus irrelevant prompts).
+- **Topic:** Gate calibration and evaluation
+
+**[anon2024ophumanfeedback] Off-policy evaluation from logged human feedback.** Authors not given in notes. arXiv 2406.10030, 2024. https://arxiv.org/abs/2406.10030
+- **What it is / what it found:** OPE from logged human (preference-style) feedback.
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Relevant if user accept/ignore signals on injected records are ever logged.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2025longmemevalcritique] Critique of LongMemEval's filler conversations and synthetic data (secondary description).** Authors not given in notes. arXiv 2511.10523, 2025. https://arxiv.org/abs/2511.10523
+- **What it is / what it found:** Describes LongMemEval as 500 questions across information extraction, multi-session reasoning, temporal reasoning, knowledge updates and abstention, and argues its filler conversations and synthetic data leave exploitable patterns.
+- **Evidence level:** secondary-only: the notes describe LongMemEval through this critique; the LongMemEval paper itself was not fetched in that session.
+- **What we learned for CORTEX:** Caveat for any LongMemEval-based gate result: the benchmark may overstate real-world memory need.
+- **Topic:** Gate calibration and evaluation
+
+**[anon2026selectiveqa] Selective QA over conflicting personal memory (2026 testbed).** Authors not given in notes. arXiv 2605.30087, 2026. https://arxiv.org/abs/2605.30087
+- **What it is / what it found:** Testbed for selective question answering over conflicting personal memory that adds calibrated abstention as a target.
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Suggests scoring abstention/silence explicitly in a memory-gate evaluation.
+- **Topic:** Gate calibration and evaluation
+
+**[hf2025memoryagentbenchreadme] MemoryAgentBench dataset README (Hugging Face).** Dataset README; authors not given. Hugging Face dataset README, 2025. https://huggingface.co/datasets/Robin076/MemoryAgentBench/blob/main/README.md
+- **What it is / what it found:** Documents the four competencies (accurate retrieval, test-time learning, long-range understanding, conflict resolution) and the FactConsolidation data.
+- **Evidence level:** dataset card (the MemoryAgentBench paper itself, arXiv 2507.05257, is already in this record).
+- **What we learned for CORTEX:** Companion to the existing MemoryAgentBench entry; no new findings.
+- **Topic:** Gate calibration and evaluation
+
+**[scullin2013dmf] Scullin, McDaniel and Shelton (2013): Dynamic Multiprocess Framework of prospective memory.** Scullin, McDaniel, Shelton. PMC3809757 (journal not given in the notes), 2013. https://pmc.ncbi.nlm.nih.gov/articles/PMC3809757
+- **What it is / what it found:** Focal cues trigger spontaneous retrieval of an intention while non-focal cues need resource-demanding strategic monitoring; people switch monitoring on when they expect a cue and off when they do not, with spontaneous retrieval covering the gaps.
+- **Evidence level:** peer-reviewed experiments plus theory (read through the notes' extraction).
+- **What we learned for CORTEX:** Frames when a reminder should fire on its own (a cue tied to the current action) versus when the agent must monitor; supports cue-triggered recall keyed to the action, not to every prompt.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[scullin2010focal] Scullin, McDaniel, Shelton and Lee (2010): focal versus non-focal cue prospective memory.** Scullin, McDaniel, Shelton, Lee. Journal of Experimental Psychology: Learning, Memory, and Cognition (PMC2864946), 2010. https://pmc.ncbi.nlm.nih.gov/articles/PMC2864946
+- **What it is / what it found:** Task interference (the signature of monitoring) appeared only with non-focal cues; focal-cue prospective memory stayed high with no sign of monitoring.
+- **Evidence level:** peer-reviewed experiment.
+- **What we learned for CORTEX:** A cue that is part of what the agent is already doing needs no monitoring cost; supports tying memory triggers to the artefact being touched.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[anderson2019delay] Anderson and McDaniel (2019): multiple processes versus delay in prospective memory retrieval.** Anderson, McDaniel. Quarterly Journal of Experimental Psychology, 2019. https://profiles.wustl.edu/en/publications/retrieval-in-prospective-memory-multiple-processes-or-just-delay/
+- **What it is / what it found:** Focal-cue participants were more accurate despite shorter response delays, which the authors read as favouring the multiprocess account over delay theory.
+- **Evidence level:** peer-reviewed experiment (record page read).
+- **What we learned for CORTEX:** Supporting evidence for the focal/non-focal distinction used above.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[kliegel2008age] Kliegel, Phillips and Jaeger (2008): meta-analysis of age differences in event-based prospective memory.** Kliegel, Phillips, Jaeger. Psychology and Aging, 2008. https://abdn.elsevierpure.com/en/publications/adult-age-differences-in-event-based-prospective-memory-a-meta-an/
+- **What it is / what it found:** Age deficits were larger with non-focal than focal cues, but reliably above zero for both, so only a weaker form of the framework's prediction held. A separate meta-analysis (https://pmc.ncbi.nlm.nih.gov/articles/PMC3033399, authors not given) also reports large age declines for both cue types.
+- **Evidence level:** meta-analysis (117 effect sizes, 4,709 participants; record page read).
+- **What we learned for CORTEX:** Tempers the focal-cue claim: even focal cues are not free, so a memory reminder still has to be reliable.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[cona2015predictable] Cona et al. (2015): cue predictability and strategic monitoring in prospective memory.** Cona et al.. Frontiers in Human Neuroscience, 2015. https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2015.00188/pdf
+- **What it is / what it found:** When cues are predictable people monitor (ERP markers of strategic monitoring); when they are not, retrieval relies on spontaneous processes.
+- **Evidence level:** peer-reviewed experiment (ERP).
+- **What we learned for CORTEX:** A predictable trigger invites monitoring; an unpredictable one needs a salient cue.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[trawley2014salience] Trawley et al. (2014): perceptual cue salience and prospective memory.** Trawley et al.. Journal of Cognitive Psychology, 2014. https://researchonline.ljmu.ac.uk/id/eprint/1161/1/Trawley%20et%20al%202014%20JCP.pdf
+- **What it is / what it found:** In a visually rich virtual environment, perceptually salient cues improved prospective memory and the effect did not interact with attentional load.
+- **Evidence level:** peer-reviewed experiment.
+- **What we learned for CORTEX:** Salience of an injected pointer matters independently of load.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[chen2015implintent] Chen et al. (2015): meta-analysis of implementation intentions and prospective memory.** Chen et al.. Psychiatry Research 226(1):14-22, 2015. https://research.polyu.edu.hk/en/publications/the-effect-of-implementation-intention-on-prospective-memory-a-sy/
+- **What it is / what it found:** Healthy young adults d = 0.445; combined verbal + imagery form d = 0.590; older adults d = 0.680; a cost to the ongoing task in young adults (longer reaction times) d = 0.224.
+- **Evidence level:** meta-analysis (36 comparisons; record at https://hub.hku.hk/handle/10722/367667).
+- **What we learned for CORTEX:** If-then plans work, but cost some speed on the ongoing task: the analogue of per-prompt injection overhead.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[gollwitzer2006implementation] Gollwitzer and Sheeran (2006): meta-analysis of implementation intentions and goal attainment.** Gollwitzer, Sheeran. Advances in Experimental Social Psychology (copy: https://www.academia.edu/55735607/Implementation_intentions_Strong_effects_of_simple_plans), 2006. https://www.academia.edu/55735607/Implementation_intentions_Strong_effects_of_simple_plans
+- **What it is / what it found:** 94 tests; widely reported effect d = 0.65 for goal attainment.
+- **Evidence level:** meta-analysis; effect size taken from the abstract as reproduced on secondary pages.
+- **What we learned for CORTEX:** Upper-end estimate for the benefit of 'when X then Y' pre-commitments; see the 2025 update, which is far lower.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[sheeran2025implementation] Sheeran, Listrom and Gollwitzer (2025): update of the implementation-intention meta-analysis.** Sheeran, Listrom, Gollwitzer. European Review of Social Psychology, 2025 (DOI 10.1080/10463283.2024.2334563). https://informahealthcare.com/doi/ref/10.1080/10463283.2024.2334563?scroll=top
+- **What it is / what it found:** Update of the 2006 meta-analysis covering 642 tests.
+- **Evidence level:** meta-analysis (642 tests); bias-corrected numbers come only from a blog (https://goalsandprogress.com/implementation-intentions-gollwitzer-how-to/): d = 0.35 trim-and-fill, d = 0.15 robust Bayesian (95% CI 0.08-0.22); SECONDARY, unverified.
+- **What we learned for CORTEX:** Publication-bias corrections shrink the headline effect several-fold; do not quote d = 0.65 for CORTEX-style pre-commitments.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[taatgen2006actr] Modeling paradigms in ACT-R.** Taatgen, Lebiere, Anderson. chapter (year not given in the notes) (year not given in the notes). https://www.ai.rug.nl/~niels/publications/taatgenLebiereAnderson.pdf
+- **What it is / what it found:** ACT-R activation A_i = B_i + sum_j W_j S_ji, base-level activation plus context-associative activation; base-level learning B_i = ln(sum_j t_j^-d) with d = 0.5 the community default; retrieval needs activation above a threshold tau and above competing chunks, with a logistic retrieval probability in (A_i - tau)/s.
+- **Evidence level:** textbook chapter by ACT-R's authors.
+- **What we learned for CORTEX:** Candidate form for a record-activation score that combines usefulness in the past with relevance to the current context.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[horvitz1999principles] Horvitz (1999), CHI: principles for acting under uncertainty in interactive agents (expected-utility gate).** Horvitz. CHI 1999. https://erichorvitz.com/chi99horvitz.pdf
+- **What it is / what it found:** Twelve principles including inferring ideal action from costs, benefits and uncertainties, considering the cost of bothering the user needlessly, scoping service precision to uncertainty ('doing less but doing it correctly'), and efficient dismissal. Expected-utility gate: act when P(goal) exceeds p* where expected values of action and inaction are equal; lowering the cost of a wrong action lowers p*; dialogue wins in a middle band.
+- **Evidence level:** peer-reviewed paper (full text extracted locally).
+- **What we learned for CORTEX:** Gives the firing rule for the gate (fire only above p*, with a cheap pointer instead of full content in the middle band) and explains why firing on 12/12 irrelevant prompts is wrong.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[horvitz2005bounded] Horvitz patent US7529683 (notification deferral) and bounded deferral reports.** Horvitz; Achlioptas and Horvitz. US patent 7529683; MSR-TR-2005-87 (https://www.microsoft.com/en-us/research/?p=152855); Horvitz, Apacible and Subramani 2005 (https://www.erichorvitz.com/bdef_studies.htm) (year not given in the notes). https://patents.google.com/patent/US7529683
+- **What it is / what it found:** Notifications are held for a bounded time while the user is busy, with the deferral time chosen to minimise expected cost of disruption plus expected loss from delayed review. The technical report 'Principles of Bounded Deferral' and the study 'Balancing Awareness and Interruption: Investigation of Notification Deferral Policies' exist but were not read.
+- **Evidence level:** patent plus two reports whose PDFs could not be fetched (listed as gaps in the notes); patent text read.
+- **What we learned for CORTEX:** A batching option for low-urgency memory notes (surface at the next task boundary, not mid-task).
+- **Topic:** Cognitive science and HCI of interruption
+
+**[bailey2006konstan] Bailey and Konstan (2006): experiment on mid-task versus boundary interruptions.** Bailey, Konstan. Computers in Human Behavior 22(4), 2006. https://interruptions.net/literature/Bailey-CHB06_1.pdf
+- **What it is / what it found:** Interrupting mid-task rather than at task boundaries increased completion time by 3% to 27%, roughly doubled errors, raised annoyance 31% to 106% and anxiety about twice; 'a delay of only a few seconds can greatly reduce disruption'.
+- **Evidence level:** controlled experiment (n = 50).
+- **What we learned for CORTEX:** Quantifies why mid-task injection is costly and why a short deferral to a boundary helps.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[iqbal2007horvitz] Iqbal and Horvitz (2007), CHI: field study of alerts and task disruption.** Iqbal, Horvitz. CHI 2007. https://www.erichorvitz.com/CHI_2007_Iqbal_Horvitz.pdf
+- **What it is / what it found:** Alert rate 3.74/hour; after an email alert users took 4 min 59 s to switch to the mail client; resumption of the suspended application took 9 min 33 s on average, with a 'chain of diversion' through other applications.
+- **Evidence level:** field study of 27 information workers over two weeks, one organization (text extracted locally).
+- **What we learned for CORTEX:** Interruptions cost far more than their own duration, so unsolicited memory pushes need a high bar.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[iqbal2008bailey] Iqbal and Bailey (2008), CHI: notification deferral to task breakpoints (OASIS).** Iqbal, Bailey. CHI 2008. https://www.interruptions.net/literature/Iqbal-CHI08.pdf
+- **What it is / what it found:** Deferring notifications to task breakpoints reduced frustration and reaction time against immediate delivery; breakpoint detection models worked reasonably but struggled to tell breakpoint types apart.
+- **Evidence level:** controlled experiment.
+- **What we learned for CORTEX:** Supports delivering memory pointers at breakpoints (task start, after a tool result) rather than mid-step.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[iqbal2010bailey] Iqbal and Bailey (2010), TOCHI: summary of the OASIS notification-deferral studies.** Iqbal, Bailey. ACM TOCHI, 2010. https://www.interruptions.net/literature/Iqbal-TOCHI10.pdf
+- **What it is / what it found:** Summarised in the notes as reducing resumption lag and self-reported frustration.
+- **Evidence level:** journal summary of the CHI 2008 work.
+- **What we learned for CORTEX:** Journal version of the breakpoint result above.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[mark2008cost] Mark, Gudith and Klocke (2008), CHI: experiment on the cost of interrupted work.** Mark, Gudith, Klocke. CHI 2008. https://www.ics.uci.edu/~gmark/chi08-mark.pdf
+- **What it is / what it found:** Interrupted participants completed tasks faster with similar quality but reported higher workload, stress, frustration, time pressure and effort.
+- **Evidence level:** controlled experiment.
+- **What we learned for CORTEX:** Interruptions can look free in output metrics while costing effort; do not judge injection only by task accuracy.
+- **Topic:** Cognitive science and HCI of interruption
+
+**[vandersijs2006] van der Sijs et al. (2006), JAMIA: systematic review of drug safety alert overriding.** van der Sijs et al.. JAMIA 13(2):138-147, 2006. https://pmc.ncbi.nlm.nih.gov/articles/PMC1447540
+- **What it is / what it found:** Drug safety alerts are overridden by clinicians in 49% to 96% of cases; overriding may often be justified and adverse drug events due to overridden alerts are not always preventable. The commentary notes high-level overdosage alerts were overridden in only 27% of cases.
+- **Evidence level:** systematic review of 17 papers (a later commentary: https://psnet.ahrq.gov/issue/overriding-drug-safety-alerts-computerized-physician-order-entry).
+- **What we learned for CORTEX:** Base rates: low-precision alerts get ignored, and severity-high alerts keep attention; precision tiers matter.
+- **Topic:** Alert fatigue and alarm management
+
+**[osullivan2025ddi] O'Sullivan, Starkey and Pirmohamed (2025): alert fatigue in drug-drug interaction alerts (meta-analysis, JMIR preprint).** O'Sullivan, Starkey, Pirmohamed. JMIR preprint, Nov 2025. https://preprints.jmir.org/preprint/88578
+- **What it is / what it found:** Overall override rate 79.8% (95% CI 73.0-86.7%, range 55.4-95.7%); inappropriately overridden alerts ranged from 3.2% to over 90%; 18 of 44 studies tested fatigue-reduction strategies; 'consistent measures for alert fatigue were lacking'.
+- **Evidence level:** meta-analysis of 44 studies; preprint, not peer reviewed.
+- **What we learned for CORTEX:** Even a large literature has no standard fatigue metric; define one (acceptance rate over time) before fielding an injector.
+- **Topic:** Alert fatigue and alarm management
+
+**[poly2020] Poly et al. (2020): drug-drug interaction alert overriding (systematic review).** Poly et al.. JMIR Medical Informatics 8(7):e15653, 2020. https://medinform.jmir.org/2020/7/e15653
+- **What it is / what it found:** Override rates in the included studies ranged from 46.2% to 96.2%.
+- **Evidence level:** systematic review.
+- **What we learned for CORTEX:** Corroborates the high override range.
+- **Topic:** Alert fatigue and alarm management
+
+**[ray2026alertfatigue] Ray, Wilson and Hughes (2026): alert fatigue, a review of systematic reviews.** Ray, Wilson, Hughes. systematic review of reviews (PDF hosted by a health-system research institute), 2026. https://www.metrohealth.org/globalassets/metrohealth-documents/population-health-research-institute/ray-wilson-et-al-2026-alert-fatigue-systematic-review.pdf
+- **What it is / what it found:** Alert-fatigue measurement is not clearly or consistently defined; recommends measuring 'a significant, sustained decrease in appropriate alert response rates from an established baseline'.
+- **Evidence level:** review of reviews.
+- **What we learned for CORTEX:** A usable definition of fatigue for CORTEX: sustained drop in appropriate acceptance relative to baseline.
+- **Topic:** Alert fatigue and alarm management
+
+**[ancker2017repeated] Ancker et al. (2017): repeated alerts and alert fatigue in ambulatory care.** Ancker et al.. BMC Medical Informatics and Decision Making, 2017. https://bmcmedinformdecismak.biomedcentral.com/track/pdf/10.1186/s12911-017-0430-8
+- **What it is / what it found:** Likelihood of reminder acceptance dropped by 30% for each additional reminder per encounter and by 10% for each five-point increase in the proportion of repeated reminders; newly deployed reminders showed no declining response over time (no slow desensitization); authors suggest reducing within-patient repeats.
+- **Evidence level:** retrospective cohort (112 ambulatory clinicians, 2010-2013).
+- **What we learned for CORTEX:** Direct support for CORTEX's repeat suppression: 13-16% of its output is re-sent within a session, and repeats are the measured driver of lower acceptance.
+- **Topic:** Alert fatigue and alarm management
+
+**[paterno2009tiering] Paterno et al. (2009), JAMIA: severity-tiered drug-interaction alerts.** Paterno et al.. JAMIA 16(1):40, 2009. https://academic.oup.com/jamia/article/16/1/40/865495
+- **What it is / what it found:** Compliance 29% at the site that tiered alerts by severity with hard stops for the most severe versus 10% at the non-tiered site (p < 0.001); the most severe alerts were accepted 100% versus 34%.
+- **Evidence level:** natural experiment at two hospitals with the same knowledge base.
+- **What we learned for CORTEX:** Evidence for precision tiers by record class, with full-strength alerts reserved for the most severe class.
+- **Topic:** Alert fatigue and alarm management
+
+**[wright2018tiering] Wright et al. (2018): tiered alert acceptance after an EHR change.** Wright et al.. Journal of General Internal Medicine, 2018. https://link.springer.com/10.1007/s11606-018-4415-9
+- **What it is / what it found:** After the tiered site moved to a commercial EHR, acceptance of the most severe alerts fell from 100% to 8.4% and of medium-severity alerts from 29.3% to 7.5%.
+- **Evidence level:** before/after study.
+- **What we learned for CORTEX:** Shows how fragile a tiering benefit is once the tier design is lost.
+- **Topic:** Alert fatigue and alarm management
+
+**[shah2006noninterruptive] Shah et al. (2006), JAMIA: non-interruptive versus interruptive display of drug alerts.** Shah et al.. JAMIA 13(1):5-11, 2006. https://pmc.ncbi.nlm.nih.gov/articles/PMC1380196
+- **What it is / what it found:** 71% of triggered alerts were assigned to a non-interruptive display mode; of the 5,182 interruptive alerts, clinicians accepted 67%.
+- **Evidence level:** prospective design study: 31 practices, six months, 18,115 alerts.
+- **What we learned for CORTEX:** A two-channel design (a few interruptive, the rest passive) reached high acceptance; analogue of a short injected pointer versus on-demand memory_grep.
+- **Topic:** Alert fatigue and alarm management
+
+**[strom2010hardstop] Strom et al. (2010): randomised trial of a nearly-hard-stop drug-interaction alert.** Strom, Schinnar, Aberra, Bilker, Hennessy, Leonard, Pifer. Archives of Internal Medicine 170:1578, 2010 (record: bibbase; summary: healthexec.com/topics/health-it/medical-records/aim-feature-cpoe-hard-stop-alerts-have-limitations). https://bibbase.org/network/publication/strom-schinnar-aberra-bilker-hennessy-leonard-pifer-unintendedeffectsofacomputerizedphysicianorderentrynearlyhardstopalerttopreventadruginteractionarandomizedcontrolledtrial-2010
+- **What it is / what it found:** About 60% of intervention clinicians did not proceed with the combination versus 14% of controls, but the trial was stopped early after unintended treatment delays (counts differ across sources).
+- **Evidence level:** randomised trial stopped early; full text not read (record and a trade-press summary only).
+- **What we learned for CORTEX:** Hard stops work on a narrow class but cause harm when wrong; a CORTEX hard block must be limited to near-certain collisions and always overridable.
+- **Topic:** Alert fatigue and alarm management
+
+**[strom2010affirmative] Strom, Schinnar, Bilker et al. (2010): customized affirmative-response alert for NSAID-warfarin co-prescribing.** Strom, Schinnar, Bilker et al.. JAMIA, 2010. https://pmc.ncbi.nlm.nih.gov/articles/PMC2995662
+- **What it is / what it found:** The customized affirmative-response alert found no reduction in co-prescribing beyond a commercial passive alert.
+- **Evidence level:** randomised trial.
+- **What we learned for CORTEX:** A heavier-handed alert did not beat a passive one here; do not assume stronger interruptions work.
+- **Topic:** Alert fatigue and alarm management
+
+**[hussain2019alertfatigue] Hussain, Reynolds and Zheng (2019), JAMIA: systematic review of medication-safety alert fatigue.** Hussain, Reynolds, Zheng. JAMIA, 2019. https://pmc.ncbi.nlm.nih.gov/articles/PMC6748819
+- **What it is / what it found:** Alert fatigue 'may be mitigated by redesigning the interactive behavior of CDS and tailoring CDS to clinical roles', for example tiering alerts to convey risk and routing some alerts to pharmacists.
+- **Evidence level:** systematic review.
+- **What we learned for CORTEX:** Supports redesign (tiers, routing) over simply lowering a threshold.
+- **Topic:** Alert fatigue and alarm management
+
+**[pubmed28682835icu] ICU-focused systematic review of alert fatigue interventions (PubMed 28682835).** Authors not given in notes. PubMed 28682835 (searched to Feb 2017). https://pubmed.ncbi.nlm.nih.gov/28682835
+- **What it is / what it found:** Used reduction in alert quantity as a surrogate for fatigue and examined unintended consequences of reduction efforts.
+- **Evidence level:** systematic review (26 articles); abstract only.
+- **What we learned for CORTEX:** Reminder that alert volume is a proxy for fatigue, not the thing itself.
+- **Topic:** Alert fatigue and alarm management
+
+**[yokogawa2015isa182] Implementing alarm management per the ANSI/ISA-18.2 standard (Control Engineering / Yokogawa).** Yokogawa / Control Engineering. Control Engineering article hosted by Yokogawa (date not given) (year not given in the notes). https://www.yokogawa.com/tw/library/resources/media-publications/implementing-alarm-management-per-the-ansi-isa-182-standard-control-engineering
+- **What it is / what it found:** ISA-18.2 recommended alarm rates per operator position: about 150 alarms/day (about 6/hour) 'very likely to be acceptable'; about 300/day (about 12/hour) 'maximum manageable'.
+- **Evidence level:** secondary description of a standard; the standard (ANSI/ISA-18.2) itself was not read.
+- **What we learned for CORTEX:** A published rate ceiling to size a per-session cap on unsolicited injections.
+- **Topic:** Alert fatigue and alarm management
+
+**[chemeng2015highalarms] Understand and cure high alarm rates (Chemical Engineering).** Chemical Engineering. Chemical Engineering magazine (date not given) (year not given in the notes). https://www.chemengonline.com/understand-cure-high-alarm-rates/
+- **What it is / what it found:** Beyond 300 alarms per day per operator may be unmanageable.
+- **Evidence level:** secondary trade-press article.
+- **What we learned for CORTEX:** Second source for the upper rate bound.
+- **Topic:** Alert fatigue and alarm management
+
+**[emerson2015alarmnumbers] Alarm management by the numbers (Emerson / DeltaV).** Emerson. Emerson article (date not given) (year not given in the notes). https://d1-live.emerson.com/documents/automation/article-alarm-management-by-numbers-deltav-en-38292.pdf
+- **What it is / what it found:** Alarm flood is more than 10 new alarms in 10 minutes; target under 1% of 10-minute periods in flood and action above 5%; priority mix about 5% high / 15% medium / 80% low (a 30/40/30 split flagged as a common problem); the ten most frequent alarms should be under about 1-5% of the total; chattering and fleeting alarms target zero. EEMUA 191 is commonly cited as about 1 alarm per 10 minutes (about 144/day); stricter vendor figures (under 20/day) could not be traced to the standard.
+- **Evidence level:** vendor article, secondary to the standards; neither ISA-18.2 nor EEMUA 191 was read in primary.
+- **What we learned for CORTEX:** Ready-made audit metrics for an injector: flood rule (collapse many matches to one line), priority mix, top-10 share and repeat rate.
+- **Topic:** Alert fatigue and alarm management
+
+**[controleng2015managingalarms] Managing alarms (Control Engineering).** Control Engineering. Control Engineering (date not given) (year not given in the notes). https://www.controleng.com/managing-alarms/
+- **What it is / what it found:** Same alarm-flood and priority-distribution targets as the Emerson article.
+- **Evidence level:** trade-press article, secondary to the standards.
+- **What we learned for CORTEX:** Second source for the audit metrics.
+- **Topic:** Alert fatigue and alarm management
+
+**[wickens2009crywolf] Wickens et al. (2009), Human Factors: air traffic conflict alerts and cry-wolf.** Wickens et al.. Human Factors, 2009 (DOI 10.1177/0018720809344720). https://api.crossref.org/works/10.1177%2F0018720809344720
+- **What it is / what it found:** Of 495 conflict alerts 45% were false; centres with more false alerts had more non-responses, but 'the high false-alarm rate does not appear to induce cry wolf behavior' in en-route ATC; harder-to-visualise conflicts induced more reliance and less compliance.
+- **Evidence level:** experiment in one domain (record via Crossref).
+- **What we learned for CORTEX:** False alarms do not always cause cry-wolf; the effect depends on how verifiable the alert is.
+- **Topic:** Alert fatigue and alarm management
+
+**[chancey2017falsealarm] Chancey, Bliss, Yamani and Handley (2017), Human Factors: false alarms and misses in compliance versus reliance.** Chancey, Bliss, Yamani, Handley. Human Factors, 2017. https://vufind-test.katalog.k.utb.cz/SummonRecord/FETCH-LOGICAL-c474t-de5118e198aa0baf7b92700f0b61352020a55b48227c5c142e0b7c459d8659993
+- **What it is / what it found:** At 90% and 60% reliability, false-alarm rate affected compliance (acting on an alarm) but not reliance (trusting silence); miss rate affected reliance but not compliance.
+- **Evidence level:** experiment (88 participants); catalogue record only.
+- **What we learned for CORTEX:** Silence has to be trustworthy separately from alerts being trustworthy: false fires erode compliance, misses erode reliance on quiet.
+- **Topic:** Alert fatigue and alarm management
+
+**[manzey2014cry] Manzey, Gerard and Wiczorek (2014), Ergonomics: alarm validity and the cry-wolf effect.** Manzey, Gerard, Wiczorek. Ergonomics, 2014 (DOI 10.1080/00140139.2014.957732). https://informahealthcare.com/doi/abs/10.1080/00140139.2014.957732
+- **What it is / what it found:** With alarm validity at or below 0.5 most participants adopted strategies of not responding to many alarms, but providing alarm validity information 'reduced this effect dramatically'.
+- **Evidence level:** experiment.
+- **What we learned for CORTEX:** Telling the agent how reliable a memory hint is (a validity or confidence line) can offset ignoring.
+- **Topic:** Alert fatigue and alarm management
+
+**[anon2025agentspec] AgentSpec: customizable runtime enforcement for safe and reliable LLM agents.** Authors not given in notes. arXiv 2503.18666, 2025 (year from the arXiv id); secondary review https://www.themoonlight.io/review/agentspec-customizable-runtime-enforcement-for-safe-and-reliable-llm-agents. https://arxiv.org/abs/2503.18666
+- **What it is / what it found:** Structured rules with triggers, predicates and enforcement checked at runtime 'prevent unsafe executions in over 90% of code agent cases' with millisecond overheads; LLM-generated rules (o1) reached precision 95.56% and recall 70.96% on embodied agents and identified 87.26% of risky code.
+- **Evidence level:** preprint (abstract read); the abstract's 'eliminates all hazardous actions' and '100% compliance' claims are contradicted inside the paper text (5 of 8 autonomous-vehicle scenarios) per the secondary review, so only the code-agent figure is treated as solid.
+- **What we learned for CORTEX:** Closest measured analogue of a pre-action collision check: a rule-based hook before a tool call, cheap and mostly effective on a narrow class.
+- **Topic:** Win-or-strip design
+
+**[haynes2009checklist] Haynes et al. (2009): WHO surgical safety checklist study.** Haynes et al.. New England Journal of Medicine 360:491-9, 2009; read via https://news.harvard.edu/gazette/story/2009/01/surgical-safety-checklist-drops-deaths-and-complications-by-more-than-one-third/ and https://psnet.ahrq.gov/issue/surgical-safety-checklist-reduce-morbidity-and-mortality-global-population. https://psnet.ahrq.gov/issue/surgical-safety-checklist-reduce-morbidity-and-mortality-global-population
+- **What it is / what it found:** A 19-item checklist in 8 hospitals (3,733 patients before, 3,955 after) cut inpatient deaths from 1.5% to 0.8% and major complications from 11% to 7%.
+- **Evidence level:** SECONDARY: the NEJM, PubMed and Europe PMC pages returned 403 or cookie walls, so figures come from two agreeing secondary reports of the abstract.
+- **What we learned for CORTEX:** The effect is a reduction in a targeted, enumerable error class at the moment of action, not a general memory benefit; the right analogue for rejected-option and collision checks, not for broad recall.
+- **Topic:** Win-or-strip design
+
+**[pronovost2006keystone] Pronovost et al. (2006): Keystone ICU central-line checklist study.** Pronovost et al.. New England Journal of Medicine 355:2725-32, 2006; read via https://mdedge.com/content/intervention-cut-central-catheter-related-infections-icus-66 and https://www.hartmann-science-center.com/en/hygiene-knowledge/publications/pronovost-2006. https://mdedge.com/content/intervention-cut-central-catheter-related-infections-icus-66
+- **What it is / what it found:** Checklist plus line cart plus five CDC procedures in about 103 Michigan ICUs (375,757 catheter-days): median catheter-related bloodstream infections 2.7 per 1,000 catheter-days at baseline to 0 within 3 months; mean 7.7 to 1.4 at 16-18 months, up to 66% sustained reduction.
+- **Evidence level:** SECONDARY: primary blocked; sources disagree on the ICU count (103/105/108).
+- **What we learned for CORTEX:** Second instance of a pre-action checklist working on one enumerable error class; supports narrow collision checks over broad injection.
+- **Topic:** Win-or-strip design
+
+**[anthropic2026skillsdocs] Claude Code docs: Skills.** Anthropic. code.claude.com/docs/en/skills (fetched 2026-11 per the notes). https://code.claude.com/docs/en/skills
+- **What it is / what it found:** Skill descriptions are loaded into context so Claude knows what exists, but the full skill content loads only when invoked; the description decides when to apply the skill; combined description and when_to_use text is truncated at 1,536 characters in the listing; 'disable-model-invocation' keeps the description out of context; SKILL.md should stay under 500 lines.
+- **Evidence level:** official documentation.
+- **What we learned for CORTEX:** Description-triggered loading (a short always-on listing, full body on demand) is the product-native pattern CORTEX's pointers already resemble.
+- **Topic:** Product memory triggers
+
+**[anthropic2026datausage] Claude Code docs: Data usage.** Anthropic. code.claude.com/docs/en/data-usage.md, 2026. https://code.claude.com/docs/en/data-usage.md
+- **What it is / what it found:** Cited for local transcript retention: transcripts are deleted after 30 days by default (cleanupPeriodDays), which is why an archive outlives the native JSONL.
+- **Evidence level:** official documentation.
+- **What we learned for CORTEX:** One of the two demarcations in which CORTEX's archive has a structural reason to exist.
+- **Topic:** Win-or-strip design
+
+**[anon2026madqa] Strategic Navigation or Stochastic Search (MADQA: how agents search document collections).** Authors not given in notes. arXiv 2603.12180, 2026. https://arxiv.org/abs/2603.12180
+- **What it is / what it found:** On 2,250 questions over 800 PDFs and 19 agentic systems, accuracy correlates strongly with query reformulation magnitude (Claude Sonnet 4.5 mean drift .38 per step vs GPT-4.1 Nano .10); of 3,273 errors, 35.7% were retrieval, 28.8% comprehension, 23.0% navigation and 12.6% refusals; weak models abandon search prematurely and persist in unproductive loops.
+- **Evidence level:** preprint (HTML version read).
+- **What we learned for CORTEX:** Grep-style agents succeed by changing the query after a miss; a memory tool must not fight that loop with repeated identical injection.
+- **Topic:** Win-or-strip design
+
+**[anon2026searchdiagnosis] Diagnosing search behaviour in long-horizon search agents (BrowseComp-Plus).** Authors not given in notes. arXiv 2608.01913, 2026. https://arxiv.org/abs/2608.01913
+- **What it is / what it found:** Failures split into retrieval gaps (evidence never found) and utilization gaps (found but misused); 'a long tail of low-yield retrieval steps'; the best agents issue far fewer redundant queries.
+- **Evidence level:** preprint (abstract read).
+- **What we learned for CORTEX:** Separates reach from use, as CORTEX's reach and behavioural metrics do.
+- **Topic:** Win-or-strip design
+
+**[anon2025queryexpansion] When LLM query expansion hurts (summary page).** Authors not given in notes. arXiv 2505.12694; read only through https://www.emergentmind.com/articles/2505.12694, 2025. https://www.emergentmind.com/articles/2505.12694
+- **What it is / what it found:** LLM query expansion hurts when the model lacks topic knowledge or the query is ambiguous, because biased refinements narrow coverage.
+- **Evidence level:** secondary-only (aggregator summary); paper not opened.
+- **What we learned for CORTEX:** Caution for Haiku-written query keys fused into retrieval (consistent with the null results #19/#22).
+- **Topic:** Win-or-strip design
+
+**[anon2026aamasoversearch] Over-searching in agents (AAMAS 2026 proceedings paper).** Authors not given in notes. AAMAS 2026 proceedings, paper HZER2072. https://ifaamas.org/Proceedings/aamas2026/pdfs/HZER2072.pdf
+- **What it is / what it found:** Names over-searching as a failure mode: unnecessary tool calls when parametric knowledge suffices.
+- **Evidence level:** peer-reviewed proceedings (known from the notes' pointer; content not summarised).
+- **What we learned for CORTEX:** A silent default is also the right behaviour for the agent's own search, not just for injection.
+- **Topic:** Win-or-strip design
+
+**[blogs2025claudecoderag] Claude Code creator's remark on dropping RAG for agentic search (two secondary blog summaries).** Blog authors not given in notes. smartscope.blog and ahkarimi.github.io (2026) posts (year not given in the notes). https://smartscope.blog/en/ai-development/practices/rag-debate-agentic-search-code-exploration/
+- **What it is / what it found:** Quote attributed to Claude Code's creator: 'Early versions of Claude Code used RAG + a local vector db, but we found pretty quickly that agentic search generally works better'; commentators give simplicity, privacy, staleness and reliability as reasons.
+- **Evidence level:** SECONDARY only: both blogs relay the quote; no primary source was reachable. Second post: https://ahkarimi.github.io/blog/2026/rag-failed-in-production/.
+- **What we learned for CORTEX:** Context for why the strongest baseline is plain grep; unverified, do not cite as primary.
+- **Topic:** Win-or-strip design
+
+**[letta2026docsblocks] Letta docs: memory blocks, and MemGPT concepts.** Letta. docs.letta.com (https://docs.letta.com/concepts/memgpt for the MemFS description) (year not given in the notes). https://docs.letta.com/v1-sdk/memory/memory-blocks/
+- **What it is / what it found:** Core memory blocks are 'always visible - no retrieval needed', read-write by default and editable by the agent through built-in memory tools; archival memory is agent-paged; the concepts page describes a newer git-tracked 'MemFS' memory system.
+- **Evidence level:** vendor documentation.
+- **What we learned for CORTEX:** Agent-paged memory solves irrelevance by construction (nothing enters context unless the agent asks), matching CORTEX's tools-only arm, which cost no accuracy relative to injection in #62.
+- **Topic:** Product memory triggers
+
+**[mem02026docssearch] Mem0 docs: search (memory operations).** Mem0. docs.mem0.ai (core-concepts/memory-operations/search) (year not given in the notes). https://docs.mem0.ai/core-concepts/memory-operations/search
+- **What it is / what it found:** Search takes top_k and a similarity threshold ('minimum similarity score') with an optional second-pass reranker off by default; results return to the calling service and prompt placement is left to the caller.
+- **Evidence level:** vendor documentation; vendor-reported LOCOMO figures are disputed (see the existing Zep rebuttal entry).
+- **What we learned for CORTEX:** The only explicit relevance gate found in a shipped system is this developer-set threshold with no published calibration; CORTEX's firing rule is already richer, so its problem is calibration.
+- **Topic:** Product memory triggers
+
+**[langchain2025langmemguide] LangMem conceptual guide.** LangChain. langchain-ai.github.io/langmem/concepts/conceptual_guide (year not given in the notes). https://langchain-ai.github.io/langmem/concepts/conceptual_guide/
+- **What it is / what it found:** Hot-path memory formation 'adds perceptible latency to user interactions'; background formation reflects after a conversation ends or goes inactive, with no added latency but delayed updates; the guide does not say when memories are retrieved into the prompt.
+- **Evidence level:** vendor documentation.
+- **What we learned for CORTEX:** Same hot-path versus background trade-off CORTEX makes by writing at hooks and retrieving on demand.
+- **Topic:** Product memory triggers
+
+**[openai2025memoryhelp] OpenAI Help Center: Memory FAQ and 'How does Reference saved memories work'.** OpenAI. help.openai.com articles 8590148 and 11146739; secondary summary https://www.iclarified.com/96981/chatgpt-can-now-reference-all-your-past-chats/amp, 2025. https://help.openai.com/en/articles/8590148-memory-faq
+- **What it is / what it found:** Per the secondary summary, chat history lets ChatGPT 'reference past conversations when responding, even if the information hasn't been saved as a memory'; turning off 'Reference saved memories' also turns off 'Reference chat history'; Temporary Chats neither reference nor create memories.
+- **Evidence level:** official help pages that returned HTTP 403 to the fetch tool, so NOT read; the content below comes from the secondary iClarified summary (https://help.openai.com/en/articles/11146739-how-does-reference-saved-memories-work is the second help page).
+- **What we learned for CORTEX:** No primary number on trigger precision or token cost exists for ChatGPT memory; treat as product design context only.
+- **Topic:** Product memory triggers
+
+**[google2025geminipersonal] Gemini Apps Help: personal context and saved info (support page).** Google. support.google.com/gemini/answer/16413516; launch coverage https://9to5google.com/2025/08/13/gemini-personal-context/ (secondary). https://support.google.com/gemini/answer/16413516
+- **What it is / what it found:** Users can ask Gemini to look at past chats before responding; remembered info is stored in Personal context; 'Your saved info' appears under 'Sources and related content' when used (the label can occasionally be wrong); saved info cannot be used in Gemini Live. Launch coverage says on by default for eligible accounts with Temporary Chats excluded.
+- **Evidence level:** official help page (read); launch coverage is secondary.
+- **What we learned for CORTEX:** User-visible provenance of injected memory is a shipped norm, relevant to pointer lines that show where a record came from.
+- **Topic:** Product memory triggers
+
+**[anthropic2025claudememoryblog] Bringing memory to Claude (claude.com blog).** Anthropic. claude.com/blog/memory; rollout 2025-09-11 (Team/Enterprise) and 2025-10-23 (Pro/Max). https://claude.com/blog/memory
+- **What it is / what it found:** Claude creates a separate memory for each project; a memory summary captures all memories in one viewable, editable place; incognito chat gives a clean slate. The post does not say exactly when memories are retrieved during a conversation.
+- **Evidence level:** official vendor blog.
+- **What we learned for CORTEX:** Confirms there is no public trigger-precision figure for Claude.ai memory; it is project-scoped background summarisation with user control.
+- **Topic:** Product memory triggers
+
+**[github2026copilotchangelog] GitHub changelog: agentic memory for GitHub Copilot (2026-01-15) and Copilot Memory on by default (2026-03-04).** GitHub. github.blog changelog entries of 2026-01-15 and 2026-03-04. https://github.blog/changelog/2026-01-15-agentic-memory-for-github-copilot-is-in-public-preview/
+- **What it is / what it found:** Memories are 'tightly scoped insights', 'validated against the current codebase before use' and 'automatically expired after 28 days'; public preview opt-in in January, on by default for Pro/Pro+ in March. The current concept page says a 90-day default expiry, so the two official pages disagree.
+- **Evidence level:** official changelog (the 2026-03-04 entry is https://github.blog/changelog/2026-03-04-copilot-memory-now-on-by-default-for-pro-and-pro-users-in-public-preview/); an 83% to 90% PR-merge-rate claim in ITNext and DevGenius articles is SECONDARY, unverified and not in the changelog.
+- **What we learned for CORTEX:** Designed-in decay plus use-time validation against the current branch is the stale-memory mitigation CORTEX lacks; the expiry discrepancy is a caution about pinning vendor numbers.
+- **Topic:** Product memory triggers
+
+**[openhands2026microagents] OpenHands docs: microagents overview.** OpenHands. docs.openhands.dev/usage/prompting/microagents-overview (year not given in the notes). https://docs.openhands.dev/usage/prompting/microagents-overview
+- **What it is / what it found:** Repository AGENTS.md is 'included in the initial system prompt'; skills/microagents with 'triggers' are injected 'when a keyword or command appears in a user message'; 'paths' (glob) takes precedence over triggers; always-on content 'occupies the conversation context from the beginning'; case and whole-word matching rules are not documented.
+- **Evidence level:** vendor documentation.
+- **What we learned for CORTEX:** A keyword-trigger design like CORTEX's subject match; shows the common three-tier pattern (always, keyword, glob).
+- **Topic:** Product memory triggers
+
+**[continue2026rules] Continue docs: Rules.** Continue. docs.continue.dev/customize/deep-dives/rules (year not given in the notes). https://docs.continue.dev/customize/deep-dives/rules
+- **What it is / what it found:** Rules fire by globs on files provided as context, by a regex on file content, by a description the agent reads, or always (alwaysApply); files load in lexicographical order. Continue is the only product found with a file-content regex trigger.
+- **Evidence level:** vendor documentation.
+- **What we learned for CORTEX:** Another example that mainstream triggers key on the artefact touched, not on the user's words.
+- **Topic:** Product memory triggers
+
+**[aider2026conventions] Aider docs: Specifying coding conventions.** Aider. aider.chat/docs/usage/conventions (year not given in the notes). https://aider.chat/docs/usage/conventions.html
+- **What it is / what it found:** Load the conventions file with /read or `read:` in .aider.conf.yml so it is 'marked as read-only, and cached if prompt caching is enabled'; no relevance mechanism.
+- **Evidence level:** vendor documentation.
+- **What we learned for CORTEX:** Always-on, cache-friendly loading is the baseline cheap pattern; a gate must beat its cost of near zero.
+- **Topic:** Product memory triggers
+
+**[cursor2025memoriesdocs] Cursor docs: Memories (former page, now redirects to Rules).** Cursor. docs.cursor.com/context/memories (redirects to the Rules page as of 2026-11-10), 2025. https://docs.cursor.com/context/memories
+- **What it is / what it found:** Described 'a sidecar approach where another model observes your conversations and automatically extracts relevant memories ... passively in the background'.
+- **Evidence level:** official docs known only from a search snippet; staff quote that Memories were removed in 2.1.17 is relayed by a third-party blog (https://blog.memoryplugin.com/cursor-memory/), SECONDARY.
+- **What we learned for CORTEX:** A product reversal: background memory extraction was removed, consistent with the case for on-demand, user-approved memory.
+- **Topic:** Product memory triggers
+
+**[zhang2026opbench] OP-Bench: over-personalization benchmark.** Authors not given in notes. arXiv 2601.13722, 2026 (verified on arXiv per the notes). https://arxiv.org/abs/2601.13722
+- **What it is / what it found:** 1,700 verified instances of three over-personalization types (Irrelevance, Repetition, Sycophancy); agents 'tend to retrieve and over-attend to user memories even when unnecessary'; proposes Self-ReCheck, a model-agnostic memory filtering step.
+- **Evidence level:** preprint (abstract read; PDF did not parse, quantitative drops not extracted).
+- **What we learned for CORTEX:** Independent evidence that irrelevant injection can change behaviour, not only cost tokens, so stage-2 behaviour tests need an irrelevant-prompt control.
+- **Topic:** Irrelevant context cost
+
+**[anon2026rpeval] RPEval (personalized memories interfering with intent understanding).** Authors not given in notes. arXiv 2601.16621, 2026. https://arxiv.org/abs/2601.16621
+- **What it is / what it found:** Irrelevant personalized memories are often introduced into context and interfere with intent understanding.
+- **Evidence level:** preprint; search summary, not opened.
+- **What we learned for CORTEX:** Second independent report of over-retrieval harm.
+- **Topic:** Irrelevant context cost
+
+**[anon2026bench2605] 2026 memory benchmark (arXiv 2605.25535; named only by id in the notes).** Authors not given in notes. arXiv 2605.25535 (id from a search snippet; not opened), 2026. https://arxiv.org/abs/2605.25535
+- **What it is / what it found:** Listed in the notes among 2026 benchmark ids; content not extracted.
+- **Evidence level:** UNVERIFIED: id taken from a search snippet and not opened.
+- **What we learned for CORTEX:** Placeholder to avoid losing the pointer; read before citing.
+- **Topic:** Product memory triggers
+
+**[anon2026bench2606] 2026 memory benchmark (arXiv 2606.21144; named only by id in the notes).** Authors not given in notes. arXiv 2606.21144 (id from a search snippet; not opened), 2026. https://arxiv.org/abs/2606.21144
+- **What it is / what it found:** Listed in the notes among 2026 benchmark ids; content not extracted.
+- **Evidence level:** UNVERIFIED: id taken from a search snippet and not opened.
+- **What we learned for CORTEX:** Placeholder; read before citing.
+- **Topic:** Product memory triggers
+
+**[anon2026bench2607] 2026 memory benchmark (arXiv 2607.01071; named only by id in the notes).** Authors not given in notes. arXiv 2607.01071 (id from a search snippet; not opened), 2026. https://arxiv.org/abs/2607.01071
+- **What it is / what it found:** Listed in the notes among 2026 benchmark ids; content not extracted.
+- **Evidence level:** UNVERIFIED: id taken from a search snippet and not opened.
+- **What we learned for CORTEX:** Placeholder; read before citing.
+- **Topic:** Product memory triggers
+
+**[anon2025contextfiles1925] Empirical study of 2,303 agent context files from 1,925 repositories.** Authors not given in notes. arXiv 2511.12884, 2025. https://arxiv.org/abs/2511.12884
+- **What it is / what it found:** Found context files give few guardrails for security or performance.
+- **Evidence level:** preprint; search summary only.
+- **What we learned for CORTEX:** Context files are conventions, not enforcement, as the vendors themselves say.
+- **Topic:** Product memory triggers
+
+**[anon2026agentsmdefficiency] Efficiency study of AGENTS.md on Codex pull requests.** Authors not given in notes. arXiv 2601.20404, 2026. https://arxiv.org/abs/2601.20404
+- **What it is / what it found:** An efficiency study of AGENTS.md on Codex PRs (numbers not extracted).
+- **Evidence level:** preprint; title and findings not extracted in the notes.
+- **What we learned for CORTEX:** Companion to the AGENTS.md evaluation already in the record.
+- **Topic:** Product memory triggers
+
+**[anon2026contextstrategyablation] Controlled ablation: context strategy does not measurably move correctness (Claude Code and Codex).** Authors not given in notes. Hugging Face papers page 2607.27250, 2026. https://huggingface.co/papers/2607.27250
+- **What it is / what it found:** Reports that context strategy 'does not measurably move correctness' on Claude Code and Codex.
+- **Evidence level:** UNVERIFIED: search summary only, not opened.
+- **What we learned for CORTEX:** If it holds, it parallels CORTEX #62 (no accuracy gain from injection); verify first.
+- **Topic:** Product memory triggers
