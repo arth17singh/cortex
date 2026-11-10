@@ -21,8 +21,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 P62 = Path.home() / 'Developer' / 'cortex-arms-p62'
-WORK = Path.home() / 'Developer' / 'cortex-arms-p65'
-SKILL = P62 / '_skill' / 'scripts'
+WORK = Path(os.environ.get('CORTEX_REPLAY_WORK') or Path.home() / 'Developer' / 'cortex-arms-p65')
+SKILL = Path(os.environ.get('CORTEX_REPLAY_SKILL') or P62 / '_skill' / 'scripts')   # #67: the repo skill (adds top_scores)
 MODEL = 'all-minilm:l6-v2'
 os.environ.update({'CORTEX_PROFILE': 'candidate', 'CORTEX_EMBED': MODEL, 'CORTEX_NO_STALENESS': '1'})
 for _k in ('CORTEX_NESTED', 'CORTEX_EMBED_URL'):
@@ -52,8 +52,10 @@ def _rej(row):
     return [l for l in row['lines'] if l.startswith('- REJECTED')]
 
 
-def rule_list():
+def rule_list(which='65'):
     R = {'R0 shipped': (lambda r: not r['abstain'] and (r['strength'] >= .30 or r['n_linked'] or r['n_rej']), _full)}
+    if which == '67':
+        return {**R, **rules_67()}
     for t in (.30, .40, .50, .60, .70):
         R[f'R1 strength>={t:.2f}'] = ((lambda t: lambda r: not r['abstain'] and r['strength'] >= t)(t), _full)
     for t in (0.0, .30, .50):
@@ -62,12 +64,42 @@ def rule_list():
     return R
 
 
-def injected(row, rule):
-    """The text the hook would add under this rule ('' = silent)."""
+def _gap(r):
+    s = [x for x in (r.get('top_scores') or []) if x is not None]
+    if not s or s[0] <= 0:
+        return 0.0
+    return (s[0] - s[min(4, len(s) - 1)]) / s[0]
+
+
+def _cls(kinds):
+    return lambda r: [l for l in r['lines'] if l.startswith(tuple(f'- {k}' for k in kinds))]
+
+
+def rules_67():
+    """#67 (pre-registered 2026-11-10 13:34 CST). A third element True = never resend a line within the chat."""
+    a, b = _cls(('REJECTED', 'lesson')), _cls(('REJECTED', 'lesson', 'preference', 'decision'))
+    R = {}
+    for t in (.2, .3, .4, .5):
+        R[f'G1 gap>={t:.1f}'] = ((lambda t: lambda r: not r['abstain'] and _gap(r) >= t)(t), _full)
+    R['G2a rejection+lesson'] = (lambda r: not r['abstain'] and bool(a(r)), a)
+    R['G2b +preference+decision'] = (lambda r: not r['abstain'] and bool(b(r)), b)
+    R['G3 never resend'] = (lambda r: not r['abstain'] and (r['strength'] >= .30 or r['n_linked'] or r['n_rej']), _full, True)
+    R['G2a+G3'] = (lambda r: not r['abstain'] and bool(a(r)), a, True)
+    R['G2b+G3'] = (lambda r: not r['abstain'] and bool(b(r)), b, True)
+    R['G1(.3)+G2a+G3'] = (lambda r: not r['abstain'] and _gap(r) >= .3 and bool(a(r)), a, True)
+    R['G1(.3)+G2b+G3'] = (lambda r: not r['abstain'] and _gap(r) >= .3 and bool(b(r)), b, True)
+    return R
+
+
+def injected(row, rule, seen=None):
+    """The text the hook would add under this rule ('' = silent). `seen`: lines already injected in this chat, for
+    never-resend rules (third element True)."""
     if row.get('filtered'):
         return '', []
-    fire, pick = rule
+    fire, pick = rule[0], rule[1]
     lines = pick(row) if fire(row) else []
+    if len(rule) > 2 and rule[2] and seen is not None:
+        lines = [l for l in lines if l not in seen]
     return (HEADER + '\n' + '\n'.join(lines), lines) if lines else ('', [])
 
 
@@ -155,7 +187,7 @@ def signals(root, prompt):
     return {'strength': float(p.get('strength') or 0), 'abstain': bool(p.get('abstain')),
             'n_rej': sum(1 for r in p.get('rejected', [])[:2] if not r.get('_untrusted')),
             'n_linked': len(p.get('linked_subjects') or []), 'match': p.get('match'),
-            'coverage': float(p.get('coverage') or 0), 'lines': INJ.pack_text(p)}
+            'coverage': float(p.get('coverage') or 0), 'top_scores': p.get('top_scores') or [], 'lines': INJ.pack_text(p)}
 
 
 def short(prompt):
@@ -216,21 +248,21 @@ def hit(text, ev):
 
 
 # ---------------------------------------------------------------- scoring
-def score(real, tasks):
+def score(real, tasks, which='65'):
     out = {}
     rel = [r for r in tasks if r['kind'] == 'relevant' and not r['inferable']]
     ctl = [r for r in tasks if r['kind'] == 'control']
-    for name, rule in rule_list().items():
+    for name, rule in rule_list(which).items():
         fired, toks, rep, ctx_share, cum_share = 0, [], 0, [], []
         seen, cum = {}, {}
         per = {}
         for r in real:
-            text, lines = injected(r, rule)
+            key = (r['corpus'], r['chat'])
+            s = seen.setdefault(key, set())
+            text, lines = injected(r, rule, s)
             n = len(text) / 4
             toks.append(n)
             per.setdefault(r['corpus'], []).append(n)
-            key = (r['corpus'], r['chat'])
-            s = seen.setdefault(key, set())
             rep += sum(len(l) for l in lines if l in s)
             s.update(lines)
             if text:
@@ -265,6 +297,7 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('--rows')
     ap.add_argument('--limit', type=int, default=0)
+    ap.add_argument('--rules', default='65', choices=['65', '67'])
     a = ap.parse_args()
     if a.rows:
         saved = json.load(open(a.rows))
@@ -290,7 +323,7 @@ def main():
                 if (i + 1) % 25 == 0 or i + 1 == len(prompts):
                     print(f'{name}: {i + 1}/{len(prompts)} prompts replayed, {time.time() - t0:.0f}s', flush=True)
         tasks = task_rows()
-    res = score(real, tasks)
+    res = score(real, tasks, a.rules)
     if a.json:
         Path(a.json).write_text(json.dumps({'real': real, 'tasks': tasks, 'rules': res}, indent=1))
     print(f"\n#65: {len(real)} real prompts ({sum(1 for r in real if r['filtered'])} silenced by the length/slash filter), "

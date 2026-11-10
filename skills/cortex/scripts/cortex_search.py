@@ -742,6 +742,7 @@ def search(root, query, alts=(), max_evidence=8, refresh=True):
                      'L1' if e['kind'] == 'topic' else 'L2' for e in evidence} | ({'records'} if current or rejected else set()))
     return {'query': query, 'alts': list(alts), 'linked_subjects': named, 'abstain': abstain, 'hints': hints,
             'strength': round(strength, 2), 'match': match, 'coverage': round(cov, 2), 'missing_terms': missing,
+            'top_scores': [round(float(x[0]), 3) for x in (first or [])[:10]],   # #67: score-gap gates (read-only)
             'current': current, 'history_chains': hist, 'rejected': rejected, 'evidence': evidence,
             'strip': strip, 'strip_mode': strip_mode, 'strip_cap': strip_cap,
             'related': [], 'impact': [], 'connection': [], 'relations': [],
