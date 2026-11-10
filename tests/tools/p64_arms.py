@@ -77,12 +77,14 @@ def main():
 
             def allow(s, cortex=cortex):
                 s['permissions']['allow'] = READ_ONLY_FULL + (TOOLS if cortex else [])
+                guard = {'matcher': '*', 'hooks': [{'type': 'command', 'timeout': 5, 'command': f'python3 {HERE / "arm_guard.py"}'}]}
+                s.setdefault('hooks', {}).setdefault('PreToolUse', []).insert(0, guard)   # same guard in every arm
             edit_settings(base / arm, allow)
         head = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, cwd=REPO).stdout.strip()
         (base / 'BUILD-p64.json').write_text(json.dumps({          # provenance for all six arms (BUILD.json keeps only
             'arms': list(ARMS), 'repo_head': head, 'built': time.strftime('%Y-%m-%d %H:%M:%S'),   # the last builder call)
             'builder_calls': [b[1:] + ['--only', 'none,grep,cortex-hybrid'], b[1:] + ['--only', 'cortex-hybrid', '--no-inject', '--suffix=-tools']],
-            'hook_logs': str(LOGS), 'hook_timeout_s': 15, 'tee_inner_timeout_s': 12}, indent=1))
+            'hook_logs': str(LOGS), 'hook_timeout_s': 15, 'tee_inner_timeout_s': 12, 'arm_guard': 'tests/tools/arm_guard.py'}, indent=1))
         for arm in ARMS:
             s = json.loads((base / arm / '.claude' / 'settings.json').read_text())
             ups = [x['command'].split('/')[-1][:60] for h in s.get('hooks', {}).get('UserPromptSubmit', []) for x in h['hooks']]

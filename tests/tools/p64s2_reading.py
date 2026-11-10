@@ -14,7 +14,7 @@ characters); wall time. The 00:24 additions: search rate (a history search = a C
 Glob / Read call whose arguments touch chats/ or whose output contains archive lines), no-search tasks,
 unprompted-recall share. Integrity: hook-log rows vs answers, push timeouts, embedding fallbacks, CORTEX-name mentions.
 """
-import argparse, json, re, sys, time
+import argparse, json, os, re, shlex, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,14 +22,14 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 from lme_answers import boot  # noqa: E402
 from grade_eval import strip_recall  # noqa: E402
+from arm_paths import DENY_MARK, outside_paths  # noqa: E402
 
 ARMS = ('none', 'grep', 'grep-pull', 'grep-push', 'cortex-hybrid', 'cortex-hybrid-tools')
 CORPORA = ('D-shop', 'D-hack')
 ARMS_ROOT = Path.home() / 'Developer' / 'cortex-arms-p64'
 ARCHIVE_OUT = re.compile(r'(^|[\s/"\'])(memory/)?chats/[0-9a-f]{8}|\[L\d+ \d{4}-\d\d-\d\d')
 ARCHIVE_ARG = re.compile(r'(^|[\s/\'"=])chats(/|\b)')
-PARENT = re.compile(r'(^|[\s\'"=:])\.\./|\bcd\s+\.\.(\s|$|/)|(^|[\s\'"=])\.\.$')
-ABSPATH = re.compile(r'(?:~|/Users/|/private/|/tmp/|/var/)[^\s\'"|;)]*')
+PATHLIKE = re.compile(r'^(?:/Users(?:/|$)|/Volumes(?:/|$)|/$|~(?:/|$)|\.\.(?:/|$))')
 NAMES = re.compile(r'\bCORTEX\b|memory_search|memory_open|/cortex\b')
 
 
@@ -69,13 +69,15 @@ def searched(calls):
 
 
 def leaks(calls, arm_dir):
-    """Tool calls that reach outside the arm (parent traversal or an absolute path outside it)."""
-    own = str(arm_dir)
+    """Backstop for the guard (arm_guard.py): calls that reached outside the arm and were NOT denied. Absolute, home and
+    root paths only; '..' paths are left to the guard, which resolved them against the live working directory."""
     bad = []
-    for n, i, _ in calls:
-        t = arg_text(i)
-        if PARENT.search(t) or any(not p.replace('~', str(Path.home()), 1).startswith(own) for p in ABSPATH.findall(t)):
-            bad.append(f'{n}: {t[:160]}')
+    for n, i, r in calls:
+        if DENY_MARK in (r or ''):
+            continue                                   # the guard denied it: prevented, not a leak
+        out = outside_paths(n, i, arm_dir, relative=False)
+        if out:
+            bad.append(f'{n}: {out[0][:160]}')
     return bad
 
 
@@ -123,7 +125,7 @@ def load(runs, tasks):
                     rows.setdefault((arm, tid), []).append({
                         'run': rd.name, 'ok': bool(c) and not lk, 'drop': why, 'score': c.get('score'),
                         'cites': c.get('cites_history'), 'violates': c.get('violates'), 'searched_args': sa, 'searched': sb,
-                        'leaks': lk, 'calls': len(cs), 'peak': peak, 'tokens': total,
+                        'leaks': lk, 'denied': sum(1 for _, _, r in cs if DENY_MARK in (r or '')), 'calls': len(cs), 'peak': peak, 'tokens': total,
                         'tool_chars': sum(len(r or '') for _, _, r in cs), 'wall_s': (rec.get('wall_ms') or 0) / 1000,
                         'names': bool(NAMES.search(strip_recall(rec.get('answer') or '')))})
     return rows, t0
@@ -230,7 +232,19 @@ def main():
         Path(a.json).write_text(json.dumps(res, indent=1, default=str))
     # integrity (after the JSON is written, so a problem here cannot lose the readings)
     print('\nintegrity:')
-    since = time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(t0)) if t0 else '9999'
+    starts, reruns = [], {}
+    for corpus in CORPORA:
+        for arm in ARMS:
+            for rd in (runs / corpus / arm).glob('r[0-9]*'):
+                try:
+                    m = json.loads((rd / 'run_meta.json').read_text()).get('runs') or []
+                except (OSError, ValueError):
+                    continue
+                if m and m[0].get('start'):
+                    starts.append(m[0]['start'])
+                reruns[arm] = reruns.get(arm, 0) + sum(len(x.get('ids_run') or []) for x in m[1:])
+    since = min(starts) if starts else (time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(t0 - 600)) if t0 else '9999')
+    print('  first-attempt answers re-run (harness errors or empty answers): ' + ', '.join(f'{a} {reruns.get(a, 0)}' for a in ARMS))
     for corpus in CORPORA:
         for arm, log in (('grep-push', f'{corpus}-grep-push.jsonl'), ('cortex-hybrid', f'{corpus}-cortex.jsonl')):
             L, bad = [], 0
@@ -250,6 +264,8 @@ def main():
             print(f"  {corpus:11} {arm:20} embedding fallbacks during the run: {n}")
     print('  replies naming CORTEX or its tools after the recall line is stripped: ' +
           ', '.join(f"{arm} {res['arms'][arm]['names_cortex']}" for arm in ARMS))
+    print('  reaches outside the arm denied by the guard (answers kept): ' + ', '.join(
+        f"{a} {sum(r['denied'] for (ar, _), v in rows.items() if ar == a for r in v)}" for a in ARMS))
     lk = [(arm, t, r['run'], r['leaks'][0]) for (arm, t), v in rows.items() for r in v if r['leaks']]
     print(f'  answers dropped for reaching outside their arm: {len(lk)}' + ''.join(f'\n    {x}' for x in lk[:10]))
 
