@@ -45,6 +45,7 @@ def main():
     ap.add_argument('--effort', default='medium')
     ap.add_argument('--disallow', default=RE.__dict__.get('DEFAULT_DISALLOW', 'Edit,Write,MultiEdit,NotebookEdit,WebSearch,WebFetch,Agent,Task'))
     ap.add_argument('--turn-timeout', type=int, default=480)
+    ap.add_argument('--permission-mode', help='e.g. dontAsk (refuse non-allowed tools at once)')
     a = ap.parse_args()
     arm, out = Path(a.arm).resolve(), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -54,6 +55,7 @@ def main():
     mcp = str(arm / '.mcp.json') if (arm / '.mcp.json').exists() else None
     cmd = (['claude', '-p', '--model', a.model] + (['--effort', a.effort] if a.effort else [])
            + ['--setting-sources', 'project', '--strict-mcp-config'] + (['--mcp-config', mcp] if mcp else [])
+           + (['--permission-mode', a.permission_mode] if a.permission_mode else [])
            + ['--disallowedTools=' + a.disallow] + (['--allowedTools', *allow] if allow else [])
            + ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'])
     log = open(out / 'session.stream.jsonl', 'ab')

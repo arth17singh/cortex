@@ -69,6 +69,7 @@ def command(args, question, allow=(), mcp=None):
     return (['claude', '-p', '--model', args.model] + (['--effort', args.effort] if args.effort else [])
             + ['--setting-sources', 'project', '--strict-mcp-config']
             + (['--mcp-config', mcp] if mcp else [])
+            + (['--permission-mode', args.permission_mode] if getattr(args, 'permission_mode', None) else [])
             + ['--no-session-persistence', '--disallowedTools=' + args.disallow]
             + (['--allowedTools', *allow] if allow else [])
             + ['--output-format', 'stream-json', '--verbose', '--', question])
@@ -168,6 +169,7 @@ def main():
     ap.add_argument('--ids', default='')
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--model', default='sonnet')
+    ap.add_argument('--permission-mode', help='e.g. dontAsk: refuse non-allowed tools at once instead of waiting on an approval prompt')
     ap.add_argument('--timeout', type=int, default=300)
     ap.add_argument('--disallow', default='Edit,Write,MultiEdit,NotebookEdit,WebSearch,WebFetch,Agent,Task')
     ap.add_argument('--effort', help='claude --effort for the answering agent (low, medium, high, ...); recorded in run_meta')
