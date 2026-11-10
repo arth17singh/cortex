@@ -1,7 +1,7 @@
 # CORTEX v5 plan: keep L0 small without losing recall
 
 Skill source: `~/Developer/cortex/skills/cortex/` (git repo `~/Developer/cortex`, also installed at `~/.claude/skills/cortex/`).
-Real project using it: `~/projects/D-bb-project/` (live project, deadline 2026-11-03; must not be touched until reviewed, A/B-tested and approved by the user).
+Real project using it: `<D-bb project folder>/` (live project, deadline 2026-11-03; must not be touched until reviewed, A/B-tested and approved by the user).
 
 ## Goal (user's words, paraphrased)
 L0 (what loads in every chat) is filling its ~3k-token budget. Fix that so CORTEX gets *smarter*, never dumber: it must still find old and subtle information, stay foolproof, and surface information when it matters.

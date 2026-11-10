@@ -3,7 +3,7 @@
 ## 1. Will it raise compliance and search accuracy?
 
 **Will:**
-- Phase 1.2–1.4 (tags, rejected filing, ledger sync by code). The raw material exists: 5 of 10 real logs have an `## Alternatives rejected (why)` section and 4 of 10 have `### … (L a-b)` headings (17 of the 24 are in `351882b2`), while L1 has 18 tagged bullets of ~500 (status regex; matches the plan's 4%) and one `Rejected:` bullet (`~/projects/D-bb-project/memory/project/strategy.md:64`). Moving these duties from rule to script is a near-certain gain.
+- Phase 1.2–1.4 (tags, rejected filing, ledger sync by code). The raw material exists: 5 of 10 real logs have an `## Alternatives rejected (why)` section and 4 of 10 have `### … (L a-b)` headings (17 of the 24 are in `351882b2`), while L1 has 18 tagged bullets of ~500 (status regex; matches the plan's 4%) and one `Rejected:` bullet (`<D-bb project folder>/memory/project/strategy.md:64`). Moving these duties from rule to script is a near-certain gain.
 - Phase 2.1/2.3/2.5 (ranked, chunked, capped, date-grouped retrieval). IDF fixes the "refresh in 18 logs" drowning; date grouping fixes the Q3/Q12 supersession class; one tool with one output format raises adherence more than any wording.
 - Phase 3 (shorter rules), 1.6 (one directive at start), 6 (regression gate).
 

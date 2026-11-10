@@ -22,7 +22,7 @@ until it is needed; everything the tests could not show to help is off and one s
 
 | Switch | What it does | Why it is off |
 |---|---|---|
-| `CORTEX_PUSH=1` | The per-message memory pack: on each message, the top memory items (rejections first) are added before Claude answers. v9.0 adds never-resend: a line already given in this session is not repeated. | Replayed on 463 real prompts it fired on 89% of them at ~350 tokens each, 29% repeated (#65); no rule built from its own scores was quiet on prompts where history did not matter (12 of 12 controls) and still reached the needed record (#65, #67); in long sessions it added ~700 tokens per question with no accuracy gain (#62). Never-resend cuts its tokens by 32% at equal reach (#67). Answer-level test on unasked tasks: STAGE2_RESULT. |
+| `CORTEX_PUSH=1` | The per-message memory pack: on each message, the top memory items (rejections first) are added before Claude answers. v9.0 adds never-resend: a line already given in this session is not repeated. | Replayed on 463 real prompts it fired on 89% of them at ~350 tokens each, 29% repeated (#65); no rule built from its own scores was quiet on prompts where history did not matter (12 of 12 controls) and still reached the needed record (#65, #67); in long sessions it added ~700 tokens per question with no accuracy gain (#62). Never-resend cuts its tokens by 32% at equal reach (#67). On 21 tasks where history mattered but nobody asked, turning it on matched an on-demand grep agent's accuracy (+0.119 [0.000, +0.238], not a win by the pre-registered rule) with 35% fewer input tokens and 60% less tool output, and padded irrelevant tasks more (#64 stage 2). Turn it on if you prefer less searching to quieter answers. |
 | `CORTEX_STEER=1` (plus a `PreCompact` hook) | Asks Claude Code's compaction summary to keep rejections, corrections and specifics word for word. | Never measured; the measured compaction win (repair pins) does not need it; it likely lengthens a summary that stays in context. |
 | `CORTEX_EMBED=all-minilm:l6-v2` | Hybrid ranking: keyword + local embeddings (needs Ollama running; falls back to keyword if it is not). | Retrieval: +52-89% of the needed evidence on low-overlap questions at equal context (held-out, E5). Answers: no gain (free search: within 3 points of keyword CORTEX, E6; 3-call budget: below keyword, n.s., #37). |
 | `CORTEX_PROFILE=candidate` / `best-referee` | Hybrid + a "strip" that fills each search's leftover budget with up to 3,000 characters of archive lines, + tuning flags. | Held-out LongMemEval (300 questions, sealed): ties plain grep (free -0.005 [-0.043, +0.035], 24k cap -0.015 [-0.052, +0.022]) while reading 51-82% more tool output per question. |
@@ -44,7 +44,10 @@ Every other experimental switch and its result is listed in `skills/cortex/refer
    retrieval level).
 4. **Accuracy parity with the strongest grep agent** over the same archive on held-out data (sealed look 1).
 5. **Decisions with their reasons and dates** ("rejected on <date>, because ...") on demand through the tools.
-6. MISSED_RECALL_RESULT
+6. **The situation it targets is common:** in two real projects, 29% of typed prompts restated, corrected or enforced
+   something established earlier (#66 stage A; how much of that memory already held is not yet measured).
+7. **Always-on memory saves context on unasked tasks:** with the pack switched on, the agent matched on-demand grep's
+   accuracy with about a third less context (#64 stage 2, dev; opt-in).
 
 ### Measured: negative points and limits
 
@@ -52,7 +55,8 @@ Every other experimental switch and its result is listed in `skills/cortex/refer
    "wins" (#49) did not replicate (sealed look 1).
 2. **More context per answer than grep** with the candidate profile (+51-82% tool output, held-out). The default
    (keyword, no strip) was not tested held-out; on dev it read less than grep (16-23k vs 26-31k characters, E6).
-3. **No proactive recall during normal messages by default** (the memory pack is opt-in). STAGE2_LIMIT
+3. **No proactive recall during normal messages by default** (the memory pack is opt-in). Switched on, it did not beat an on-demand grep agent on 21 unasked tasks
+   (no difference by the rule), an agent told to check the history first did as well, and it padded irrelevant tasks.
 4. **Compaction recovery is measured at the retrieval level only**; whether it changes the answers after a compaction
    was not tested.
 5. Embeddings (opt-in) need a local Ollama and fall back to keyword search when it is not running.

@@ -3,7 +3,7 @@
 ## Corpora used so far
 | Id | Source | Size | Code | Use |
 |---|---|---|---|---|
-| D-shop | public repo `dstengle/D-shop-product` (MIT), Claude Code sessions exported with SpecStory | 20 chats | yes (code at the last chat's commit) | held-out test → development set after the 2026-11-07 failure analysis |
+| D-shop | a public MIT-licensed repository, Claude Code sessions exported with SpecStory | 20 chats | yes (code at the last chat's commit) | held-out test → development set after the 2026-11-07 failure analysis |
 | D-hack | private hackathon project (author's own) | 62 chats | no | held-out test → development set after the 2026-11-07 failure analysis |
 | D-bb | private hackathon project (author's own) | 7 chats + curated v5 notes | no | development / tuning |
 | D-compact | 29 real Claude Code compactions from 9 of the author's private projects (incl. one 86k-line chat with 32 compactions) | 29 events; summaries 12–38k chars replacing 25–400k chars; pre-compaction context 163k–998k tokens (median 560k) | no | fresh test set (compaction survival, deep loss) |

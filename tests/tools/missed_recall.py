@@ -121,7 +121,7 @@ def stage_a(out, workers):
             fh.flush()
     rows = [json.loads(l) for l in open(f)]
     print(f'stage A: {len(rows)} prompts judged, {sum(1 for r in rows if r["restates"])} restatements '
-          f'({sum(1 for r in rows if r["restates"] is None)} without a valid vote)')
+          f'({sum(1 for r in rows if r["restates"] is None)} without a valid vote)', flush=True)
     return rows
 
 
@@ -189,7 +189,7 @@ def summarize(out, rows, res):
         kk = sum(1 for x in miss if x[key]['stated'])
         S[f'{key}_covers_missed'] = {'k': kk, 'n': len(miss), 'ci': wilson(kk, len(miss))}
     (out / 'summary.json').write_text(json.dumps(S, indent=1))
-    print(json.dumps(S, indent=1))
+    print(json.dumps(S, indent=1), flush=True)
 
 
 def main():

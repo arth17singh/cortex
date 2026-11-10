@@ -1,6 +1,6 @@
 # CORTEX v6 plan: make the rules enforce themselves, make search measurably better
 
-Repo: `~/Developer/cortex` (skill in `skills/cortex/`). Real project: `~/projects/D-bb-project` (live project until Nov 3; nothing migrates there before then).
+Repo: `~/Developer/cortex` (skill in `skills/cortex/`). Real project: `<D-bb project folder>` (live project until Nov 3; nothing migrates there before then).
 
 ## Evidence this plan responds to
 - **Real use (8 days):** 18 of 468 topic-file facts carry a source tag (4%); 4 of 10 session logs have `(L<a>-<b>)` headings; 1 `Rejected:` bullet in topic files; 0 rejected-alternatives sections; the self-test has never run. INDEX.md references a `sessions/README.md` that doesn't exist; one log is 315 lines (cap 300); the project was upgraded 3 times in one night and its rules copy already differs again.
