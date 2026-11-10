@@ -56,6 +56,8 @@ def rule_list(which='65'):
     R = {'R0 shipped': (lambda r: not r['abstain'] and (r['strength'] >= .30 or r['n_linked'] or r['n_rej']), _full)}
     if which == '67':
         return {**R, **rules_67()}
+    if which == '68':
+        return rules_68()
     for t in (.30, .40, .50, .60, .70):
         R[f'R1 strength>={t:.2f}'] = ((lambda t: lambda r: not r['abstain'] and r['strength'] >= t)(t), _full)
     for t in (0.0, .30, .50):
@@ -89,6 +91,66 @@ def rules_67():
     R['G1(.3)+G2a+G3'] = (lambda r: not r['abstain'] and _gap(r) >= .3 and bool(a(r)), a, True)
     R['G1(.3)+G2b+G3'] = (lambda r: not r['abstain'] and _gap(r) >= .3 and bool(b(r)), b, True)
     return R
+
+
+ACTION = ('rejection', 'decision', 'lesson', 'preference')
+QUOTE = re.compile(r'"(.+)"')
+
+
+def subject_card(records, subjects, S, L, budget=1600, per=3):
+    """#68: current action-shaping records about the named subjects; rejections first, then newest first."""
+    if not subjects:
+        return []
+    sup = L.superseded_ids(records)
+    inj = getattr(S, 'INJECTION', None)
+    seen, lines, used = set(), [], 0
+    for s in subjects:
+        items = [r for r in records if r.get('type') in ACTION and r.get('id') not in sup and s in (r.get('subjects') or [])]
+        items.sort(key=lambda r: r.get('valid_from') or '', reverse=True)
+        items.sort(key=lambda r: r.get('type') != 'rejection')
+        k = 0
+        for r in items:
+            if r.get('id') in seen or (inj is not None and inj.search(r.get('statement') or '')):
+                continue
+            src = r.get('source') or {}
+            at = f' [chat {src["chat"]} L{src["line"]}]' if src.get('chat') and src.get('line') else ''
+            why = f' (why: {r["why"]})' if r.get('why') else ''
+            ln = (f'- REJECTED {r.get("valid_from")}: "{r.get("statement")}"{why}{at}' if r.get('type') == 'rejection'
+                  else f'- {r.get("type")} {r.get("valid_from")}: "{r.get("statement")}"{why}{at}')
+            if used + len(ln) > budget:
+                return lines
+            lines.append(ln)
+            used += len(ln)
+            seen.add(r.get('id'))
+            k += 1
+            if k >= per:
+                break
+    return lines
+
+
+def known(line, ctoks, chat8, S, L):
+    """#68: the line's source is this chat, or >= 70% of its distinctive words are already in the chat's text."""
+    m = PTR.search(line)
+    if m and chat8 and m.group(1) == chat8[:8]:
+        return True
+    if not ctoks:
+        return False
+    q = QUOTE.search(line)
+    common = getattr(S, 'COMMON', set())
+    toks = [w for w in dict.fromkeys(L.tokens(q.group(1) if q else line)) if len(w) >= 4 and w not in common]
+    return bool(toks) and sum(1 for w in toks if w in ctoks) / len(toks) >= .7
+
+
+def rules_68():
+    """#68 (pre-registered 2026-11-10 15:39 CST)."""
+    f0 = lambda r: not r['abstain'] and (r['strength'] >= .30 or r['n_linked'] or r['n_rej'])
+    g = lambda key: (lambda r: r.get(key) or [])
+    return {'R0 shipped': (f0, _full),
+            'R0+N': (lambda r: f0(r) and bool(r.get('lines_n')), g('lines_n')),
+            'S card': (lambda r: bool(r.get('card_all')), g('card_all')),
+            'S-strong card': (lambda r: bool(r.get('card_strong')), g('card_strong')),
+            'S+N': (lambda r: bool(r.get('card_all_n')), g('card_all_n')),
+            'S-strong+N': (lambda r: bool(r.get('card_strong_n')), g('card_strong_n'))}
 
 
 def injected(row, rule, seen=None):
@@ -180,14 +242,25 @@ class AsOf:
         return changed
 
 
-def signals(root, prompt):
+def signals(root, prompt, chat8='', chat_text=''):
     import cortex_search as S
     import cortex_inject as INJ
-    p = S.search(root, prompt[:600], refresh=False)
+    import cortex_lib as L
+    q = prompt[:600]
+    p = S.search(root, q, refresh=False)
+    lines = INJ.pack_text(p)
+    records = L.load_records(root)
+    strong = S.link(L.tokens(q), q, L.entities(records), L.load_aliases(root))
+    allsub = list(p.get('linked_subjects') or [])
+    card_all, card_strong = subject_card(records, allsub, S, L), subject_card(records, strong, S, L)
+    ctoks = set(L.tokens(chat_text)) if chat_text else set()
+    nov = lambda ls: [l for l in ls if not known(l, ctoks, chat8, S, L)]
     return {'strength': float(p.get('strength') or 0), 'abstain': bool(p.get('abstain')),
             'n_rej': sum(1 for r in p.get('rejected', [])[:2] if not r.get('_untrusted')),
             'n_linked': len(p.get('linked_subjects') or []), 'match': p.get('match'),
-            'coverage': float(p.get('coverage') or 0), 'top_scores': p.get('top_scores') or [], 'lines': INJ.pack_text(p)}
+            'coverage': float(p.get('coverage') or 0), 'top_scores': p.get('top_scores') or [], 'lines': lines,
+            'subjects_strong': strong, 'subjects_all': allsub, 'card_all': card_all, 'card_strong': card_strong,
+            'lines_n': nov(lines), 'card_all_n': nov(card_all), 'card_strong_n': nov(card_strong)}
 
 
 def short(prompt):
@@ -297,14 +370,24 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('--rows')
     ap.add_argument('--limit', type=int, default=0)
-    ap.add_argument('--rules', default='65', choices=['65', '67'])
+    ap.add_argument('--rules', default='65', choices=['65', '67', '68'])
+    ap.add_argument('--part', choices=['D-shop', 'D-hack', 'tasks'], help='replay one part only and save its rows (run parts in parallel)')
+    ap.add_argument('--merge', nargs='*', help='score the rows of saved parts')
     a = ap.parse_args()
-    if a.rows:
+    if a.merge:
+        real, tasks = [], []
+        for f in a.merge:
+            part = json.load(open(f))
+            real += part.get('real', [])
+            tasks += part.get('tasks', [])
+    elif a.rows:
         saved = json.load(open(a.rows))
         real, tasks = saved['real'], saved['tasks']
     else:
         real = []
         for name in CORPORA:
+            if a.part and a.part != name:
+                continue
             src, chats, recs, prompts = load_corpus(name)
             if a.limit:
                 prompts = prompts[:a.limit]
@@ -315,14 +398,23 @@ def main():
                 row = {k: p[k] for k in ('corpus', 'chat', 'L', 't')}
                 row['prompt_chars'] = len(p['prompt'])
                 row['filtered'] = short(p['prompt'])
-                row.update(signals(st.root, p['prompt']) if not row['filtered'] else
-                           {'strength': 0.0, 'abstain': True, 'n_rej': 0, 'n_linked': 0, 'match': None, 'coverage': 0.0, 'lines': []})
+                prior = [b for b in chats[p['chat']][2] if b['L'] < p['L']]
+                cut = max((k for k, b in enumerate(prior) if b['role'] == 'COMPACTION'), default=0)
+                chat_text = '\n'.join(l for b in prior[cut:] for l in b['lines'])
+                row.update(signals(st.root, p['prompt'], p['chat'], chat_text) if not row['filtered'] else
+                           {'strength': 0.0, 'abstain': True, 'n_rej': 0, 'n_linked': 0, 'match': None, 'coverage': 0.0,
+                            'lines': [], 'subjects_strong': [], 'subjects_all': [], 'card_all': [], 'card_strong': [],
+                            'lines_n': [], 'card_all_n': [], 'card_strong_n': []})
                 row['ctx'], row['comp'] = context_at(CORPORA[name][1], p['chat'], p['L'])
                 row['prompt'] = p['prompt'][:400]
                 real.append(row)
                 if (i + 1) % 25 == 0 or i + 1 == len(prompts):
                     print(f'{name}: {i + 1}/{len(prompts)} prompts replayed, {time.time() - t0:.0f}s', flush=True)
-        tasks = task_rows()
+        tasks = task_rows() if a.part in (None, 'tasks') else []
+        if a.part:
+            Path(a.json).write_text(json.dumps({'real': real, 'tasks': tasks}))
+            print(f'part {a.part}: {len(real)} real rows, {len(tasks)} task rows saved')
+            return
     res = score(real, tasks, a.rules)
     if a.json:
         Path(a.json).write_text(json.dumps({'real': real, 'tasks': tasks, 'rules': res}, indent=1))
