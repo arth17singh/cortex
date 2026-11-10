@@ -5,7 +5,8 @@
 2. **The raw chat archive is the most valuable store.** grep over notes + archive beat curated notes by +7.5 [+1.7,
    +13.3] and every extracted-record system. Extraction loses details (consistent with LongMemEval, HaluMem). (E2)
 3. **Ranked retrieval is far more context-efficient than grep.** At an equal character budget CORTEX finds 1.4–4× more
-   of the cited evidence; grep matches it only by reading 14–270× more text. (E4, E5)
+   of the cited evidence; grep matches it only by reading 14–270× more text. (E4, E5
+   This is a retrieval-level result: in agentic answers the CORTEX agent reads more, not less (finding 8).
 4. **Dense retrieval is needed for low-overlap questions.** Local embeddings raise strict recall 52–89% over keyword on
    semantic sets; keyword-only collapses. (E5)
 5. **Retrieval quality does not transfer to answer accuracy under free agentic search.** An agent with shell access
@@ -14,6 +15,10 @@
 6. **A typed knowledge graph did not help** answers on held-out sets, and graph queries rarely fired. (E1)
 7. **Post-compaction recovery is cheap in context**: either memory arm re-adds ≈ 3–4k tokens median (≈ 5% of the
    pre-compaction context); grep's tail is heavier (p90 10k vs 6k). Accuracy pending. (E7)
+8. **On held-out LongMemEval, CORTEX ties plain grep and reads more.** Sealed look 1 (test300, 300 questions, protocol
+   #47, one run): accuracy CORTEX - grep -0.005 [-0.043, +0.035] free and -0.015 [-0.052, +0.022] at a 24,000-character
+   cap (second judge -0.007 and -0.035 [-0.075, +0.005]); the CORTEX agent read 51-82% more tool output per question.
+   The development reading "beats grep on dev" (#49) did not replicate. (Sealed look 1, 2026-11-10)
 
 Negative results to report: v7 graph (E1); v8 snippet pack below grep + archive (E2); CORTEX below grep on free-search
 answers by 3–7 points (E6, not yet significant); embeddings' retrieval gain not visible in answers (E6); first
