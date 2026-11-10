@@ -7,21 +7,23 @@ Claude Code is stateless between chats. CORTEX gives each project folder a memor
 - a **curated core** that loads at the start of each chat (status, map, preferences);
 - **records**: typed, dated decisions, rejections, facts and relations, each with the chat and transcript line it came from, and old → new chains when something changes;
 - the **chat archive**: the redacted text of every recorded chat, line-addressed, so no detail is lost even after Claude Code deletes old transcripts;
-- **native memory tools** (`memory_search`, `memory_open`, …) and **hooks** that capture, archive, inject and re-anchor memory without being asked.
+- **native memory tools** (`memory_search`, `memory_open`, …) and **hooks** that capture, archive and re-anchor memory without being asked (the per-message memory push is opt-in since v9.0).
 
-It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local MCP server for the tools, no embeddings, no cloud service. Memory is plain files you can read, `grep` and `git diff`.
+It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local MCP server for the tools, no embeddings by default (optional local ones), no cloud service. Memory is plain files you can read, `grep` and `git diff`.
 
 > 📖 **[Open the user guide](skills/cortex/guide/cortex-user-guide.html)**: an illustrated walkthrough of the layers, the features and every command. Download it and open it in your browser.
 
 ---
 
-## 🆕 New in v8, and how to use each feature
+## 🆕 What's in v9.0, and how to use each feature
+
+v9.0 keeps every v8 feature and switches off by default what the tests could not show to help. What changed and why, with the numbers: [`CHANGELOG.md`](CHANGELOG.md).
 
 | Feature | What it does for you | How to use it |
 |---|---|---|
 | 🗂️ **Total recall** | Every recorded chat is archived (secrets and emails masked) and searchable down to the transcript line. Details that records and notes left out are still there. | Automatic. Search finds archive passages too; open any with `memory_open "<chat> L<a>-<b>"`. |
 | 🎯 **Pinpoint search** | One call returns the current decisions, rejected options, old → new chains and the exact passages, each with a pointer, a snippet and a match strength (strong / partial / weak). | Claude calls `memory_search` itself. You can run `/cortex recall <question>`. For specifics, grep `memory/chats/` too: on our test that answered best (see *Measured*). |
-| 🧰 **Native memory tools** | Claude gets real tools (no Bash permission prompts): `memory_search`, `memory_open`, `memory_timeline`, `memory_brief`, `memory_record`. | Installed by `./install.sh` (registers the local MCP server). |
+| 🧰 **Native memory tools** | Claude gets real tools (no Bash permission prompts): `memory_search`, `memory_open`, `memory_timeline`, `memory_brief`, `memory_record`, `memory_grep`. | Installed by `./install.sh` (registers the local MCP server). |
 | ☕ **Catch-up brief** | A new chat starts knowing what changed since your last session in this project: new decisions, rejections, status changes, open items. | Automatic at session start. On demand: `/cortex brief [since DATE]`. |
 | 📡 **Live cross-chat updates** | Running two chats on one project? When one records a decision, the other hears about it with your next message. | Automatic (inject hook). |
 | ⚓ **Survives compaction** | After Claude Code compacts a long chat, CORTEX puts back what this chat decided, rejected and left open. | Automatic (SessionStart after compaction). |
@@ -29,10 +31,10 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 | 📌 **Open items** | Every unanswered question and pending proposal, oldest first, ready to settle. | `/cortex open-items`. |
 | 📜 **Decision log** | `memory/DECISIONS.md`: every decision and rejection with its reason, date and source; replaced ones struck through. Shareable in a pull request. | `/cortex decisions`. |
 | 🔍 **Stale check** | Records that name code files which changed or vanished since are flagged in search results and listed on demand. | Automatic flags; `/cortex verify` for the full list. |
-| 🚫 **Rejected-option guard** | When you ask about something that was rejected, the rejection and its reason arrive first. | Automatic (inject hook). |
+| 🚫 **Rejected-option push** | With each message, the most relevant memory (rejections first) arrives before Claude answers; v9.0 never repeats a line within a session. | **Opt-in since v9.0:** `CORTEX_PUSH=1`. Off by default because on 463 real prompts it fired on 89% of messages at ~350 tokens and could not tell when history mattered ([CHANGELOG](CHANGELOG.md)). `memory_search` still returns rejections first. |
 | 🛡️ **Injection-aware** | Retrieved text is quoted as data; items that contain instruction-like text are flagged and never injected. | Automatic. |
 | 🔒 **Privacy follows the ledger** | Excluded chats are never archived (and their archive is deleted); skipped or paused ranges are never copied and are removed if skipped later; nothing is saved while CORTEX is off. The archive is git-ignored by default. | `/cortex exclude`, `/cortex pause`, `/cortex off`, `/cortex forget`. |
-| ⬆️ **One-step upgrade** | Moves a v5 or v7 project to v8: backup, records from past chats (v5), archive, index, rules. | `/cortex upgrade` (shows a dry run first). |
+| ⬆️ **One-step upgrade** | Moves a v5 or v7 project to the current format (v9.0 keeps v8's): backup, records from past chats (v5), archive, index, rules. | `/cortex upgrade` (shows a dry run first). |
 
 Everything from earlier versions stays: start / pause / resume / off / on, exclude / include, forget, the coverage ledger, `/cortex all` backfill, status, audit, self-test.
 
@@ -47,11 +49,31 @@ Everything from earlier versions stays: start / pause / resume / off / on, exclu
 
 **Retrieval, one deterministic pipeline (~70 ms).** An incremental SQLite FTS5 index covers records, note chunks and archive passages. Each passage is also indexed under the facts drawn from its lines ("facts as keys"). BM25 ranks the question and Claude's alternative wordings, fused by reciprocal rank; records about the subjects the question names are boosted. The answer pack is **coverage-aware**: records first, then passages that add lines the records don't already cover, without near-duplicates, each with a pointer and a query-focused snippet. A subject graph with Personalized PageRank exists as an opt-in re-ranker (`CORTEX_PPR=1`); it did not help on held-out questions, so it is off.
 
-**Hooks.** `SessionStart` (orientation, catch-up brief, archive catch-up, re-anchoring after compaction) · `UserPromptSubmit` (relevant memory and other chats' news, ≤ ~400 tokens) · `PreToolUse` / `PostToolUse` (protect script-owned files, add provenance, lint) · `Stop` (archive the chat, capture records in the background, logging nudge). All are silent outside CORTEX projects, and the v8 ones stay silent in projects still on v5.
+**Hooks.** `SessionStart` (orientation, catch-up brief, archive catch-up, re-anchoring after compaction) · `UserPromptSubmit` (other chats' news when there is some; the relevant-memory pack, ≤ ~400 tokens, only with `CORTEX_PUSH=1`) · `PreToolUse` / `PostToolUse` (protect script-owned files, add provenance, lint) · `Stop` (archive the chat, capture records in the background, logging nudge). All are silent outside CORTEX projects, and the v8 ones stay silent in projects still on v5.
 
 ---
 
 ## 📊 Measured, not claimed
+
+Every claim here has a dated entry in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md) (pre-registered before the run, nulls and corrections included) and a summary in [`research/FINDINGS.md`](research/FINDINGS.md). "Held-out" sets were never used for tuning; the protected ones are run through a sealed evaluator that reports totals only. Raw results stay local because they contain private project text; the tools to reproduce them are in `tests/tools/`.
+
+**The headline, honestly: the archive is what makes memory work; CORTEX's search does not beat a good agent grepping that same archive.**
+
+| Question | Result | Data |
+|---|---|---|
+| Does project memory help at all? | Yes, a lot: .73-.78 with any memory vs .15 without, on questions about the history | dev answers (E6) |
+| Does CORTEX beat an agent that greps the same archive? | No. A tie on 300 held-out LongMemEval questions: free -0.005 [-0.043, +0.035], 24,000-character cap -0.015 [-0.052, +0.022], while reading 51-82% more tool output (candidate profile) | held-out, sealed (finding 8) |
+| Does it help after a compaction? | Its repair pins restore 48 of 90 lost details vs 9 of 90 for a forced grep on the next prompt | dev, retrieval level (#63) |
+| Should memory be pushed into every message? | Not by default: replayed on 463 real prompts it fired on 89% at ~350 tokens, 29% repeated, and nothing in its own scores tells when history matters | real prompts (#65, #67) |
+| When history matters but nobody asks, does always-on memory beat on-demand grep? | STAGE2_README | dev answers (#64 stage 2) |
+| How often did the user restate something memory already held? | MISSED_README | real sessions (#66) |
+| Do local embeddings help? | Retrieval yes (+52-89% of the needed evidence on low-overlap questions at equal context); answers no | held-out retrieval (E5), dev answers (E6, #37) |
+
+**What didn't work, published on purpose:** the development "beats grep" readings did not replicate held-out; the per-message push (above); the subject graph (no held-out gain); records-first v7 (below curated v5); "facts as separate documents" (hurt retrieval); v8's snippet pack as the only way in (the agent read snippets instead of the archive). Statistical power is stated with every result: 90 questions resolve about 8 points, 22 tasks about 30.
+
+<details>
+<summary>v8-era measurements (2026-11-02/04)</summary>
+
 
 Tested on a real project (7 chats, 6,107 transcript lines) with questions written by separate agents that saw only the transcripts. Gold evidence lines were never shown to the builder. Raw results stay local because they contain private project text; the tools to reproduce them are in `tests/tools/`.
 
@@ -85,6 +107,8 @@ Tested on a real project (7 chats, 6,107 transcript lines) with questions writte
 - **The first judge was the main error source:** it marked complete answers partial. It was rebuilt as per-fact grading, majority of 3.
 - **Statistical power:** 90 questions only resolve differences of about 8 points. Smaller differences above are directional, not proven.
 
+</details>
+
 ---
 
 ## 🚀 Install
@@ -115,7 +139,7 @@ An existing install is moved to `cortex-backups/cortex.bak-<timestamp>`, never o
 cd cortex && git pull && ./install.sh --hooks
 ```
 
-Then run `/cortex upgrade` once in each project. It shows a dry run (chats, lines, estimated model calls), backs up `memory/`, and moves the project to v8. A v7 project takes seconds; a v5 project needs a backfill of records from its past chats, which takes minutes. Projects you don't upgrade keep working as before.
+Then run `/cortex upgrade` once in each project. It shows a dry run (chats, lines, estimated model calls), backs up `memory/`, and moves the project to the current format. A v7 project takes seconds; a v5 project needs a backfill of records from its past chats, which takes minutes. Projects you don't upgrade keep working as before.
 
 ---
 
@@ -139,7 +163,7 @@ Then run `/cortex upgrade` once in each project. It shows a dry run (chats, line
 | Command | What it does |
 |---|---|
 | `/cortex help` | Lists the commands, with a short status line |
-| `/cortex upgrade` | Moves a project to v8 (dry run first, backs up, refuses while another chat is open) |
+| `/cortex upgrade` | Moves a project to the current format (dry run first, backs up, refuses while another chat is open) |
 | `/cortex start [--from-chat-start]` | Records this chat from now on (or from its first line) |
 | `/cortex all [options]` | Backfills untracked past chats; safe to re-run. Options: `only <chat>`, `since DATE`, `last N`, `exclude X`, `include-skipped`, `--yes` |
 | `/cortex recall <question>` | Answers from memory with exact pointers, quotes and match strength |
@@ -191,7 +215,7 @@ cortex/
 │       ├── cortex_tools.py          brief, timeline, open-items, decisions, verify, live updates, re-anchoring
 │       ├── cortex_write.py          the only write path for records
 │       ├── cortex_capture.py        Stop hook: archive + background record capture
-│       ├── cortex_inject.py         UserPromptSubmit hook: relevant memory + other chats' news
+│       ├── cortex_inject.py         UserPromptSubmit hook: other chats' news; relevant memory with CORTEX_PUSH=1
 │       ├── cortex_guard.py          PreToolUse/PostToolUse: ownership, provenance, lint
 │       ├── cortex_hook.py           SessionStart/Stop: orientation, catch-up, re-anchor, nudges
 │       ├── cortex_backfill.py       records from past chats (Haiku, background), with conflict judging

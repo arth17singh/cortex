@@ -20,7 +20,9 @@ anything set explicitly still wins.
 | `CORTEX_DATES=1` | Date on every evidence pointer | #12: capability, ~30 chars, no loss |
 | `CORTEX_DEDUPE=1` | Drop repeated passages in the pack | v8 behaviour |
 | `memory_grep` tool (always present) | Exact regex search of the whole archive with windows | #1; its cost under a 3-call cap is being measured (#38, #38b) |
-| `CORTEX_PIN_BUDGET=4000`, `CORTEX_STEER_BUDGET=3500` | Loss-aware compaction: PreCompact steer + SessionStart repair pins | pins recover .444 of needed-and-lost details (random .189) |
+| `CORTEX_PIN_BUDGET=4000` | Compaction repair: after a compaction, SessionStart puts back what the summary dropped, with line pointers. **On** | pins recover .444 of needed-and-lost details (random .189); 48/90 vs 9/90 for a forced grep (#63) |
+| `CORTEX_STEER=1` (`CORTEX_STEER_BUDGET=3500`, needs a `PreCompact` hook) | Compaction steer: asks the summary to keep rejections, corrections and specifics word for word. **Off (opt-in) since v9.0** | never measured; the repair pins do not need it (ledger, 2026-11-10) |
+| `CORTEX_PUSH=1` | Per-message memory pack (UserPromptSubmit), with never-resend within a session. **Off (opt-in) since v9.0**; cross-chat news and pending items still arrive | fired on 89% of 463 real prompts, ~350 tokens, 29% repeated; no gate separated relevant from irrelevant prompts (#65, #67); +~700 tokens/question, no accuracy gain in long sessions (#62); never-resend -32% tokens at equal reach (#67) |
 | `CORTEX_OUT_CEIL=50000` | memory_open / memory_timeline output cut below 50,000 chars with a marker (Claude Code moves larger text results to a file) | #41a: changes no output that worked (largest success 46k); the marker fits under the ceiling |
 
 ## Candidates (referee win, answer confirmation pending)

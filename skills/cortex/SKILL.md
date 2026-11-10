@@ -6,7 +6,7 @@ disable-model-invocation: true
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/ledger_scan.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/extract_transcript.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/cortex_status.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/selftest.py *)
 ---
 
-# CORTEX (v5)
+# CORTEX (v9.0)
 
 **Request:** `/cortex $ARGUMENTS`
 - **This chat:** session `${CLAUDE_SESSION_ID}` (short id = its first 8 characters). Find its transcript with `ls ${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/*/${CLAUDE_SESSION_ID}.jsonl`.

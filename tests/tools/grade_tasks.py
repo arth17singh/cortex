@@ -137,10 +137,13 @@ def main():
     ap.add_argument('--model', default='haiku')
     ap.add_argument('--n', type=int, default=3)
     ap.add_argument('--regrade', action='store_true')
+    ap.add_argument('--reverse', action='store_true', help='grade from the end of the list (a second grader in parallel)')
     a = ap.parse_args()
     tasks = {t['id']: t for t in json.load(open(a.tasks))}
     files = [f for f in sorted(Path(a.runs).glob('*/*/r*/*.json'))
              if not f.name.endswith(('.grade3.json', 'meta.json')) and f.stem in tasks]
+    if a.reverse:
+        files = files[::-1]
     with ThreadPoolExecutor(max_workers=max(1, a.workers)) as ex:
         res = list(ex.map(lambda f: grade_file(f, tasks[f.stem], a), files))
     kinds = {}
