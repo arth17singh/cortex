@@ -6,6 +6,10 @@
   backfilled has the most history for the push to use. It never overrides a project switch you already set, and
   `/cortex push off --project` turns it off. The evidence behind the trade-off is under v9.0 below (it saved about a
   third of the context on tasks where history mattered, and padded answers that did not need history).
+- `/cortex off` (and `pause --read`) silences the push together with everything else; `/cortex on` brings back
+  whatever the push switch says (now covered by a test).
+- Docs: the selling points with their numbers and conditions in the README and in `.lavish/cortex-selling-points.html`;
+  the user guide covers v9.2 (memory push card and `/cortex push` command, six memory tools).
 
 ## v9.1 (2026-11-10)
 

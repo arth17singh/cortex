@@ -396,6 +396,40 @@ class PushSwitch91(unittest.TestCase):
             self.assertIn('already set (off); left as is', run('on', '--project', '--if-unset'))
             self.assertEqual((root / 'memory' / '.push').read_text().strip(), 'off')
 
+    def test_cortex_off_silences_push(self):
+        """/cortex off (the cortex-off stub) silences the push even when its switch is on; nothing is searched."""
+        import io, json as J, types
+        import cortex_inject as I
+        calls = []
+        fake = types.ModuleType('cortex_search')
+        fake.search = lambda root, q, *a, **k: calls.append(q) or {'abstain': True, 'strength': 0, 'linked_subjects': [],
+                                                                  'rejected': [], 'current': [], 'history_chains': [], 'evidence': []}
+        old_mod, old_in = sys.modules.get('cortex_search'), sys.stdin
+        old_env = {k: os.environ.pop(k, None) for k in ('CORTEX_PUSH', 'CLAUDE_PROJECT_DIR', 'CORTEX_NESTED')}
+        with tempfile.TemporaryDirectory() as d:
+            root = self._project(d)
+            (root / 'memory' / '.push').write_text('on\n')
+            (root / 'CLAUDE.md').write_text('# P\n<!-- CORTEX:BEGIN v8 cortex-off -->\nCORTEX is off.\n<!-- CORTEX:END -->\n', encoding='utf-8')
+            msg = J.dumps({'prompt': 'please reinstall the template packages from the repo', 'cwd': str(root), 'session_id': ''})
+            try:
+                sys.modules['cortex_search'] = fake
+                sys.stdin = io.StringIO(msg)
+                out = io.StringIO()
+                import contextlib
+                with contextlib.redirect_stdout(out):
+                    I.main()
+                self.assertEqual(calls, [], 'CORTEX off: no search')
+                self.assertEqual(out.getvalue(), '', 'CORTEX off: nothing injected')
+            finally:
+                sys.stdin = old_in
+                if old_mod is not None:
+                    sys.modules['cortex_search'] = old_mod
+                else:
+                    sys.modules.pop('cortex_search', None)
+                for k, v in old_env.items():
+                    if v is not None:
+                        os.environ[k] = v
+
     def test_chat_switch_turns_the_hook_on(self):
         import io, json as J, types, uuid
         import cortex_inject as I

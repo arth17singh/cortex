@@ -96,11 +96,11 @@
     <div>
       <p class="font-semibold">The short version</p>
       <p>In each project folder, run <span class="cmd">/cortex all</span> once (or <span class="cmd">/cortex start</span> if past chats don't matter). After that, every chat records itself, built-in hooks keep it on track, and memory repairs its own blind spots. You don't re-run anything to capture new work.</p>
-      <p class="mt-1 text-sm muted">Project set up with an older version? Run <span class="cmd">/cortex upgrade</span> there once. In v8, every chat is also archived word for word and Claude gets native memory tools, so even small details are one search away.</p>
+      <p class="mt-1 text-sm muted">Project set up with an older version? Run <span class="cmd">/cortex upgrade</span> there once. In v8, every chat is also archived word for word and Claude gets native memory tools, so even small details are one search away. Since v9.1 the per-message memory push is a switch: <span class="cmd">/cortex push on</span> or <span class="cmd">off</span>.</p>
     </div>
   </div>
   <nav class="flex flex-wrap gap-2 mt-6 text-sm" aria-label="Sections">
-    <a class="navlink" href="#new">New in v8</a>
+    <a class="navlink" href="#new">What's new (v9.2)</a>
     <a class="navlink" href="#how">How it works</a>
     <a class="navlink" href="#quickstart">Quick start</a>
     <a class="navlink" href="#commands">Commands</a>
@@ -115,8 +115,8 @@
 
 <!-- ============================================================ NEW IN V8 -->
 <section id="new" class="mb-14">
-  <h2 class="text-2xl font-bold mb-2">New in v8: nothing gets lost, and the exact source is one call away</h2>
-  <p class="prose-w mb-6">Earlier versions kept a curated summary and a store of records. Summaries drop details, so v8 adds a word-for-word archive of every recorded chat. Records and notes now act as pointers into that archive, and Claude gets real tools to search and open it. Everything below is local and needs no setup beyond <code>./install.sh</code> and <span class="cmd">/cortex upgrade</span>.</p>
+  <h2 class="text-2xl font-bold mb-2">What's in v9.2: nothing gets lost, the exact source is one call away, and memory speaks up when you switch it on</h2>
+  <p class="prose-w mb-6">Earlier versions kept a curated summary and a store of records. Summaries drop details, so v8 adds a word-for-word archive of every recorded chat. Records and notes now act as pointers into that archive, and Claude gets real tools to search and open it. Everything below is local and needs no setup beyond <code>./install.sh</code> and <span class="cmd">/cortex upgrade</span>. v9.0 kept every v8 feature and switched off by default what tests could not show to help: the per-message memory push is now a switch (<span class="cmd">/cortex push</span>), on automatically after <span class="cmd">/cortex all</span>.</p>
   <div class="grid lg:grid-cols-2 gap-4">
       <div class="card bg-base-200"><div class="card-body p-5">
         <h3 class="font-semibold text-lg">🗂️ Total recall</h3>
@@ -130,7 +130,7 @@
       </div></div>
       <div class="card bg-base-200"><div class="card-body p-5">
         <h3 class="font-semibold text-lg">🧰 Native memory tools</h3>
-        <p class="text-sm">Claude gets five tools: <code>memory_search</code>, <code>memory_open</code> (exact words behind a pointer), <code>memory_timeline</code>, <code>memory_brief</code> and <code>memory_record</code>. Being real tools, they work without Bash permission prompts.</p>
+        <p class="text-sm">Claude gets six tools: <code>memory_search</code>, <code>memory_open</code> (exact words behind a pointer), <code>memory_grep</code> (exact words or a pattern across every chat, newest first), <code>memory_timeline</code>, <code>memory_brief</code> and <code>memory_record</code>. Being real tools, they work without Bash permission prompts.</p>
         <p class="text-sm mt-1"><strong>How:</strong> <code>./install.sh</code> registers them (a small local server, no network).</p>
       </div></div>
       <div class="card bg-base-200"><div class="card-body p-5">
@@ -142,6 +142,11 @@
         <h3 class="font-semibold text-lg">📡 Live updates between chats</h3>
         <p class="text-sm">Two chats open on one project? When one records a decision, the other hears about it with your next message, once.</p>
         <p class="text-sm mt-1"><strong>How:</strong> automatic.</p>
+      </div></div>
+      <div class="card bg-base-200"><div class="card-body p-5">
+        <h3 class="font-semibold text-lg">🔔 Memory push, on a switch (v9.1)</h3>
+        <p class="text-sm">With the push on, the most relevant memory (rejected options first, at most ~400 tokens, never the same line twice in a chat) arrives with each message before Claude answers. In tests it matched a searching agent's accuracy with about a third less context where history mattered, and padded answers that did not need history, so it is a switch, not a default.</p>
+        <p class="text-sm mt-1"><strong>How:</strong> <span class="cmd">/cortex push on</span> or <span class="cmd">off</span>, for this chat or <code>--project</code>; <span class="cmd">/cortex all</span> switches it on for the project unless you already set it.</p>
       </div></div>
       <div class="card bg-base-200"><div class="card-body p-5">
         <h3 class="font-semibold text-lg">⚓ Survives compaction</h3>
@@ -298,6 +303,7 @@
         <li>Big histories are read by parallel helpers, at most 5 at once.</li>
         <li>The ledger is updated after each chat, so an interrupted run continues where it stopped.</li>
         <li>If nothing is missing, it says "nothing to do".</li>
+        <li>When it backfilled at least one chat, it switches the memory push on for this project (unless you already set it): a project with its history in memory gets reminders of past decisions. <code>/cortex push off --project</code> turns it off.</li>
       </ul>
       <pre>/cortex all
 /cortex all since 2026-10-30
@@ -356,6 +362,21 @@
 /cortex resume --read
 /cortex on
 /cortex on --project</pre>
+    </div></article>
+
+    <article class="card bg-base-200" id="cmd-push"><div class="card-body p-5">
+      <div class="flex items-center gap-2 flex-wrap"><h4 class="cmd text-lg">/cortex push</h4><span class="badge badge-sm soft tone-scope">this chat</span><span class="badge badge-sm soft tone-scope">--project: all chats</span></div>
+      <p><strong>Turns the per-message memory push on or off.</strong> When on, the most relevant memory, rejected options first, arrives with each message before Claude answers (at most ~400 tokens, never the same line twice in a chat). Off by default; <span class="cmd">/cortex all</span> switches it on for the project unless you already set it.</p>
+      <ul class="text-sm list-disc pl-5 space-y-1 ">
+        <li><strong>When it helps:</strong> work where past decisions matter but nobody mentions them. In tests it matched an agent that searches on its own, with about a third less context.</li>
+        <li><strong>What it costs:</strong> a few hundred tokens on most messages, and it can pad answers that don't need history.</li>
+        <li>The first switch that is set decides: this chat, then the project, then the <code>CORTEX_PUSH</code> setting, then off. News from other chats arrives either way.</li>
+        <li><span class="cmd">/cortex off</span> (or <code>pause --read</code>) silences the push along with everything else; <span class="cmd">/cortex on</span> brings back whatever the push switch says.</li>
+      </ul>
+      <pre>/cortex push on               this chat
+/cortex push off --project    every chat in this project
+/cortex push status           on or off, and why
+/cortex push clear            back to the project setting</pre>
     </div></article>
 
     <article class="card bg-base-200" id="cmd-exclude"><div class="card-body p-5">

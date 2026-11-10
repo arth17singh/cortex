@@ -156,6 +156,7 @@ The per-message memory push: before Claude answers each message, the most releva
 - Run `python3 ${CLAUDE_SKILL_DIR}/scripts/cortex_push.py <on|off|status|clear> [--project] --session ${CLAUDE_SESSION_ID} --root .` and relay its one line.
 - Default scope is this chat (until it ends); `--project` sets it for every chat in this project (`memory/.push`); `/cortex all` switches it on for the project unless a project switch is already set; `clear` removes a switch so the next level decides (this chat > project > the `CORTEX_PUSH` setting > off).
 - It takes effect from the next message. Cross-chat news and pending items arrive either way.
+- `/cortex off` (and `pause --read`) silences the push too, with everything else; `/cortex on` brings back whatever the push switch says.
 
 ### config [key=value …]
 - `recording=auto|manual`: updates the index line.

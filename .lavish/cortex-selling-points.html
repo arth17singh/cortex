@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="luxury">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why CORTEX</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/daisyui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.5.19/themes.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.2.4/dist/index.global.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :where(.grid, .flex, .layout-grid, .layout-flex) > *,
+  :where([style*="display: grid"], [style*="display:grid"], [style*="display: flex"], [style*="display:flex"]) > * { min-width: 0; }
+  :where(p, h1, h2, h3, h4, h5, h6, li, dd, blockquote, figcaption, .label) { overflow-wrap: anywhere; }
+  :where(td, th) { overflow-wrap: break-word; }
+  :where(img, svg, video, canvas, iframe) { max-width: 100%; height: auto; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .num { font-variant-numeric: tabular-nums; }
+  .badge { white-space: nowrap; flex-shrink: 0; }
+  section { scroll-margin-top: 90px; }
+  /* chart surface + ink: the dataviz reference palette in dark mode, as on the CORTEX living page (validated on #1a1a19) */
+  .viz-root { color-scheme: dark; --surface-1: #1a1a19; --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --series-1: #3987e5; --series-2: #d95926; --neutral: #6b6a65;
+    background: var(--surface-1); color: var(--text-primary); position: relative; border-radius: 12px; padding: 14px 14px 6px; }
+  .viz-root text { fill: var(--text-secondary); font-size: 12px; }
+  .viz-root .lbl { fill: var(--text-primary); }
+  .viz-root .val { fill: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .viz-root .muted { fill: var(--text-muted); }
+  .viz-root g.bar .mark { transition: filter .12s ease; }
+  .viz-root g.bar:hover .mark, .viz-root g.bar:focus .mark { filter: brightness(1.25); }
+  .viz-root g.bar:focus { outline: none; }
+  .viz-tip { position: absolute; transform: translate(-50%, calc(-100% - 10px)); background: #262624; color: #f0efec;
+    border: 1px solid rgba(255,255,255,.10); border-radius: 8px; padding: 6px 10px; font-size: 12px; line-height: 1.35;
+    pointer-events: none; white-space: nowrap; z-index: 5; display: none; }
+  .viz-tip strong { display: block; font-size: 13px; }
+  .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+</style>
+</head>
+<body class="bg-base-100 text-base-content">
+
+<div class="navbar bg-base-200/90 backdrop-blur sticky top-0 z-20 border-b border-base-content/10 px-4">
+  <div class="navbar-start"><a href="#top" class="font-semibold tracking-wide">CORTEX · why use it</a></div>
+  <div class="navbar-end hidden lg:flex">
+    <ul class="menu menu-horizontal menu-sm gap-1">
+      <li><a href="#none">vs no memory</a></li>
+      <li><a href="#grep">vs grep</a></li>
+      <li><a href="#context">Context</a></li>
+      <li><a href="#archive">Archive size</a></li>
+      <li><a href="#setup">Which setup</a></li>
+      <li><a href="#limits">Where it doesn't win</a></li>
+    </ul>
+  </div>
+</div>
+
+<main id="top" class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-14">
+
+  <header class="space-y-4">
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span class="badge badge-soft badge-primary">Measured selling points</span>
+      <span class="opacity-70">CORTEX v9.2 · 2026-11-10 · every number has a dated entry in research/EXPERIMENTS.md</span>
+    </div>
+    <h1 class="text-3xl sm:text-4xl font-bold leading-tight">Why use CORTEX instead of plain grep, or no memory?</h1>
+    <div class="alert alert-info alert-soft max-w-4xl">
+      <div>
+        <p class="font-semibold">The answer</p>
+        <p>CORTEX keeps your project's history when Claude Code would delete it, hands Claude the decisions with their reasons and dates, and puts back what a compaction dropped. On questions about history it is <strong>as accurate as a good agent grepping the same archive</strong>, and in two measured cases it used <strong>less context</strong>. It is not more accurate than that agent; the gains are availability, structure and cost.</p>
+      </div>
+    </div>
+    <div class="stats stats-vertical lg:stats-horizontal bg-base-200 w-full">
+      <div class="stat"><div class="stat-title">Archive vs raw transcripts</div><div class="stat-value num">94× smaller</div><div class="stat-desc">217 MB → 2.3 MB, kept past the 30-day cleanup</div></div>
+      <div class="stat"><div class="stat-title">With memory vs none</div><div class="stat-value num">.73 vs .15</div><div class="stat-desc">accuracy on history questions</div></div>
+      <div class="stat"><div class="stat-title">After a compaction</div><div class="stat-value num">5×</div><div class="stat-desc">lost details restored vs a forced grep</div></div>
+      <div class="stat"><div class="stat-title">Context, unasked tasks</div><div class="stat-value num">−35%</div><div class="stat-desc">push on, same accuracy as grep</div></div>
+    </div>
+  </header>
+
+  <!-- vs no memory -->
+  <section id="none" class="space-y-4">
+    <h2 class="text-2xl font-bold">1 · Versus no memory: the biggest difference</h2>
+    <p class="max-w-3xl text-base-content/80">Without memory, Claude can only guess at what was decided before. With any memory (grep over the archive or CORTEX) accuracy jumps; on tasks where history matters but nobody mentions it, CORTEX with the push on scored highest of the three, though not significantly above grep.</p>
+    <div class="viz-root" id="viz-none" role="img" aria-label="Accuracy with no memory, grep over the archive, and CORTEX, in two test types"></div>
+    <details class="text-sm"><summary class="cursor-pointer opacity-80">Data table</summary>
+      <div class="overflow-x-auto"><table class="table table-sm mt-2"><thead><tr><th>Test</th><th>No memory</th><th>Grep over the archive</th><th>CORTEX</th><th>Source</th></tr></thead>
+      <tbody><tr><td>Questions about history (D-hack, 81)</td><td class="num">.154</td><td class="num">.781</td><td class="num">.729</td><td>E6, development set</td></tr>
+      <tr><td>Unasked tasks (21 tasks × 2 runs)</td><td class="num">.036</td><td class="num">.226</td><td class="num">.345 (push on)</td><td>#64 stage 2, development set</td></tr></tbody></table></div>
+    </details>
+  </section>
+
+  <!-- vs grep -->
+  <section id="grep" class="space-y-4">
+    <h2 class="text-2xl font-bold">2 · Versus plain grep: what CORTEX adds</h2>
+    <p class="max-w-3xl text-base-content/80">"Plain grep" in our tests already searched CORTEX's own clean archive. Without CORTEX, grep has only Claude Code's raw transcript files: 94 times larger, mostly machine records, and deleted after 30 days.</p>
+    <div class="overflow-x-auto"><table class="table">
+      <thead><tr><th class="w-48"></th><th>Grep over the archive</th><th>CORTEX on demand</th></tr></thead>
+      <tbody>
+        <tr><th>One search returns</th><td>Matching lines; the agent rephrases and reads around hits, often 3–7 times</td><td>A ranked pack: current decisions, rejected options <strong>with reasons</strong>, old → new changes, passages with pointers and dates</td></tr>
+        <tr><th>What is current?</th><td>Can't tell: an old decision and its replacement look alike</td><td>Replaced records are marked, the newest wins, <code>memory_timeline</code> shows a subject's history</td></tr>
+        <tr><th>Typed knowledge</th><td>None</td><td>Decisions, rejections, lessons and preferences captured in the background, each tied to its source line</td></tr>
+        <tr><th>Different wording</th><td>Finds matching words only</td><td>With opt-in embeddings, matches by meaning (+52–89% of the needed evidence found on such questions)</td></tr>
+        <tr><th>Automatic, even with the push off</th><td>Nothing</td><td>Session-start brief, compaction repair, cross-chat news, background capture</td></tr>
+        <tr><th>Accuracy on history questions</th><td colspan="2" class="text-center">A tie: −0.005 [−0.043, +0.035] on 300 held-out questions</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- context -->
+  <section id="context" class="space-y-4">
+    <h2 class="text-2xl font-bold">3 · Context: when CORTEX uses less, and when it doesn't</h2>
+    <p class="max-w-3xl text-base-content/80">Context is what fills Claude's window. Measured as total input tokens per answer, compared with an agent that greps the archive on demand. Accuracy was a tie in all three cases.</p>
+    <div class="viz-root" id="viz-context" role="img" aria-label="Change in total input tokens, CORTEX versus grep, in three situations"></div>
+    <div class="overflow-x-auto"><table class="table table-sm">
+      <thead><tr><th>Situation</th><th>CORTEX setup</th><th>Context vs grep</th><th>Detail</th><th>Data</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Unasked tasks</strong>: history matters, nobody mentions it, one task per session</td><td>push on, candidate profile</td><td class="num text-success">−35% [−52%, −20%]</td><td>−29k tokens per task; −60% tool output; 2.0 vs 3.0 tool calls</td><td>#64 stage 2, dev, 35 tasks × 2 runs</td></tr>
+        <tr><td><strong>History questions</strong> asked directly</td><td>push off, candidate profile</td><td class="num text-success">−6% [−10%, −3%]</td><td>but each search returned 51–82% more text; peak context +22%</td><td>sealed look 1, held-out, 300 questions</td></tr>
+        <tr><td><strong>Long sessions</strong>: 20 history questions in one chat</td><td>push on, candidate profile</td><td class="num text-warning">+17% (not significant)</td><td>grep agents learn the archive's words as a session goes on; CORTEX's packs stay the same size</td><td>#62, dev, 12 sessions</td></tr>
+      </tbody>
+    </table></div>
+    <p class="text-sm opacity-75 max-w-3xl">The interval for the first row is the bootstrap interval of the token difference divided by grep's mean (82k). The installed default (keyword search, push off) was not measured in these three tests.</p>
+  </section>
+
+  <!-- archive -->
+  <section id="archive" class="space-y-4">
+    <h2 class="text-2xl font-bold">4 · How the archive is 94× smaller</h2>
+    <p class="max-w-3xl text-base-content/80">Claude Code's transcript files record everything that happened. The conversation itself is under 1% of them. CORTEX doesn't compress: it <strong>extracts</strong> your messages, Claude's replies and one line per tool call, masks secrets and email addresses, and tags every block with its line in the original file so any passage can be reopened exactly.</p>
+    <div class="viz-root" id="viz-archive" role="img" aria-label="What 217 MB of transcript files contain, and which parts the CORTEX archive keeps"></div>
+    <div class="flex flex-wrap gap-4 text-sm">
+      <span><span class="key" style="background:#3987e5"></span>kept in the archive</span>
+      <span><span class="key" style="background:#6b6a65"></span>dropped (one line kept per tool call)</span>
+    </div>
+    <p class="text-sm opacity-75 max-w-3xl">Measured on one project (62 chats). The trade-off: a detail that appeared only in a tool's output, and was never mentioned in the conversation, is not in the archive.</p>
+  </section>
+
+  <!-- setup -->
+  <section id="setup" class="space-y-4">
+    <h2 class="text-2xl font-bold">5 · Which setup to use</h2>
+    <div class="grid md:grid-cols-3 gap-4">
+      <div class="card bg-base-200"><div class="card-body p-5">
+        <h3 class="font-semibold">Default <span class="badge badge-sm badge-soft">installed</span></h3>
+        <p class="text-sm">Keyword search, push off. Leanest and needs nothing extra. Memory arrives when Claude searches, plus the brief, compaction repair and news from other chats.</p>
+      </div></div>
+      <div class="card bg-base-200"><div class="card-body p-5">
+        <h3 class="font-semibold">Push on <span class="badge badge-sm badge-soft">/cortex push on</span></h3>
+        <p class="text-sm">For work where past decisions matter but you won't think to mention them. Saved a third of the context on such tasks; pads answers that don't need history. Switched on per project by <code>/cortex all</code>; <code>/cortex off</code> silences it.</p>
+      </div></div>
+      <div class="card bg-base-200"><div class="card-body p-5">
+        <h3 class="font-semibold">Candidate profile <span class="badge badge-sm badge-soft">CORTEX_PROFILE</span></h3>
+        <p class="text-sm">Adds local embeddings and longer search results. Finds history worded differently from your question; needs Ollama running; returns more text per search.</p>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- limits -->
+  <section id="limits" class="space-y-4">
+    <h2 class="text-2xl font-bold">6 · Where it doesn't win</h2>
+    <div class="alert alert-warning alert-soft max-w-4xl"><div><ul class="list-disc pl-5 space-y-1 text-sm">
+      <li>Answer accuracy is a <strong>tie</strong> with a good grep agent over the same archive, not a win. Development "wins" did not replicate on held-out questions.</li>
+      <li>In <strong>long sessions</strong> CORTEX used about as much context as grep, or more.</li>
+      <li>The push fires on most messages and can <strong>pad answers</strong> that don't need history; no gate tested so far makes it quiet when history is irrelevant.</li>
+      <li>The compaction win is measured at the <strong>retrieval level</strong>; its effect on the answers after a compaction is untested.</li>
+    </ul></div></div>
+    <p class="text-sm opacity-70">Sources: research/EXPERIMENTS.md (E6, #62, #63, #64 stage 2, #65, #67, #68, sealed look 1), research/FINDINGS.md (findings 1-10), CHANGELOG.md.</p>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+  function tipFor(root) {
+    const t = document.createElement('div'); t.className = 'viz-tip'; root.appendChild(t);
+    return {
+      show(g, html) { t.innerHTML = html; t.style.display = 'block'; const r = g.getBoundingClientRect(), R = root.getBoundingClientRect();
+        t.style.left = (r.left + r.width / 2 - R.left) + 'px'; t.style.top = (r.top - R.top) + 'px'; },
+      hide() { t.style.display = 'none'; } };
+  }
+  function bar(svg, tip, x, y, w, h, color, html) {
+    const g = el('g', { class: 'bar', tabindex: 0 }, svg);
+    el('rect', { class: 'hit', x: Math.min(x, x + w) - 2, y: y - 3, width: Math.abs(w) + 4, height: h + 6, fill: 'transparent' }, g);
+    el('rect', { class: 'mark', x: Math.min(x, x + w), y, width: Math.max(Math.abs(w), 1.5), height: h, rx: 3, fill: color }, g);
+    g.addEventListener('mouseenter', () => tip.show(g, html)); g.addEventListener('mouseleave', () => tip.hide());
+    g.addEventListener('focus', () => tip.show(g, html)); g.addEventListener('blur', () => tip.hide());
+    return g;
+  }
+  const C = { none: '#6b6a65', grep: '#d95926', cortex: '#3987e5' };
+
+  // 1 - accuracy, grouped bars
+  (function () {
+    const root = document.getElementById('viz-none'), tip = tipFor(root);
+    const groups = [['Questions about history (E6)', [['No memory', .154, 'none'], ['Grep over the archive', .781, 'grep'], ['CORTEX', .729, 'cortex']]],
+                    ['Unasked tasks (#64 stage 2)', [['No memory', .036, 'none'], ['Grep over the archive', .226, 'grep'], ['CORTEX, push on', .345, 'cortex']]]];
+    const W = 760, L = 170, R = 60, bh = 18, gap = 8, gpad = 26, H = groups.length * (3 * (bh + gap) + gpad) + 30;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' }, root);
+    const x = v => L + v * (W - L - R);
+    [0, .25, .5, .75, 1].forEach(v => { el('line', { x1: x(v), x2: x(v), y1: 6, y2: H - 22, stroke: 'var(--grid)' }, svg);
+      el('text', { x: x(v), y: H - 6, 'text-anchor': 'middle', class: 'muted' }, svg).textContent = v.toFixed(2); });
+    let y = 14;
+    groups.forEach(([gname, rows]) => {
+      el('text', { x: 0, y: y + 4, class: 'lbl', 'font-weight': 600 }, svg).textContent = gname; y += 12;
+      rows.forEach(([name, v, k]) => {
+        el('text', { x: L - 8, y: y + bh / 2 + 4, 'text-anchor': 'end' }, svg).textContent = name;
+        bar(svg, tip, L, y, x(v) - L, bh, C[k], `<strong>${name}</strong>${gname}: ${v.toFixed(3)}`);
+        el('text', { x: x(v) + 6, y: y + bh / 2 + 4, class: 'val' }, svg).textContent = v.toFixed(3);   // matches the data table
+        y += bh + gap;
+      });
+      y += gpad - 12;
+    });
+  })();
+
+  // 3 - context change vs grep, diverging bars
+  (function () {
+    const root = document.getElementById('viz-context'), tip = tipFor(root);
+    const rows = [['Unasked tasks, push on', -35, '−29k tokens per task [−43k, −16k]; −60% tool output'],
+                  ['History questions, push off', -6, '−3k tokens [−4.7k, −1.5k]; searches returned 51–82% more text'],
+                  ['Long sessions, push on', 17, '+1.2k tokens per question [−0.2k, +2.6k], not significant']];
+    const W = 760, L = 210, R = 60, bh = 22, gap = 16, H = rows.length * (bh + gap) + 40;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' }, root);
+    const lo = -40, hi = 25, x = v => L + (v - lo) / (hi - lo) * (W - L - R);
+    [-40, -30, -20, -10, 0, 10, 20].forEach(v => { el('line', { x1: x(v), x2: x(v), y1: 6, y2: H - 26, stroke: v === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': v === 0 ? 1.5 : 1 }, svg);
+      el('text', { x: x(v), y: H - 10, 'text-anchor': 'middle', class: 'muted' }, svg).textContent = (v > 0 ? '+' : '') + v + '%'; });
+    let y = 12;
+    rows.forEach(([name, v, note]) => {
+      el('text', { x: L - 8, y: y + bh / 2 + 4, 'text-anchor': 'end' }, svg).textContent = name;
+      bar(svg, tip, x(0), y, x(v) - x(0), bh, v < 0 ? C.cortex : C.grep, `<strong>${name}: ${v > 0 ? '+' : ''}${v}%</strong>${note}`);
+      el('text', { x: v < 0 ? x(v) - 6 : x(v) + 6, y: y + bh / 2 + 4, 'text-anchor': v < 0 ? 'end' : 'start', class: 'val' }, svg).textContent = (v > 0 ? '+' : '') + v + '%';
+      y += bh + gap;
+    });
+  })();
+
+  // 4 - archive composition (MB), kept vs dropped
+  (function () {
+    const root = document.getElementById('viz-archive'), tip = tipFor(root);
+    const rows = [['Hook and system records', 105.7, 0, 'every hook\'s output on every message, prompt and instruction snapshots'],
+                  ['Bookkeeping on every entry', 61.2, 0, 'ids, timestamps, token counts, versions'],
+                  ['Full tool outputs', 41.1, 0, 'file contents, search results, command output (one line per call is kept instead)'],
+                  ['Hidden reasoning', 4.6, 0, 'thinking blocks'],
+                  ['Tool call inputs', 3.1, 0, 'kept as one short line per call'],
+                  ['Your messages', 0.8, 1, 'kept, secrets and emails masked'],
+                  ['Claude\'s replies', 0.6, 1, 'kept']];
+    const total = 217.4, W = 760, L = 200, R = 120, bh = 18, gap = 10, H = rows.length * (bh + gap) + 34;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' }, root);
+    const x = v => L + v / 110 * (W - L - R);
+    [0, 25, 50, 75, 100].forEach(v => { el('line', { x1: x(v), x2: x(v), y1: 4, y2: H - 22, stroke: 'var(--grid)' }, svg);
+      el('text', { x: x(v), y: H - 6, 'text-anchor': 'middle', class: 'muted' }, svg).textContent = v + ' MB'; });
+    let y = 8;
+    rows.forEach(([name, v, kept, note]) => {
+      el('text', { x: L - 8, y: y + bh / 2 + 4, 'text-anchor': 'end' }, svg).textContent = name;
+      bar(svg, tip, L, y, x(v) - L, bh, kept ? C.cortex : C.none, `<strong>${name}: ${v} MB (${(100 * v / total).toFixed(1)}%)</strong>${note}`);
+      el('text', { x: x(v) + 6, y: y + bh / 2 + 4, class: 'val' }, svg).textContent = `${v} MB · ${(100 * v / total) < 1 ? (100 * v / total).toFixed(1) : Math.round(100 * v / total)}%`;
+      y += bh + gap;
+    });
+  })();
+})();
+</script>
+</body>
+</html>

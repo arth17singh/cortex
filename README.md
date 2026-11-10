@@ -15,6 +15,39 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 
 ---
 
+## 💎 Why CORTEX instead of plain grep, or no memory
+
+**In one line:** CORTEX keeps your project's history when Claude Code would delete it, gives Claude the decisions with their reasons and dates, and puts back what a compaction dropped. It answers history questions about as accurately as a good agent grepping the same archive, and in some cases with less context. Every number below was measured (sources in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md)); a visual version is in [`.lavish/cortex-selling-points.html`](.lavish/cortex-selling-points.html).
+
+| Selling point | Measured | When it holds |
+|---|---|---|
+| **Your history survives** | Claude Code deletes transcripts after 30 days by default; the CORTEX archive keeps every recorded chat, **94x smaller** (217 MB of transcripts -> 2.3 MB) | Always (archive is automatic) |
+| **Memory vs no memory** | .73-.78 with memory vs **.15 without**, on questions about the history; **+0.31** on tasks where history mattered but nobody asked | Any work that depends on earlier decisions |
+| **Recovery after compaction** | Puts back **48 of 90** details a summary dropped, vs **9 of 90** for a forced grep (5x) | Long chats that get compacted (automatic) |
+| **Same accuracy as a good grep agent** | Tie on 300 held-out questions (-0.005 [-0.043, +0.035]) | Questions that ask about history directly |
+| **35% less context** | **-35%** input tokens (-29k [-43k, -16k]) and -60% tool output vs an agent grepping on demand, same accuracy | Tasks where history matters but nobody mentions it, with the memory push on (`/cortex push on`), one task per session |
+| **6% less total context** | **-6%** input tokens (-3k [-4.7k, -1.5k]), same accuracy; but each search returned 51-82% more text and the peak context was 22% higher | History questions asked directly, candidate profile (`CORTEX_PROFILE=candidate`), push off |
+| **Decisions, not just lines** | Rejected options with reasons, current vs replaced decisions, a subject's timeline, in one call | Any question about what was decided and why |
+| **Different wording** | +0.12 and +0.13 over grep with a 3-call budget | Questions worded unlike the history (development sets) |
+
+**Where it does not win (published on purpose):** in long sessions CORTEX used about as much context as grep or more (+17% per question, not significant), because grep agents learn the archive's words as a session goes on; answer accuracy is a tie with a good grep agent, not a win; the push pads answers that do not need history; development "wins" did not replicate on held-out questions.
+
+### How the archive is 94x smaller
+
+Claude Code's transcript files record everything that happened, and the conversation itself is under 1% of them (measured on one project, 62 chats, 217 MB):
+
+| In the transcript files | Size | Share | In the CORTEX archive? |
+|---|---:|---:|---|
+| Hook and system records (every hook's output on every message, prompt and instruction snapshots) | 105.7 MB | 49% | no |
+| Bookkeeping on every entry (ids, timestamps, token counts, versions) | 61.2 MB | 28% | no |
+| Full tool outputs (file contents, search results, command output) | 41.1 MB | 19% | no (one line per tool call instead) |
+| Hidden reasoning | 4.6 MB | 2% | no |
+| Tool call inputs | 3.1 MB | 1.4% | one line per call |
+| Your messages | 0.8 MB | 0.4% | yes |
+| Claude's replies | 0.6 MB | 0.3% | yes |
+
+CORTEX does not compress: it extracts the readable conversation, masks secrets and email addresses, and tags every block with its line in the original transcript, so any passage can be reopened exactly. The trade-off: a detail that appeared only in a tool's output, and was never mentioned in the conversation, is not in the archive.
+
 ## 🆕 What's in v9.0, and how to use each feature
 
 v9.0 keeps every v8 feature and switches off by default what the tests could not show to help. What changed and why, with the numbers: [`CHANGELOG.md`](CHANGELOG.md).
@@ -163,7 +196,7 @@ Then run `/cortex upgrade` once in each project. It shows a dry run (chats, line
 | Command | What it does |
 |---|---|
 | `/cortex help` | Lists the commands, with a short status line |
-| `/cortex push on\|off\|status [--project]` | Switches the per-message memory push for this chat (or the project); off by default, switched on for a project by `/cortex all` |
+| `/cortex push on\|off\|status [--project]` | Switches the per-message memory push for this chat (or the project); off by default, switched on for a project by `/cortex all`; `/cortex off` silences it too |
 | `/cortex upgrade` | Moves a project to the current format (dry run first, backs up, refuses while another chat is open) |
 | `/cortex start [--from-chat-start]` | Records this chat from now on (or from its first line) |
 | `/cortex all [options]` | Backfills untracked past chats; safe to re-run. Options: `only <chat>`, `since DATE`, `last N`, `exclude X`, `include-skipped`, `--yes` |
