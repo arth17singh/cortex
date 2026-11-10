@@ -248,5 +248,70 @@ class SearchFirstGate(unittest.TestCase):
             self.assertTrue(GD.searched(gone))      # the guard's own marker, written when memory_search was called
             self.assertTrue(GD.searched({}))        # neither a session id nor a transcript: never block
 
+class Release90(unittest.TestCase):
+    """v9.0 freeze (2026-11-10): the per-message push and the compaction steer are opt-in; never resend within a
+    session; a v8-format project is 'current', not told to upgrade."""
+
+    def test_push_is_opt_in(self):
+        import io
+        import cortex_inject as I
+
+        class Probe(io.StringIO):
+            read_called = False
+
+            def read(self, *a):
+                Probe.read_called = True
+                return '{}'
+        old_in, old_env = sys.stdin, os.environ.pop('CORTEX_PUSH', None)
+        try:
+            sys.stdin = Probe()
+            I.main()
+            self.assertFalse(Probe.read_called, 'the push must not even read the prompt unless CORTEX_PUSH=1')
+            os.environ['CORTEX_PUSH'] = '1'
+            I.main()
+            self.assertTrue(Probe.read_called)
+        finally:
+            sys.stdin = old_in
+            os.environ.pop('CORTEX_PUSH', None)
+            if old_env is not None:
+                os.environ['CORTEX_PUSH'] = old_env
+
+    def test_never_resend(self):
+        import uuid
+        import cortex_inject as I
+        sid = 'test' + uuid.uuid4().hex[:4]
+        a, b = ['- decision 2026-01-01: "A"', '- REJECTED 2026-01-02: "B"'], ['- REJECTED 2026-01-02: "B"', '- fact: "C"']
+        try:
+            self.assertEqual(I.unsent(a, sid), a)
+            self.assertEqual(I.unsent(b, sid), ['- fact: "C"'])
+            self.assertEqual(I.unsent(a + b, sid), [])
+            self.assertEqual(I.unsent(a, ''), a)             # no session id: nothing is filtered
+        finally:
+            (Path(tempfile.gettempdir()) / 'cortex-hook' / f'{sid[:8]}.pushed').unlink(missing_ok=True)
+
+    def test_steer_is_opt_in(self):
+        import io, contextlib
+        import cortex_hook as H
+        old = os.environ.pop('CORTEX_STEER', None)
+        try:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                H.pre_compact({'session_id': 'x', 'transcript_path': '/nonexistent.jsonl'}, Path(tempfile.gettempdir()))
+            self.assertEqual(buf.getvalue(), '')
+        finally:
+            if old is not None:
+                os.environ['CORTEX_STEER'] = old
+
+    def test_v8_block_is_current(self):
+        import cortex_hook as H
+        rules = (REPO / 'skills' / 'cortex' / 'reference' / 'rules.md').read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'memory').mkdir()
+            (root / 'memory' / 'RULES.md').write_text(rules, encoding='utf-8')
+            (root / 'CLAUDE.md').write_text('# P\n<!-- CORTEX:BEGIN v8 -->\nCORTEX memory.\n<!-- CORTEX:END -->\n', encoding='utf-8')
+            self.assertEqual(H.l0_parts(root)[2], 'current')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)

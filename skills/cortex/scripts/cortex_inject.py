@@ -17,6 +17,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 BUDGET_CHARS = 1600      # ~400 tokens
 MIN_STRENGTH = .30
+# v9.0: the per-message push is opt-in (CORTEX_PUSH=1). Evidence (research/EXPERIMENTS.md #62, #65, #67): it fired on
+# 89% of real prompts at ~350 tokens each, a quarter of it repeated, with no accuracy gain in long sessions, and no
+# rule built from its own scores kept it quiet when history did not matter. PUSH_DEFAULT is set by the pre-registered
+# v9.0 product rule (on only if #64 stage 2 shows a clear win with no cost on the controls).
+PUSH_DEFAULT = '0'
 
 
 def at(r):
@@ -50,8 +55,32 @@ def pack_text(p):
     return out
 
 
+def unsent(lines, session_id):
+    """Never resend: drop lines this session was already given (a repeat costs context and cries wolf)."""
+    sid = (session_id or '')[:8]
+    if not sid or not lines:
+        return lines
+    import hashlib, tempfile
+    state = Path(tempfile.gettempdir()) / 'cortex-hook'
+    f = state / f'{sid}.pushed'
+    try:
+        seen = set(f.read_text().split()) if f.exists() else set()
+    except OSError:
+        seen = set()
+    key = lambda s: hashlib.sha1(s.encode('utf-8', 'replace')).hexdigest()[:16]
+    fresh = [l for l in lines if key(l) not in seen]
+    if fresh:
+        try:
+            state.mkdir(exist_ok=True)
+            with open(f, 'a') as fh:
+                fh.write(' '.join(key(l) for l in fresh) + '\n')
+        except OSError:
+            pass
+    return fresh
+
+
 def main():
-    if os.environ.get('CORTEX_NESTED'):
+    if os.environ.get('CORTEX_NESTED') or os.environ.get('CORTEX_PUSH', PUSH_DEFAULT) != '1':
         return
     try:
         data = json.loads(sys.stdin.read() or '{}')
@@ -82,7 +111,7 @@ def main():
             news = T.meanwhile(root, data.get('session_id') or '')
         except Exception:
             news = []
-        lines = (pack_text(p) if relevant else []) + pending
+        lines = unsent(pack_text(p) if relevant else [], data.get('session_id') or '') + pending
         if news:
             lines += ['Meanwhile, other chats in this project recorded:'] + news
         if not lines:

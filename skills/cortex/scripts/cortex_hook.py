@@ -189,7 +189,7 @@ def l0_parts(root):
         todo += [(t, hop + 1) for t in imports(text, path.parent)]
     # a v5 project is compared with the v5 rules the skill still ships, so installing v7 doesn't flag every v5
     # project as out of date; `/cortex upgrade` (cortex_upgrade.py) moves a project to v7
-    v7 = bool(block) and block.lstrip().startswith('<!-- CORTEX:BEGIN v7')
+    v7 = bool(block) and block.lstrip().startswith(('<!-- CORTEX:BEGIN v7', '<!-- CORTEX:BEGIN v8'))   # v8 too (fix 2026-11-10)
     rules_file = mem / 'RULES.md'
     master = HERE.parent / 'reference' / ('rules.md' if v7 or not (HERE.parent / 'reference' / 'rules-v5.md').is_file()
                                           else 'rules-v5.md')
@@ -730,6 +730,8 @@ def main():
 def pre_compact(data, root):
     """v9: stdout becomes instructions for the compaction summary: keep the specifics, rejections and corrections that
     summaries drop most, with transcript lines. Silent when CORTEX is off, in v5 projects, and for excluded chats."""
+    if os.environ.get('CORTEX_STEER', '0') != '1':     # v9.0: opt-in; its benefit was never measured (ledger)
+        return
     sid, tp = data.get('session_id', ''), data.get('transcript_path', '')
     if not tp or not _is_v7(root):
         return
