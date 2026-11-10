@@ -21,9 +21,8 @@ MIN_STRENGTH = .30
 # reminders still arrive when there is something new (event-driven and short; not part of the tests below).
 # Evidence for the pack (research/EXPERIMENTS.md #62, #65, #67): it fired on
 # 89% of real prompts at ~350 tokens each, a quarter of it repeated, with no accuracy gain in long sessions, and no
-# rule built from its own scores kept it quiet when history did not matter. PUSH_DEFAULT is set by the pre-registered
-# v9.0 product rule (on only if #64 stage 2 shows a clear win with no cost on the controls).
-PUSH_DEFAULT = '0'
+# rule built from its own scores kept it quiet when history did not matter; #64 stage 2 found no clear win, so the
+# pre-registered v9.0 product rule kept it off. Switch it per chat or project with /cortex push (cortex_push.py).
 
 
 def at(r):
@@ -84,7 +83,6 @@ def unsent(lines, session_id):
 def main():
     if os.environ.get('CORTEX_NESTED'):
         return
-    push = os.environ.get('CORTEX_PUSH', PUSH_DEFAULT) == '1'   # the topical memory pack; news and pending stay
     try:
         data = json.loads(sys.stdin.read() or '{}')
         prompt = (data.get('prompt') or '').strip()
@@ -97,6 +95,8 @@ def main():
         import cortex_hook as H
         if H.memory_switch(root, data.get('session_id') or '')[0]:   # reading off or CORTEX off
             return
+        import cortex_push as PU               # /cortex push on|off: chat > project > CORTEX_PUSH > default (off)
+        push = PU.effective(root, data.get('session_id') or '')[0]   # the topical pack only; news and pending stay
         p = None
         if push:
             import cortex_search as S

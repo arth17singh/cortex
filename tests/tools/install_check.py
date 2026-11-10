@@ -49,6 +49,9 @@ def main():
                            cwd=str(root), env=env, timeout=60)
         check('memory pack silent by default (CORTEX_PUSH unset)', r.returncode == 0 and 'CORTEX memory relevant' not in r.stdout,
               f'exit {r.returncode}, {len(r.stdout)} chars out')
+        r = subprocess.run([sys.executable, str(s / 'cortex_push.py'), 'status', '--session', 'installchk01', '--root', str(root)],
+                           capture_output=True, text=True, cwd=str(root), env=env, timeout=60)
+        check('/cortex push status works (off by default)', r.returncode == 0 and 'OFF now' in r.stdout, r.stdout.strip()[:120])
         ss = json.dumps({'hook_event_name': 'SessionStart', 'source': 'startup', 'cwd': str(root), 'session_id': 'installchk01'})
         r = subprocess.run([sys.executable, str(s / 'cortex_hook.py')], input=ss, capture_output=True, text=True,
                            cwd=str(root), env=env, timeout=60)

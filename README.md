@@ -163,6 +163,7 @@ Then run `/cortex upgrade` once in each project. It shows a dry run (chats, line
 | Command | What it does |
 |---|---|
 | `/cortex help` | Lists the commands, with a short status line |
+| `/cortex push on\|off\|status [--project]` | Switches the per-message memory push for this chat (or the project); off by default since v9.0 |
 | `/cortex upgrade` | Moves a project to the current format (dry run first, backs up, refuses while another chat is open) |
 | `/cortex start [--from-chat-start]` | Records this chat from now on (or from its first line) |
 | `/cortex all [options]` | Backfills untracked past chats; safe to re-run. Options: `only <chat>`, `since DATE`, `last N`, `exclude X`, `include-skipped`, `--yes` |

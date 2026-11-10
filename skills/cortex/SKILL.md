@@ -1,9 +1,9 @@
 ---
 name: cortex
-description: "CORTEX: layered, self-maintaining project memory. Subcommands: start (record from now), upgrade (move a project to the current version), all (backfill untracked past chats), status, save, pause/resume, off/on, exclude/include, forget, recall, brief (catch me up), timeline (one subject's history), open-items, decisions (decision log), verify (stale memory), audit, selftest, config, help. Use when the user runs /cortex."
-argument-hint: "help | upgrade | brief [since DATE] | timeline <subject> | open-items | decisions | verify | start [--from-chat-start] | all [only <chat>] [since DATE] [last N] [exclude X] [include-skipped] [--yes] | status | save [note] | pause [--read] [--project] | resume [--read] [--project] | off [--project] | on [--project] | exclude <chat> | include <chat> | forget <topic> | recall <question> | audit | selftest | config [key=value]"
+description: "CORTEX: layered, self-maintaining project memory. Subcommands: start (record from now), upgrade (move a project to the current version), all (backfill untracked past chats), status, save, pause/resume, off/on, exclude/include, forget, recall, brief (catch me up), timeline (one subject's history), open-items, decisions (decision log), verify (stale memory), audit, selftest, config, push (per-message memory push on/off), help. Use when the user runs /cortex."
+argument-hint: "help | upgrade | brief [since DATE] | timeline <subject> | open-items | decisions | verify | start [--from-chat-start] | all [only <chat>] [since DATE] [last N] [exclude X] [include-skipped] [--yes] | status | save [note] | pause [--read] [--project] | resume [--read] [--project] | off [--project] | on [--project] | exclude <chat> | include <chat> | forget <topic> | recall <question> | audit | selftest | config [key=value] | push on|off|status|clear [--project]"
 disable-model-invocation: true
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/ledger_scan.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/extract_transcript.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/cortex_status.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/selftest.py *)
+allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/ledger_scan.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/extract_transcript.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/cortex_status.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/selftest.py *) Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/cortex_push.py *)
 ---
 
 # CORTEX (v9.0)
@@ -149,6 +149,12 @@ Run the audit in `PROTOCOL.md` plus `build.md` Step 8 (cold-start test only if a
 
 ### selftest
 Run the self-test now, regardless of when the last one ran: follow `${CLAUDE_SKILL_DIR}/reference/selftest.md` with `selftest.py --all`. It also runs on its own: the SessionStart hook asks for one after 5 changed session logs, at most once a day.
+
+### push on|off|status|clear [--project]
+The per-message memory push: before Claude answers each message, the most relevant memory items (rejected options first, at most ~400 tokens, never the same line twice in a chat) are added to the message. Off by default since v9.0: on real prompts it fired on most messages and could not tell when history mattered; turned on, it matched an on-demand search's accuracy with about a third less context on tasks where history mattered but nobody asked, and padded unrelated answers (see the CHANGELOG).
+- Run `python3 ${CLAUDE_SKILL_DIR}/scripts/cortex_push.py <on|off|status|clear> [--project] --session ${CLAUDE_SESSION_ID} --root .` and relay its one line.
+- Default scope is this chat (until it ends); `--project` sets it for every chat in this project (`memory/.push`); `clear` removes a switch so the next level decides (this chat > project > the `CORTEX_PUSH` setting > off).
+- It takes effect from the next message. Cross-chat news and pending items arrive either way.
 
 ### config [key=value …]
 - `recording=auto|manual`: updates the index line.

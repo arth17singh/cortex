@@ -1,5 +1,12 @@
 # Changelog
 
+## v9.1 (2026-11-10)
+
+- **`/cortex push on|off|status|clear [--project]`**: switch the per-message memory push on demand, for this chat
+  (default) or the whole project (`memory/.push`). The first switch that is set decides: this chat, then the project,
+  then the `CORTEX_PUSH` setting, then the default (off). Takes effect from the next message; cross-chat news and
+  pending items are unaffected.
+
 ## v9.0 (2026-11-10, frozen)
 
 v9.0 is the evidence-pruned release. Everything kept on by default either has a measured benefit or costs nothing

@@ -326,5 +326,94 @@ class Release90(unittest.TestCase):
             self.assertEqual(H.l0_parts(root)[2], 'current')
 
 
+class PushSwitch91(unittest.TestCase):
+    """v9.1: /cortex push on|off|status|clear; this chat > project > CORTEX_PUSH > default (off)."""
+
+    def _project(self, d):
+        root = Path(d)
+        (root / 'memory').mkdir()
+        for f in ('INDEX.md', 'LEDGER.md'):
+            (root / 'memory' / f).write_text('# x\n', encoding='utf-8')
+        (root / 'CLAUDE.md').write_text('# P\n<!-- CORTEX:BEGIN v8 -->\nCORTEX memory.\n<!-- CORTEX:END -->\n', encoding='utf-8')
+        return root
+
+    def test_precedence(self):
+        import uuid
+        import cortex_push as P
+        sid = 'pt' + uuid.uuid4().hex[:6]
+        old = os.environ.pop('CORTEX_PUSH', None)
+        with tempfile.TemporaryDirectory() as d:
+            root = self._project(d)
+            try:
+                self.assertEqual(P.effective(root, sid), (False, 'default'))
+                os.environ['CORTEX_PUSH'] = '1'
+                self.assertEqual(P.effective(root, sid), (True, 'CORTEX_PUSH setting'))
+                (root / 'memory' / '.push').write_text('off\n')
+                self.assertEqual(P.effective(root, sid), (False, 'project (memory/.push)'))
+                P._chat_file(sid).parent.mkdir(parents=True, exist_ok=True)
+                P._chat_file(sid).write_text('on\n')
+                self.assertEqual(P.effective(root, sid), (True, 'this chat'))
+                P._chat_file(sid).unlink()
+                self.assertEqual(P.effective(root, sid)[1], 'project (memory/.push)')
+            finally:
+                P._chat_file(sid).unlink(missing_ok=True)
+                os.environ.pop('CORTEX_PUSH', None)
+                if old is not None:
+                    os.environ['CORTEX_PUSH'] = old
+
+    def test_command(self):
+        import subprocess, uuid
+        script = REPO / 'skills' / 'cortex' / 'scripts' / 'cortex_push.py'
+        sid = 'pc' + uuid.uuid4().hex[:6]
+        env = {k: v for k, v in os.environ.items() if k != 'CORTEX_PUSH'}
+        run = lambda *a: subprocess.run([sys.executable, str(script), *a, '--session', sid, '--root', d],
+                                        capture_output=True, text=True, env=env).stdout
+        with tempfile.TemporaryDirectory() as d:
+            root = self._project(d)
+            try:
+                self.assertIn('OFF now (decided by: default)', run('status'))
+                self.assertIn('ON now (decided by: this chat)', run('on'))
+                run('clear')                                     # drop the chat switch: the project decides next
+                self.assertIn('OFF now (decided by: project', run('off', '--project'))
+                self.assertEqual((root / 'memory' / '.push').read_text().strip(), 'off')
+                run('clear', '--project')
+                self.assertIn('OFF now (decided by: default)', run('status'))
+            finally:
+                import cortex_push as P
+                P._chat_file(sid).unlink(missing_ok=True)
+
+    def test_chat_switch_turns_the_hook_on(self):
+        import io, json as J, types, uuid
+        import cortex_inject as I
+        import cortex_push as P
+        calls = []
+        fake = types.ModuleType('cortex_search')
+        fake.search = lambda root, q, *a, **k: calls.append(q) or {'abstain': True, 'strength': 0, 'linked_subjects': [],
+                                                                  'rejected': [], 'current': [], 'history_chains': [], 'evidence': []}
+        sid = 'ph' + uuid.uuid4().hex[:6] + '-0000'
+        old_mod, old_in = sys.modules.get('cortex_search'), sys.stdin
+        old_env = {k: os.environ.pop(k, None) for k in ('CORTEX_PUSH', 'CLAUDE_PROJECT_DIR', 'CORTEX_NESTED')}
+        with tempfile.TemporaryDirectory() as d:
+            root = self._project(d)
+            msg = J.dumps({'prompt': 'please reinstall the template packages from the repo', 'cwd': str(root), 'session_id': sid})
+            try:
+                sys.modules['cortex_search'] = fake
+                P._chat_file(sid).parent.mkdir(parents=True, exist_ok=True)
+                P._chat_file(sid).write_text('on\n')
+                sys.stdin = io.StringIO(msg)
+                I.main()
+                self.assertEqual(len(calls), 1, 'the chat switch alone turns the push on')
+            finally:
+                sys.stdin = old_in
+                P._chat_file(sid).unlink(missing_ok=True)
+                if old_mod is not None:
+                    sys.modules['cortex_search'] = old_mod
+                else:
+                    sys.modules.pop('cortex_search', None)
+                for k, v in old_env.items():
+                    if v is not None:
+                        os.environ[k] = v
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=1)
