@@ -69,6 +69,7 @@ Record **this chat from now on**; no past chats are read.
 5. **Otherwise show the plan:** chats and ranges with dates, previews and an estimate (`wc -c` ÷ 4); what's excluded, skipped or deferred; and what's already tracked. Wait for an OK unless `--yes`. This covers chats that never recorded, `include-skipped`, and large backfills, where there is a real choice to make.
 6. Follow `build.md` Steps 0–9, with Step 3 for the confirmed ranges. Integrate L1 updates and update the ledger per chat.
 7. **This chat's row:** keep existing ranges and only open or extend `live` from <now>. If there's no row, write `skipped 1-<now-1>; live <now>-<now>`. If the user wants the whole chat, capture 1..now-1 first and write `live 1-<now>`.
+8. **Memory push:** when this run recorded at least one chat, run `python3 ${CLAUDE_SKILL_DIR}/scripts/cortex_push.py on --project --if-unset --root .` and add its line to your summary: a project with its history backfilled gets the per-message memory push by default (it never overrides a project switch the user already set; `/cortex push off --project` turns it off).
 
 ### status
 Read-only. Run:
@@ -153,7 +154,7 @@ Run the self-test now, regardless of when the last one ran: follow `${CLAUDE_SKI
 ### push on|off|status|clear [--project]
 The per-message memory push: before Claude answers each message, the most relevant memory items (rejected options first, at most ~400 tokens, never the same line twice in a chat) are added to the message. Off by default since v9.0: on real prompts it fired on most messages and could not tell when history mattered; turned on, it matched an on-demand search's accuracy with about a third less context on tasks where history mattered but nobody asked, and padded unrelated answers (see the CHANGELOG).
 - Run `python3 ${CLAUDE_SKILL_DIR}/scripts/cortex_push.py <on|off|status|clear> [--project] --session ${CLAUDE_SESSION_ID} --root .` and relay its one line.
-- Default scope is this chat (until it ends); `--project` sets it for every chat in this project (`memory/.push`); `clear` removes a switch so the next level decides (this chat > project > the `CORTEX_PUSH` setting > off).
+- Default scope is this chat (until it ends); `--project` sets it for every chat in this project (`memory/.push`); `/cortex all` switches it on for the project unless a project switch is already set; `clear` removes a switch so the next level decides (this chat > project > the `CORTEX_PUSH` setting > off).
 - It takes effect from the next message. Cross-chat news and pending items arrive either way.
 
 ### config [key=value …]

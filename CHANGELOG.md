@@ -1,5 +1,12 @@
 # Changelog
 
+## v9.2 (2026-11-10)
+
+- **`/cortex all` switches the memory push on for the project** (owner's decision): a project whose past chats are
+  backfilled has the most history for the push to use. It never overrides a project switch you already set, and
+  `/cortex push off --project` turns it off. The evidence behind the trade-off is under v9.0 below (it saved about a
+  third of the context on tasks where history mattered, and padded answers that did not need history).
+
 ## v9.1 (2026-11-10)
 
 - **`/cortex push on|off|status|clear [--project]`**: switch the per-message memory push on demand, for this chat

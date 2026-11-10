@@ -382,6 +382,20 @@ class PushSwitch91(unittest.TestCase):
                 import cortex_push as P
                 P._chat_file(sid).unlink(missing_ok=True)
 
+    def test_if_unset_never_overrides(self):
+        """v9.2: /cortex all switches the project on with --if-unset; an explicit project 'off' stays off."""
+        import subprocess
+        script = REPO / 'skills' / 'cortex' / 'scripts' / 'cortex_push.py'
+        env = {k: v for k, v in os.environ.items() if k != 'CORTEX_PUSH'}
+        with tempfile.TemporaryDirectory() as d:
+            root = self._project(d)
+            run = lambda *a: subprocess.run([sys.executable, str(script), *a, '--root', d], capture_output=True, text=True, env=env).stdout
+            self.assertIn('ON now (decided by: project', run('on', '--project', '--if-unset'))
+            self.assertEqual((root / 'memory' / '.push').read_text().strip(), 'on')
+            run('off', '--project')
+            self.assertIn('already set (off); left as is', run('on', '--project', '--if-unset'))
+            self.assertEqual((root / 'memory' / '.push').read_text().strip(), 'off')
+
     def test_chat_switch_turns_the_hook_on(self):
         import io, json as J, types, uuid
         import cortex_inject as I

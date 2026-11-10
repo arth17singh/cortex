@@ -10,7 +10,9 @@ with the first match winning:
   4. the default (off)
 Cross-chat news and pending items are not affected: they always arrive when there is something new.
 
-usage: cortex_push.py on|off|status|clear [--project] [--session SID] [--root DIR]
+usage: cortex_push.py on|off|status|clear [--project] [--if-unset] [--session SID] [--root DIR]
+v9.2: `/cortex all` (a full backfill) switches the push on for the project with --if-unset, so an explicit
+`/cortex push off --project` is never overridden.
 """
 import argparse, os, sys, tempfile
 from pathlib import Path
@@ -52,6 +54,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('action', choices=['on', 'off', 'status', 'clear'])
     ap.add_argument('--project', action='store_true', help='switch the whole project instead of this chat')
+    ap.add_argument('--if-unset', action='store_true', help='only set the switch if none is set yet (/cortex all uses this)')
     ap.add_argument('--session', default=os.environ.get('CLAUDE_SESSION_ID', ''))
     ap.add_argument('--root', default='.')
     a = ap.parse_args()
@@ -64,6 +67,11 @@ def main():
             sys.exit(2)
         if a.action == 'clear':
             target.unlink(missing_ok=True)
+        elif a.if_unset and _read(target):
+            on, source = effective(root, a.session)
+            print(f"The {'project' if a.project else 'chat'} switch is already set ({_read(target)}); left as is. "
+                  f"The memory push is {'ON' if on else 'OFF'} now (decided by: {source}).")
+            return
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(a.action + '\n', encoding='utf-8')
