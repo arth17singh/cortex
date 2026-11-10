@@ -67,7 +67,7 @@ def main():
         q = qmap[qid]
         rec = {'id': qid, 'category': q.get('category'), 'question': q['question'], 'answer': None, 'error': None,
                'position': pos, 'context_start': None, 'context_end': None, 'tool_chars': 0, 'calls': 0,
-               'compactions_total': compactions, 'wall_ms': None, 'cost_usd': None, 'num_turns': None}
+               'compactions_total': compactions, 'wall_ms': None, 'duration_ms': None, 'cost_usd': None, 'num_turns': None}
         if not alive:
             rec['error'] = 'session ended before this question'
             RE.atomic_json(out / f'{qid}.json', rec)
@@ -118,6 +118,7 @@ def main():
                 result = e
                 break
         rec['wall_ms'] = int((time.time() - t0) * 1000)
+        rec['duration_ms'] = result.get('duration_ms') if result else None   # grade_eval.summarize expects this key
         rec['context_start'], rec['context_end'], rec['compactions_total'] = first, last, compactions
         if result:
             rec.update(answer=result.get('result'), cost_usd=result.get('total_cost_usd'), num_turns=result.get('num_turns'))

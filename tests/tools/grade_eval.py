@@ -251,7 +251,7 @@ def summarize(rows):
     cnt = {k: sum(1 for r in rows if r['verdict'] == k) for k in VERDICTS + ('error',)}
     mi = [r for r in rows if r['mi_total']]
     run_ok = [r for r in rows if r['run']]
-    lat = [r['run']['duration_ms'] or r['run'].get('wall_ms') for r in run_ok]
+    lat = [r['run'].get('duration_ms') or r['run'].get('wall_ms') for r in run_ok]
     lat = [x for x in lat if x is not None]
     cost = [r['run']['cost_usd'] for r in run_ok if r['run'].get('cost_usd') is not None]
     use = [r['run']['usage'] for r in run_ok if r['run'].get('usage')]
