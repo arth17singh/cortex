@@ -8,7 +8,8 @@
   third of the context on tasks where history mattered, and padded answers that did not need history).
 - `/cortex off` (and `pause --read`) silences the push together with everything else; `/cortex on` brings back
   whatever the push switch says (now covered by a test).
-- Docs: the selling points with their numbers and conditions in the README and in `.lavish/cortex-selling-points.html`;
+- Docs: the selling points with their numbers and conditions in the README and in `.lavish/cortex-selling-points.html`,
+  each with a short "what CORTEX does, and how" (what it keeps, what its hooks do, its six tools);
   the user guide covers v9.2 (memory push card and `/cortex push` command, six memory tools).
 
 ## v9.1 (2026-11-10)

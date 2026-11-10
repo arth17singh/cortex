@@ -19,6 +19,8 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 
 **In one line:** CORTEX keeps your project's history when Claude Code would delete it, gives Claude the decisions with their reasons and dates, and puts back what a compaction dropped. It answers history questions about as accurately as a good agent grepping the same archive, and in some cases with less context. Every number below was measured (sources in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md)); a visual version is in [`.lavish/cortex-selling-points.html`](.lavish/cortex-selling-points.html).
 
+**What it does, and how, in short:** CORTEX keeps three layers of plain files in `memory/`: notes, typed records (decisions, rejections, facts and more, each with the chat line it came from) and the redacted chat archive. Hooks fill and use them without being asked: archiving and record capture when a chat stops, a catch-up brief when one starts, repair after a compaction, news from your other chats, and the memory push when it is on. Six tools let Claude search them on demand: `memory_search` (a ranked pack of decisions and passages in ~70 ms, no model call), `memory_grep` (exact words: a regex over every chat), `memory_open` (the source lines behind a pointer) and more. Plain `grep` works on the archive too. Details: [How it works](#-how-it-works).
+
 | Selling point | Measured | When it holds |
 |---|---|---|
 | **Your history survives** | Claude Code deletes transcripts after 30 days by default; the CORTEX archive keeps every recorded chat, **94x smaller** (217 MB of transcripts -> 2.3 MB) | Always (archive is automatic) |
@@ -64,7 +66,7 @@ v9.0 keeps every v8 feature and switches off by default what the tests could not
 | 📌 **Open items** | Every unanswered question and pending proposal, oldest first, ready to settle. | `/cortex open-items`. |
 | 📜 **Decision log** | `memory/DECISIONS.md`: every decision and rejection with its reason, date and source; replaced ones struck through. Shareable in a pull request. | `/cortex decisions`. |
 | 🔍 **Stale check** | Records that name code files which changed or vanished since are flagged in search results and listed on demand. | Automatic flags; `/cortex verify` for the full list. |
-| 🚫 **Rejected-option push** | With each message, the most relevant memory (rejections first) arrives before Claude answers; v9.0 never repeats a line within a session. | **Opt-in since v9.0:** `CORTEX_PUSH=1`. Off by default because on 463 real prompts it fired on 89% of messages at ~350 tokens and could not tell when history mattered ([CHANGELOG](CHANGELOG.md)). `memory_search` still returns rejections first. |
+| 🚫 **Rejected-option push** | With each message, the most relevant memory (rejections first) arrives before Claude answers; v9.0 never repeats a line within a session. | **Opt-in since v9.0:** `/cortex push on` (this chat, or `--project`); `/cortex all` switches it on for the project; or `CORTEX_PUSH=1`. Off by default because on 463 real prompts it fired on 89% of messages at ~350 tokens and could not tell when history mattered ([CHANGELOG](CHANGELOG.md)). `memory_search` still returns rejections first. |
 | 🛡️ **Injection-aware** | Retrieved text is quoted as data; items that contain instruction-like text are flagged and never injected. | Automatic. |
 | 🔒 **Privacy follows the ledger** | Excluded chats are never archived (and their archive is deleted); skipped or paused ranges are never copied and are removed if skipped later; nothing is saved while CORTEX is off. The archive is git-ignored by default. | `/cortex exclude`, `/cortex pause`, `/cortex off`, `/cortex forget`. |
 | ⬆️ **One-step upgrade** | Moves a v5 or v7 project to the current format (v9.0 keeps v8's): backup, records from past chats (v5), archive, index, rules. | `/cortex upgrade` (shows a dry run first). |
@@ -82,7 +84,7 @@ Everything from earlier versions stays: start / pause / resume / off / on, exclu
 
 **Retrieval, one deterministic pipeline (~70 ms).** An incremental SQLite FTS5 index covers records, note chunks and archive passages. Each passage is also indexed under the facts drawn from its lines ("facts as keys"). BM25 ranks the question and Claude's alternative wordings, fused by reciprocal rank; records about the subjects the question names are boosted. The answer pack is **coverage-aware**: records first, then passages that add lines the records don't already cover, without near-duplicates, each with a pointer and a query-focused snippet. A subject graph with Personalized PageRank exists as an opt-in re-ranker (`CORTEX_PPR=1`); it did not help on held-out questions, so it is off.
 
-**Hooks.** `SessionStart` (orientation, catch-up brief, archive catch-up, re-anchoring after compaction) · `UserPromptSubmit` (other chats' news when there is some; the relevant-memory pack, ≤ ~400 tokens, only with `CORTEX_PUSH=1`) · `PreToolUse` / `PostToolUse` (protect script-owned files, add provenance, lint) · `Stop` (archive the chat, capture records in the background, logging nudge). All are silent outside CORTEX projects, and the v8 ones stay silent in projects still on v5.
+**Hooks.** `SessionStart` (orientation, catch-up brief, archive catch-up, re-anchoring after compaction) · `UserPromptSubmit` (other chats' news when there is some; the relevant-memory pack, ≤ ~400 tokens, only when the push is on: `/cortex push on`, `/cortex all` or `CORTEX_PUSH=1`) · `PreToolUse` / `PostToolUse` (protect script-owned files, add provenance, lint) · `Stop` (archive the chat, capture records in the background, logging nudge). All are silent outside CORTEX projects, and the v8 ones stay silent in projects still on v5.
 
 ---
 
@@ -249,7 +251,7 @@ cortex/
 │       ├── cortex_tools.py          brief, timeline, open-items, decisions, verify, live updates, re-anchoring
 │       ├── cortex_write.py          the only write path for records
 │       ├── cortex_capture.py        Stop hook: archive + background record capture
-│       ├── cortex_inject.py         UserPromptSubmit hook: other chats' news; relevant memory with CORTEX_PUSH=1
+│       ├── cortex_inject.py         UserPromptSubmit hook: other chats' news; relevant memory when the push is on
 │       ├── cortex_guard.py          PreToolUse/PostToolUse: ownership, provenance, lint
 │       ├── cortex_hook.py           SessionStart/Stop: orientation, catch-up, re-anchor, nudges
 │       ├── cortex_backfill.py       records from past chats (Haiku, background), with conflict judging

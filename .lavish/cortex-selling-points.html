@@ -42,6 +42,7 @@
   <div class="navbar-start"><a href="#top" class="font-semibold tracking-wide">CORTEX · why use it</a></div>
   <div class="navbar-end hidden lg:flex">
     <ul class="menu menu-horizontal menu-sm gap-1">
+      <li><a href="#how">What it does</a></li>
       <li><a href="#none">vs no memory</a></li>
       <li><a href="#grep">vs grep</a></li>
       <li><a href="#context">Context</a></li>
@@ -74,9 +75,45 @@
     </div>
   </header>
 
+  <!-- what it does, and how -->
+  <section id="how" class="space-y-4">
+    <h2 class="text-2xl font-bold">1 · What CORTEX does, and how</h2>
+    <p class="max-w-4xl opacity-80">Claude Code forgets everything between chats. CORTEX gives each project a <code>memory/</code> folder that every chat in it shares. It keeps the history there as plain files, fills and uses them through Claude Code's hooks without being asked, and gives Claude tools to search them.</p>
+    <div class="grid md:grid-cols-3 gap-4">
+      <div class="card bg-base-200"><div class="card-body p-5 space-y-2">
+        <h3 class="font-semibold">Keeps <span class="badge badge-sm badge-soft">three layers of plain files</span></h3>
+        <ul class="text-sm space-y-2 list-disc pl-5">
+          <li><strong>Notes</strong> (<code>memory/INDEX.md</code>, topic files): status, project map, preferences. Part of them loads at the start of every chat.</li>
+          <li><strong>Records</strong> (<code>memory/records.jsonl</code>): typed, dated items (decision, rejection, fact, status, open question, lesson, preference, relation), each pointing to the chat and transcript line it came from. When a decision changes, the old and the new one are chained.</li>
+          <li><strong>Chat archive</strong> (<code>memory/chats/</code>): the readable text of every recorded chat, secrets and email addresses masked, every block tagged with its transcript line. <a class="link" href="#archive">94× smaller</a> than the transcripts.</li>
+        </ul>
+      </div></div>
+      <div class="card bg-base-200"><div class="card-body p-5 space-y-2">
+        <h3 class="font-semibold">Acts on its own <span class="badge badge-sm badge-soft">hooks</span></h3>
+        <ul class="text-sm space-y-2 list-disc pl-5">
+          <li><strong>When a chat stops:</strong> archives it, and a background job (Haiku) records what it decided, rejected and learned.</li>
+          <li><strong>When a chat starts:</strong> a catch-up brief of what changed since your last session.</li>
+          <li><strong>After a compaction:</strong> compares the summary with the conversation it replaced, then puts back this chat's decisions and the specifics the summary dropped (values, paths, commands, names, errors) with line pointers. At most 4,000 characters, no model call.</li>
+          <li><strong>On each message:</strong> news from your other chats when there is some; the memory push only <a class="link" href="#setup">when it is on</a>.</li>
+          <li><strong>Guards:</strong> protects the files only its scripts may write, and blocks all memory access while CORTEX is off.</li>
+        </ul>
+      </div></div>
+      <div class="card bg-base-200"><div class="card-body p-5 space-y-2">
+        <h3 class="font-semibold">Answers on demand <span class="badge badge-sm badge-soft">six tools</span></h3>
+        <ul class="text-sm space-y-2 list-disc pl-5">
+          <li><code>memory_search</code>: one ranked pack in about 70 ms, no model call. Current decisions and rejected options come first, then the passages they don't already cover, each with a pointer, a date and a match strength. Under the hood: SQLite full-text ranking over notes, records and archive, with the question and Claude's other wordings of it combined.</li>
+          <li><code>memory_grep</code>: a regex over every chat and note, newest first, with context. It reads the files itself, so ignore files can't hide anything from it.</li>
+          <li><code>memory_open</code> (the exact lines behind a pointer), <code>memory_timeline</code> (one subject, old → new), <code>memory_brief</code>, <code>memory_record</code>.</li>
+          <li>Plain <code>grep</code> still works too: the archive is ordinary text.</li>
+        </ul>
+      </div></div>
+    </div>
+    <p class="text-sm opacity-70">Runs locally: Python standard library, SQLite and a small local MCP server for the tools. No cloud service; embeddings are optional (local Ollama).</p>
+  </section>
+
   <!-- vs no memory -->
   <section id="none" class="space-y-4">
-    <h2 class="text-2xl font-bold">1 · Versus no memory: the biggest difference</h2>
+    <h2 class="text-2xl font-bold">2 · Versus no memory: the biggest difference</h2>
     <p class="max-w-3xl text-base-content/80">Without memory, Claude can only guess at what was decided before. With any memory (grep over the archive or CORTEX) accuracy jumps; on tasks where history matters but nobody mentions it, CORTEX with the push on scored highest of the three, though not significantly above grep.</p>
     <div class="viz-root" id="viz-none" role="img" aria-label="Accuracy with no memory, grep over the archive, and CORTEX, in two test types"></div>
     <details class="text-sm"><summary class="cursor-pointer opacity-80">Data table</summary>
@@ -88,7 +125,7 @@
 
   <!-- vs grep -->
   <section id="grep" class="space-y-4">
-    <h2 class="text-2xl font-bold">2 · Versus plain grep: what CORTEX adds</h2>
+    <h2 class="text-2xl font-bold">3 · Versus plain grep: what CORTEX adds</h2>
     <p class="max-w-3xl text-base-content/80">"Plain grep" in our tests already searched CORTEX's own clean archive. Without CORTEX, grep has only Claude Code's raw transcript files: 94 times larger, mostly machine records, and deleted after 30 days.</p>
     <div class="overflow-x-auto"><table class="table">
       <thead><tr><th class="w-48"></th><th>Grep over the archive</th><th>CORTEX on demand</th></tr></thead>
@@ -105,7 +142,7 @@
 
   <!-- context -->
   <section id="context" class="space-y-4">
-    <h2 class="text-2xl font-bold">3 · Context: when CORTEX uses less, and when it doesn't</h2>
+    <h2 class="text-2xl font-bold">4 · Context: when CORTEX uses less, and when it doesn't</h2>
     <p class="max-w-3xl text-base-content/80">Context is what fills Claude's window. Measured as total input tokens per answer, compared with an agent that greps the archive on demand. Accuracy was a tie in all three cases.</p>
     <div class="viz-root" id="viz-context" role="img" aria-label="Change in total input tokens, CORTEX versus grep, in three situations"></div>
     <div class="overflow-x-auto"><table class="table table-sm">
@@ -121,7 +158,7 @@
 
   <!-- archive -->
   <section id="archive" class="space-y-4">
-    <h2 class="text-2xl font-bold">4 · How the archive is 94× smaller</h2>
+    <h2 class="text-2xl font-bold">5 · How the archive is 94× smaller</h2>
     <p class="max-w-3xl text-base-content/80">Claude Code's transcript files record everything that happened. The conversation itself is under 1% of them. CORTEX doesn't compress: it <strong>extracts</strong> your messages, Claude's replies and one line per tool call, masks secrets and email addresses, and tags every block with its line in the original file so any passage can be reopened exactly.</p>
     <div class="viz-root" id="viz-archive" role="img" aria-label="What 217 MB of transcript files contain, and which parts the CORTEX archive keeps"></div>
     <div class="flex flex-wrap gap-4 text-sm">
@@ -133,7 +170,7 @@
 
   <!-- setup -->
   <section id="setup" class="space-y-4">
-    <h2 class="text-2xl font-bold">5 · Which setup to use</h2>
+    <h2 class="text-2xl font-bold">6 · Which setup to use</h2>
     <div class="grid md:grid-cols-3 gap-4">
       <div class="card bg-base-200"><div class="card-body p-5">
         <h3 class="font-semibold">Default <span class="badge badge-sm badge-soft">installed</span></h3>
@@ -152,7 +189,7 @@
 
   <!-- limits -->
   <section id="limits" class="space-y-4">
-    <h2 class="text-2xl font-bold">6 · Where it doesn't win</h2>
+    <h2 class="text-2xl font-bold">7 · Where it doesn't win</h2>
     <div class="alert alert-warning alert-soft max-w-4xl"><div><ul class="list-disc pl-5 space-y-1 text-sm">
       <li>Answer accuracy is a <strong>tie</strong> with a good grep agent over the same archive, not a win. Development "wins" did not replicate on held-out questions.</li>
       <li>In <strong>long sessions</strong> CORTEX used about as much context as grep, or more.</li>
