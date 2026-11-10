@@ -14,7 +14,7 @@ which logs what they injected to LOGS (outside the arms).
 
 usage: p64_arms.py [--root ~/Developer/cortex-arms-p64]
 """
-import argparse, json, shlex, shutil, subprocess, sys
+import argparse, json, shlex, shutil, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -78,6 +78,11 @@ def main():
             def allow(s, cortex=cortex):
                 s['permissions']['allow'] = READ_ONLY_FULL + (TOOLS if cortex else [])
             edit_settings(base / arm, allow)
+        head = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, cwd=REPO).stdout.strip()
+        (base / 'BUILD-p64.json').write_text(json.dumps({          # provenance for all six arms (BUILD.json keeps only
+            'arms': list(ARMS), 'repo_head': head, 'built': time.strftime('%Y-%m-%d %H:%M:%S'),   # the last builder call)
+            'builder_calls': [b[1:] + ['--only', 'none,grep,cortex-hybrid'], b[1:] + ['--only', 'cortex-hybrid', '--no-inject', '--suffix=-tools']],
+            'hook_logs': str(LOGS), 'hook_timeout_s': 15, 'tee_inner_timeout_s': 12}, indent=1))
         for arm in ARMS:
             s = json.loads((base / arm / '.claude' / 'settings.json').read_text())
             ups = [x['command'].split('/')[-1][:60] for h in s.get('hooks', {}).get('UserPromptSubmit', []) for x in h['hooks']]

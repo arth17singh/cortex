@@ -198,8 +198,8 @@ def main():
     except (OSError, ValueError):
         meta = {'runs': []}
     try:
-        version = subprocess.check_output(['claude', '--version'], stdin=subprocess.DEVNULL).decode().strip()
-    except (OSError, subprocess.CalledProcessError):
+        version = subprocess.check_output(['claude', '--version'], stdin=subprocess.DEVNULL, timeout=30).decode().strip()
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         version = None
     run = {'name': args.name, 'arm': str(arm), 'cwd': str(arm), 'model': args.model,
            'claude_version': version, 'claude_path': shutil.which('claude'), 'git_commit': git_commit(),

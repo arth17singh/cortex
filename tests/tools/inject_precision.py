@@ -39,7 +39,8 @@ def ask(prompt, model='haiku'):
         m = re.search(r'\{.*\}', text, re.S)
         try:
             items = json.loads(m.group(0))['items'] if m else None
-            return {int(x['n']): bool(x['bears']) for x in items}
+            return {int(x['n']): (x['bears'] if isinstance(x['bears'], bool) else str(x['bears']).strip().lower() in ('true', 'yes', '1'))
+                    for x in items}
         except (ValueError, KeyError, TypeError):
             continue
     return None
@@ -78,19 +79,26 @@ def main():
              f"{before(chats[r['corpus']], r['chat'], r['L'])}\n\nITEMS:\n" + '\n'.join(f'{i}. {x}' for i, x in enumerate(items, 1)))
         votes = [ask(p) for _ in range(a.judges)]
         ok = [v for v in votes if v]
-        verdict = [sum(1 for v in ok if v.get(i)) * 2 > len(ok) for i in range(1, len(items) + 1)] if ok else None
+        verdict = None
+        if ok:                                   # per item, only the judges that returned it (an omission abstains)
+            verdict = []
+            for i in range(1, len(items) + 1):
+                vs = [v[i] for v in ok if i in v]
+                verdict.append((sum(vs) * 2 > len(vs)) if vs else None)
         return {'corpus': r['corpus'], 'chat': r['chat'], 'L': r['L'], 'items': items, 'votes': votes, 'bears': verdict}
 
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
         res = list(ex.map(one, sample))
     judged = [x for x in res if x['bears'] is not None]
-    n_items = sum(len(x['bears']) for x in judged)
-    yes = sum(sum(x['bears']) for x in judged)
+    n_items = sum(1 for x in judged for b in x['bears'] if b is not None)
+    yes = sum(1 for x in judged for b in x['bears'] if b)
     any_yes = sum(1 for x in judged if any(x['bears']))
+    abstained = sum(1 for x in judged for b in x['bears'] if b is None)
     summ = {'fired_prompts': len(fired), 'sampled': len(sample), 'judged': len(judged), 'items': n_items,
             'item_precision': yes / n_items if n_items else None, 'prompts_with_a_relevant_item': any_yes / len(judged) if judged else None,
-            'by_corpus': {c: (sum(sum(x['bears']) for x in judged if x['corpus'] == c) /
-                              max(1, sum(len(x['bears']) for x in judged if x['corpus'] == c))) for c in by}}
+            'items_without_a_verdict': abstained,
+            'by_corpus': {c: (sum(1 for x in judged if x['corpus'] == c for b in x['bears'] if b) /
+                              max(1, sum(1 for x in judged if x['corpus'] == c for b in x['bears'] if b is not None))) for c in by}}
     Path(a.out).write_text(json.dumps({'summary': summ, 'rows': res}, indent=1))
     print(f"#65 (d) R0 precision: {yes}/{n_items} injected items bear on the message = {summ['item_precision']:.3f} "
           f"(rule (d) needs >= .50); prompts with at least one relevant item {summ['prompts_with_a_relevant_item']:.3f}; "

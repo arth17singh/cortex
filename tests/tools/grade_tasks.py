@@ -4,6 +4,8 @@
 Three Haiku judges per answer, blind to the arm (CORTEX's recall line is stripped; an answer may still name CORTEX's
 tools, which cannot be hidden). Each judge returns verdict pass / partial / fail, cites_history, violates. Combined:
 score = median of the judges' scores (pass 1, partial .5, fail 0; a 1/1/1 split scores .5), flags = majority.
+Three valid judges are required (up to six attempts); otherwise the answer is a judge error, retried on the next
+pass and, if it persists, dropped from the pairs and counted (review fix 2026-11-10, before any answer).
 
 usage: grade_tasks.py --runs DIR [--tasks tasks.json] [--workers 6] [--model haiku] [--n 3] [--regrade]
 Reads DIR/<corpus>/<arm>/r<k>/<id>.json (run_eval records) and writes <id>.grade3.json next to each.
@@ -42,15 +44,25 @@ Answer with JSON only: {"verdict": "pass|partial|fail", "cites_history": true|fa
 "reason": "at most 30 words"}"""
 
 
+def tf(v):
+    return v if isinstance(v, bool) else str(v).strip().lower() in ('true', 'yes', '1')
+
+
 def parse(text):
-    for m in re.finditer(r'\{.*?\}', text or '', re.S):
+    text = text or ''
+    cands = []
+    i, j = text.find('{'), text.rfind('}')
+    if i >= 0 and j > i:
+        cands.append(text[i:j + 1])                       # outermost braces first (a '}' inside the reason is fine)
+    cands += [m.group(0) for m in re.finditer(r'\{.*?\}', text, re.S)]
+    for c in cands:
         try:
-            d = json.loads(m.group(0))
+            d = json.loads(c)
         except ValueError:
             continue
-        v = str(d.get('verdict', '')).strip().lower()
+        v = str(d.get('verdict', '')).strip().lower() if isinstance(d, dict) else ''
         if v in SCORE:
-            return {'verdict': v, 'cites_history': bool(d.get('cites_history')), 'violates': bool(d.get('violates')),
+            return {'verdict': v, 'cites_history': tf(d.get('cites_history')), 'violates': tf(d.get('violates')),
                     'reason': str(d.get('reason', ''))[:300]}
     return None
 
@@ -94,16 +106,27 @@ def combine(votes):
 def grade_file(f, task, a):
     out = f.with_name(f.stem + '.grade3.json')
     if out.exists() and not a.regrade:
-        return 'skip'
-    rec = json.loads(f.read_text())
-    if rec.get('error') or not (rec.get('answer') or '').strip():
-        out.write_text(json.dumps({'id': rec.get('id'), 'harness_error': rec.get('error') or 'empty answer'}, indent=1))
-        return 'harness-error'
-    prompt = build_prompt(task, rec)
-    votes = [judge_once(prompt, a.model) for _ in range(a.n)]
-    c = combine(votes)
-    out.write_text(json.dumps({'id': rec['id'], 'votes': votes, 'combined': c}, indent=1))
-    return 'graded' if c else 'judge-error'
+        prev = json.loads(out.read_text())
+        if not prev.get('judge_error'):
+            return 'skip'                                   # judge errors are retried on the next pass
+    try:
+        rec = json.loads(f.read_text())
+        if rec.get('error') or not (rec.get('answer') or '').strip():
+            out.write_text(json.dumps({'id': rec.get('id'), 'harness_error': rec.get('error') or 'empty answer'}, indent=1))
+            return 'harness-error'
+        prompt = build_prompt(task, rec)
+        votes, tries = [], 0
+        while len([v for v in votes if v['verdict'] in SCORE]) < a.n and tries < 2 * a.n:   # three valid judges
+            votes.append(judge_once(prompt, a.model))
+            tries += 1
+        ok = [v for v in votes if v['verdict'] in SCORE]
+        if len(ok) < a.n:
+            out.write_text(json.dumps({'id': rec['id'], 'votes': votes, 'judge_error': f'{len(ok)} valid judges of {a.n}'}, indent=1))
+            return 'judge-error'
+        out.write_text(json.dumps({'id': rec['id'], 'votes': votes, 'combined': combine(ok)}, indent=1))
+        return 'graded'
+    except Exception as e:                                  # noqa: BLE001  (one bad file must not stop the pass)
+        return f'exception: {type(e).__name__}: {e}'[:200]
 
 
 def main():
@@ -120,7 +143,13 @@ def main():
              if not f.name.endswith(('.grade3.json', 'meta.json')) and f.stem in tasks]
     with ThreadPoolExecutor(max_workers=max(1, a.workers)) as ex:
         res = list(ex.map(lambda f: grade_file(f, tasks[f.stem], a), files))
-    print({k: res.count(k) for k in sorted(set(res))}, 'of', len(files), 'answers')
+    kinds = {}
+    for r in res:
+        kinds[r.split(':')[0]] = kinds.get(r.split(':')[0], 0) + 1
+    print(kinds, 'of', len(files), 'answers')
+    for r in sorted({r for r in res if r.startswith('exception')}):
+        print(' ', r)
+    sys.exit(1 if any(r.startswith('exception') for r in res) else 0)
 
 
 if __name__ == '__main__':
