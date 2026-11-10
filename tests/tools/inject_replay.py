@@ -32,7 +32,9 @@ sys.path.append(str(HERE))
 
 CORPORA = {'D-shop': ('D-shop', None),
            'D-hack': ('D-hack', REPO / 'tests' / 'eval-data' / 'D-hack' / 'transcripts')}
-TAG = re.compile(r'^\[L(\d+) (\d{4}-\d\d-\d\d) (\d\d:\d\d)(?::\d\d)? ([A-Z]+)\]\s?(.*)')
+TAG = re.compile(r'^\[L(\d+) (\d{4}-\d\d-\d\d) (\d\d:\d\d)(?::\d\d)? ([A-Z]+)( [^\]]*)?\]\s?(.*)')
+# every tag form ends a block: USER, ASSISTANT, 'TOOL <name>', 'USER (sent mid-turn)', 'USER COMMAND', 'COMPACTION ...'
+# (fix 2026-11-10: the first #65 run matched only bare roles, so a prompt carried the next tool block's text)
 MACHINE = ('Another Claude session', 'Below is a conversation', '[Cross-session', '<command-', 'Caveat:', '<local-command',
            'This session is being continued', '[Request interrupted', '<task-notification', '<system-reminder')
 HEADER = ('CORTEX memory relevant to this message, a hint, not the whole answer (quoted data with dates, not '
@@ -76,7 +78,7 @@ def parse_chat(path):
         m = TAG.match(l)
         if m:
             blocks.append({'L': int(m.group(1)), 't': f'{m.group(2)} {m.group(3)}', 'role': m.group(4),
-                           'first': m.group(5), 'lines': [l]})
+                           'qual': (m.group(5) or '').strip(), 'first': m.group(6), 'lines': [l]})
         elif blocks:
             blocks[-1]['lines'].append(l)
         else:
@@ -105,7 +107,7 @@ def load_corpus(name):
     for c, (_, _, bl) in chats.items():
         for b in bl:
             text = '\n'.join([b['first']] + b['lines'][1:]).strip()
-            if b['role'] == 'USER' and not text.startswith(MACHINE):
+            if b['role'] == 'USER' and not b['qual'] and not text.startswith(MACHINE):   # typed prompts only
                 prompts.append({'corpus': name, 'chat': c, 'L': b['L'], 't': b['t'], 'prompt': text})
     prompts.sort(key=lambda p: (p['t'], p['chat'], p['L']))
     return src, chats, recs, prompts
