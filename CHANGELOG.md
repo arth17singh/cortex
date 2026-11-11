@@ -4,8 +4,9 @@
 
 - **`/cortex all` switches the memory push on for the project** (owner's decision): a project whose past chats are
   backfilled has the most history for the push to use. It never overrides a project switch you already set, and
-  `/cortex push off --project` turns it off. The evidence behind the trade-off is under v9.0 below (it saved about a
-  third of the context on tasks where history mattered, and padded answers that did not need history).
+  `/cortex push off --project` turns it off. The evidence behind the trade-off is under v9.0 below (together with the
+  candidate profile it saved about a third of the context on tasks where history mattered, and padded answers that
+  did not need history).
 - `/cortex off` (and `pause --read`) silences the push together with everything else; `/cortex on` brings back
   whatever the push switch says (now covered by a test).
 - Docs: the selling points with their numbers and conditions in the README and in `.lavish/cortex-selling-points.html`,
@@ -41,7 +42,7 @@ until it is needed; everything the tests could not show to help is off and one s
 
 | Switch | What it does | Why it is off |
 |---|---|---|
-| `CORTEX_PUSH=1` | The per-message memory pack: on each message, the top memory items (rejections first) are added before Claude answers. v9.0 adds never-resend: a line already given in this session is not repeated. | Replayed on 463 real prompts it fired on 89% of them at ~350 tokens each, 29% repeated (#65); no rule built from its own scores was quiet on prompts where history did not matter (12 of 12 controls) and still reached the needed record (#65, #67); in long sessions it added ~700 tokens per question with no accuracy gain (#62). Never-resend cuts its tokens by 32% at equal reach (#67). On 21 tasks where history mattered but nobody asked, turning it on matched an on-demand grep agent's accuracy (+0.119 [0.000, +0.238], not a win by the pre-registered rule) with 35% fewer input tokens and 60% less tool output, and padded irrelevant tasks more (#64 stage 2). Turn it on if you prefer less searching to quieter answers. |
+| `CORTEX_PUSH=1` | The per-message memory pack: on each message, the top memory items (rejections first) are added before Claude answers. v9.0 adds never-resend: a line already given in this session is not repeated. | Replayed on 463 real prompts it fired on 89% of them at ~350 tokens each, 29% repeated (#65); no rule built from its own scores was quiet on prompts where history did not matter (12 of 12 controls) and still reached the needed record (#65, #67); in long sessions it added ~700 tokens per question with no accuracy gain (#62). Never-resend cuts its tokens by 32% at equal reach (#67). On 21 tasks where history mattered but nobody asked, turning it on (with the candidate profile) matched an on-demand grep agent's accuracy (+0.119 [0.000, +0.238], not a win by the pre-registered rule); over all 35 tasks, controls included, it used 35% fewer input tokens and 60% less tool output, and it padded irrelevant tasks more (#64 stage 2). Turn it on if you prefer less searching to quieter answers. |
 | `CORTEX_STEER=1` (plus a `PreCompact` hook) | Asks Claude Code's compaction summary to keep rejections, corrections and specifics word for word. | Never measured; the measured compaction win (repair pins) does not need it; it likely lengthens a summary that stays in context. |
 | `CORTEX_EMBED=all-minilm:l6-v2` | Hybrid ranking: keyword + local embeddings (needs Ollama running; falls back to keyword if it is not). | Retrieval: +52-89% of the needed evidence on low-overlap questions at equal context (held-out, E5). Answers: no gain (free search: within 3 points of keyword CORTEX, E6; 3-call budget: below keyword, n.s., #37). |
 | `CORTEX_PROFILE=candidate` / `best-referee` | Hybrid + a "strip" that fills each search's leftover budget with up to 3,000 characters of archive lines, + tuning flags. | Held-out LongMemEval (300 questions, sealed): ties plain grep (free -0.005 [-0.043, +0.035], 24k cap -0.015 [-0.052, +0.022]) while reading 51-82% more tool output per question. |
@@ -65,8 +66,8 @@ Every other experimental switch and its result is listed in `skills/cortex/refer
 5. **Decisions with their reasons and dates** ("rejected on <date>, because ...") on demand through the tools.
 6. **The situation it targets is common:** in two real projects, 29% of typed prompts restated, corrected or enforced
    something established earlier (#66 stage A; how much of that memory already held is not yet measured).
-7. **Always-on memory saves context on unasked tasks:** with the pack switched on, the agent matched on-demand grep's
-   accuracy with about a third less context (#64 stage 2, dev; opt-in).
+7. **Always-on memory saves context on unasked tasks:** with the pack and the candidate profile switched on, the agent matched
+   on-demand grep's accuracy with about a third less context (#64 stage 2, dev; opt-in).
 
 ### Measured: negative points and limits
 

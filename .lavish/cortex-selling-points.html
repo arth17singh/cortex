@@ -71,7 +71,7 @@
       <div class="stat"><div class="stat-title">Archive vs raw transcripts</div><div class="stat-value num">94× smaller</div><div class="stat-desc">217 MB → 2.3 MB, kept past the 30-day cleanup</div></div>
       <div class="stat"><div class="stat-title">With memory vs none</div><div class="stat-value num">.73 vs .15</div><div class="stat-desc">accuracy on history questions</div></div>
       <div class="stat"><div class="stat-title">After a compaction</div><div class="stat-value num">5×</div><div class="stat-desc">lost details restored vs a forced grep</div></div>
-      <div class="stat"><div class="stat-title">Context, unasked tasks</div><div class="stat-value num">−35%</div><div class="stat-desc">push on, same accuracy as grep</div></div>
+      <div class="stat"><div class="stat-title">Context, unasked tasks</div><div class="stat-value num">−35%</div><div class="stat-desc">push on + candidate profile, same accuracy</div></div>
     </div>
   </header>
 
@@ -148,7 +148,7 @@
     <div class="overflow-x-auto"><table class="table table-sm">
       <thead><tr><th>Situation</th><th>CORTEX setup</th><th>Context vs grep</th><th>Detail</th><th>Data</th></tr></thead>
       <tbody>
-        <tr><td><strong>Unasked tasks</strong>: history matters, nobody mentions it, one task per session</td><td>push on, candidate profile</td><td class="num text-success">−35% [−52%, −20%]</td><td>−29k tokens per task; −60% tool output; 2.0 vs 3.0 tool calls</td><td>#64 stage 2, dev, 35 tasks × 2 runs</td></tr>
+        <tr><td><strong>Unasked tasks</strong>: history matters, nobody mentions it, one task per session (12 of the 35 tasks were controls where it didn't)</td><td>push on, candidate profile</td><td class="num text-success">−35% [−52%, −20%]</td><td>−29k tokens per task; −60% tool output; 2.0 vs 3.0 tool calls</td><td>#64 stage 2, dev, 35 tasks × 2 runs</td></tr>
         <tr><td><strong>History questions</strong> asked directly</td><td>push off, candidate profile</td><td class="num text-success">−6% [−10%, −3%]</td><td>but each search returned 51–82% more text; peak context +22%</td><td>sealed look 1, held-out, 300 questions</td></tr>
         <tr><td><strong>Long sessions</strong>: 20 history questions in one chat</td><td>push on, candidate profile</td><td class="num text-warning">+17% (not significant)</td><td>grep agents learn the archive's words as a session goes on; CORTEX's packs stay the same size</td><td>#62, dev, 12 sessions</td></tr>
       </tbody>
@@ -178,7 +178,7 @@
       </div></div>
       <div class="card bg-base-200"><div class="card-body p-5">
         <h3 class="font-semibold">Push on <span class="badge badge-sm badge-soft">/cortex push on</span></h3>
-        <p class="text-sm">For work where past decisions matter but you won't think to mention them. Saved a third of the context on such tasks; pads answers that don't need history. Switched on per project by <code>/cortex all</code>; <code>/cortex off</code> silences it.</p>
+        <p class="text-sm">For work where past decisions matter but you won't think to mention them. Saved a third of the context on such tasks (measured with the candidate profile on too); pads answers that don't need history. Switched on per project by <code>/cortex all</code>; <code>/cortex off</code> silences it.</p>
       </div></div>
       <div class="card bg-base-200"><div class="card-body p-5">
         <h3 class="font-semibold">Candidate profile <span class="badge badge-sm badge-soft">CORTEX_PROFILE</span></h3>

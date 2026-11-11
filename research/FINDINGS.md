@@ -20,8 +20,9 @@
    cap (second judge -0.007 and -0.035 [-0.075, +0.005]); the CORTEX agent read 51-82% more tool output per question.
    The development reading "beats grep on dev" (#49) did not replicate. (Sealed look 1, 2026-11-10)
 9. **When history matters but nobody asks, always-on memory saves context, not accuracy.** On 21 such tasks (dev, two
-   runs), always-on CORTEX vs an on-demand grep agent: +0.119 [0.000, +0.238] (no difference by the rule) with 35% fewer
-   input tokens (-29k [-43k, -16k]) and 60% less tool output; any memory beat none (+0.31 [+0.16, +0.46]); a grep agent
+   runs), always-on CORTEX (push on, candidate profile) vs an on-demand grep agent: +0.119 [0.000, +0.238] (no difference
+   by the rule); over all 35 graded tasks, the 12 controls included, 35% fewer input tokens (-29k [-43k, -16k]) and 60%
+   less tool output; any memory beat none (+0.31 [+0.16, +0.46]); a grep agent
    told to check history first matched it (+0.036); the push padded irrelevant tasks more (control score .417 vs .562).
    The on-demand agent searched on 73-82% of tasks. (#64 stage 2, 2026-11-10)
 10. **Users restate a lot.** In two real projects, 29.4% [25.4%, 33.7%] of 463 typed prompts restated, corrected or

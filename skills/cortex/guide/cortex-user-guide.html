@@ -145,7 +145,7 @@
       </div></div>
       <div class="card bg-base-200"><div class="card-body p-5">
         <h3 class="font-semibold text-lg">🔔 Memory push, on a switch (v9.1)</h3>
-        <p class="text-sm">With the push on, the most relevant memory (rejected options first, at most ~400 tokens, never the same line twice in a chat) arrives with each message before Claude answers. In tests it matched a searching agent's accuracy with about a third less context where history mattered, and padded answers that did not need history, so it is a switch, not a default.</p>
+        <p class="text-sm">With the push on, the most relevant memory (rejected options first, at most ~400 tokens, never the same line twice in a chat) arrives with each message before Claude answers. In tests (with the candidate profile on too) it matched a searching agent's accuracy with about a third less context where history mattered, and padded answers that did not need history, so it is a switch, not a default.</p>
         <p class="text-sm mt-1"><strong>How:</strong> <span class="cmd">/cortex push on</span> or <span class="cmd">off</span>, for this chat or <code>--project</code>; <span class="cmd">/cortex all</span> switches it on for the project unless you already set it.</p>
       </div></div>
       <div class="card bg-base-200"><div class="card-body p-5">
@@ -368,7 +368,7 @@
       <div class="flex items-center gap-2 flex-wrap"><h4 class="cmd text-lg">/cortex push</h4><span class="badge badge-sm soft tone-scope">this chat</span><span class="badge badge-sm soft tone-scope">--project: all chats</span></div>
       <p><strong>Turns the per-message memory push on or off.</strong> When on, the most relevant memory, rejected options first, arrives with each message before Claude answers (at most ~400 tokens, never the same line twice in a chat). Off by default; <span class="cmd">/cortex all</span> switches it on for the project unless you already set it.</p>
       <ul class="text-sm list-disc pl-5 space-y-1 ">
-        <li><strong>When it helps:</strong> work where past decisions matter but nobody mentions them. In tests it matched an agent that searches on its own, with about a third less context.</li>
+        <li><strong>When it helps:</strong> work where past decisions matter but nobody mentions them. In tests (with the candidate profile on too) it matched an agent that searches on its own, with about a third less context.</li>
         <li><strong>What it costs:</strong> a few hundred tokens on most messages, and it can pad answers that don't need history.</li>
         <li>The first switch that is set decides: this chat, then the project, then the <code>CORTEX_PUSH</code> setting, then off. News from other chats arrives either way.</li>
         <li><span class="cmd">/cortex off</span> (or <code>pause --read</code>) silences the push along with everything else; <span class="cmd">/cortex on</span> brings back whatever the push switch says.</li>
