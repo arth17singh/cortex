@@ -245,7 +245,7 @@ def _chat_docs(R, src, cache):
     if src not in cache:
         rows = R.conn.execute("SELECT did, la, lb, text FROM docs WHERE src = ? AND kind = 'chat' ORDER BY la, did",
                               (src,)).fetchall()
-        if os.environ.get('CORTEX_CHUNK_FIX') == '1':      # #46: chunk ids are '<chat>:<a>:<k>'; order k numerically
+        if os.environ.get('CORTEX_CHUNK_FIX', '1') == '1':  # #46 (default on since v9.2): chunk ids '<chat>:<a>:<k>'; order k numerically
             rows = sorted(rows, key=lambda x: (x[1], _chunk_k(x[0])))
         cache[src] = rows
     return cache[src]
@@ -283,7 +283,7 @@ def evidence_first(R, evidence, recs, spans, terms, max_evidence):
         if e['kind'] == 'chat' and k < FULL_TOP:
             rows = _chat_docs(R, e['file'], cache)
             pos = next((i for i, x in enumerate(rows) if x[1] == e['line']), None)
-            if os.environ.get('CORTEX_CHUNK_FIX') == '1':  # #46: the row of the shown chunk itself, not its block's first
+            if os.environ.get('CORTEX_CHUNK_FIX', '1') == '1':  # #46: the row of the shown chunk itself, not its block's first
                 pos = next((i for i, x in enumerate(rows) if x[1] == e['line'] and x[3] == e['text']), pos)
             nxt = rows[pos + 1][3] if pos is not None and pos + 1 < len(rows) else ''
             e['snippet'] = (e['text'] or '').strip() + (('\n    next: ' + nxt[:NEXT_CHARS].strip() +

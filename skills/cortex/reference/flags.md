@@ -10,7 +10,7 @@ anything set explicitly still wins.
 - `best-referee`: the referee's best combination of 2026-11-08 (hybrid + leftover strip + dedupe/refill + dense
   weight 2 + 3,000-char strip). In answers (#37, 3-call budget) it led grep on D-hack (+0.086 [+0.012, +0.167]) but not
   clearly on D-shop (+0.094 [-0.003, +0.194]), and scored below the default keyword setup on both (not significant).
-- `candidate`: `best-referee` + the three referee candidates of 2026-11-08 (#39 concat, #42a none, #46). This is
+- `candidate`: `best-referee` + the referee candidates of 2026-11-08 (#39 concat, #42a none; #46 is default on since v9.2). This is
   what the next answer runs (protocol #47) test against the default. Whatever those runs confirm becomes the default.
 
 ## Default on (confirmed)
@@ -19,6 +19,7 @@ anything set explicitly still wins.
 | `CORTEX_PACK=v9` | Evidence-first pack: source passages of the top records, top passages shown whole with the next turn | #2: +0.077 [+0.059, +0.098] evidence seen vs v8, every set positive |
 | `CORTEX_DATES=1` | Date on every evidence pointer | #12: capability, ~30 chars, no loss |
 | `CORTEX_DEDUPE=1` | Drop repeated passages in the pack | v8 behaviour |
+| `CORTEX_CHUNK_FIX=1` (`=0` turns it off) | Long chat blocks split into chunks are shown in the right order, with the right "next:" row | #46: a correctness fix, non-inferior (+0.003); adds no text. Default on since v9.2 (owner's decision) |
 | `memory_grep` tool (always present) | Exact regex search of the whole archive with windows | #1; its cost under a 3-call cap is being measured (#38, #38b) |
 | `CORTEX_PIN_BUDGET=4000` | Compaction repair: after a compaction, SessionStart puts back what the summary dropped, with line pointers. **On** | pins recover .444 of needed-and-lost details (random .189); 48/90 vs 9/90 for a forced grep (#63) |
 | `CORTEX_STEER=1` (`CORTEX_STEER_BUDGET=3500`, needs a `PreCompact` hook) | Compaction steer: asks the summary to keep rejections, corrections and specifics word for word. **Off (opt-in) since v9.0** | never measured; the repair pins do not need it (ledger, 2026-11-10) |
@@ -33,7 +34,6 @@ anything set explicitly still wins.
 | `CORTEX_EMBED_W_HI=2` | Dense weight when the keyword hits miss rare question words | exploratory +0.012 |
 | `CORTEX_EMBED_ALTS=concat` | Dense query = question + the agent's alternatives joined | #39: pooled +0.018 [+0.006, +0.031], D-shop +0.040 [+0.013, +0.074] (secondary variant; `=1` per-query not kept) |
 | `CORTEX_STRIP_TAG=none` | Strip lines without the "[L.. date ROLE]" tag, so 240 chars of text fit | #42a: LongMemEval strict +0.014 [+0.009, +0.019] (secondary variant; `compact` not kept); strip lines lose their date |
-| `CORTEX_CHUNK_FIX=1` | Split long blocks shown in the right order, the right "next:" row | #46: non-inferior by the letter (+0.003) |
 | `CORTEX_PACK_FIT=1` + `CORTEX_PACK_BUDGET=<chars>` | Pack fitted to a smaller budget | #34 keep at 2k/4k; #35 answers: -11% context at the same accuracy |
 | `CORTEX_GREP=v2` | memory_grep count mode also returns windows; other matching chats listed | #40 replay: 37% of recorded count calls carry evidence, +6.8k chars per call |
 | `CORTEX_GREP=v3` | v2 + `and` / `not` filters, a lines view (one clipped line per hit, round-robin over chats) and `width` | C1: built 2026-11-09; to be tested as its own #47 arm |

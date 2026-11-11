@@ -40,7 +40,7 @@ def main():
         except SyntaxError as e:
             bad.append(f'{f.name}: line {e.lineno}: {e.msg}')
     check('scripts compile', not bad, '; '.join(bad))
-    check('skill says v9.1', 'CORTEX (v9.1)' in (skill / 'SKILL.md').read_text(encoding='utf-8'))
+    check('skill says v9.2', 'CORTEX (v9.2)' in (skill / 'SKILL.md').read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory() as d:
         root = project(d)
         msg = json.dumps({'prompt': 'please reinstall the template packages from the repo', 'cwd': str(root),

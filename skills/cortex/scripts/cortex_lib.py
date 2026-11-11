@@ -18,11 +18,11 @@ PROFILES = {
     # the referee's best combination on 2026-11-08 (#15d strip + #24 dense weight + strip cap); the #37 answer arm
     'best-referee': {'CORTEX_EMBED': 'all-minilm:l6-v2', 'CORTEX_STRIP': 'fill', 'CORTEX_STRIP_DEDUPE': '1',
                      'CORTEX_STRIP_REFILL': '1', 'CORTEX_EMBED_W_HI': '2', 'CORTEX_STRIP_CHARS': '3000'},
-    # best-referee + the 2026-11-08 referee candidates (#39 concat dense query, #42a untagged strip lines, #46 chunk
-    # order): what the next answer runs test against the default; promoted to default only if they confirm it
+    # best-referee + the 2026-11-08 referee candidates (#39 concat dense query, #42a untagged strip lines): what the
+    # next answer runs test against the default. (#46 chunk order was here; it is on by default since v9.2.)
     'candidate': {'CORTEX_EMBED': 'all-minilm:l6-v2', 'CORTEX_STRIP': 'fill', 'CORTEX_STRIP_DEDUPE': '1',
                   'CORTEX_STRIP_REFILL': '1', 'CORTEX_EMBED_W_HI': '2', 'CORTEX_STRIP_CHARS': '3000',
-                  'CORTEX_EMBED_ALTS': 'concat', 'CORTEX_STRIP_TAG': 'none', 'CORTEX_CHUNK_FIX': '1'},
+                  'CORTEX_EMBED_ALTS': 'concat', 'CORTEX_STRIP_TAG': 'none'},
 }
 
 

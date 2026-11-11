@@ -154,6 +154,16 @@ class Fixes20261108(unittest.TestCase):
         for k in ('CORTEX_STRIP_TAG', 'CORTEX_CHUNK_FIX'):
             os.environ.pop(k, None)
 
+    def test_chunk_fix_default_on(self):
+        import sqlite3
+        class R: conn = sqlite3.connect(':memory:')
+        R.conn.execute('CREATE TABLE docs (did, la, lb, text, src, kind)')
+        R.conn.executemany('INSERT INTO docs VALUES (?,?,?,?,?,?)', [(f'c:5:{k}', 5, 9, f't{k}', 's', 'chat') for k in (10, 2, 1)])
+        self.assertEqual([r[0] for r in self.S._chat_docs(R, 's', {})], ['c:5:1', 'c:5:2', 'c:5:10'])  # unset: on
+        os.environ['CORTEX_CHUNK_FIX'] = '0'
+        self.assertNotEqual([r[0] for r in self.S._chat_docs(R, 's', {})], ['c:5:1', 'c:5:2', 'c:5:10'])  # =0: old order
+        os.environ.pop('CORTEX_CHUNK_FIX')
+
     def test_ceiling_keeps_small_and_cuts_large(self):
         small = 'a\n' * 100
         self.assertEqual(self.S.ceil_out(small, 1000), small)

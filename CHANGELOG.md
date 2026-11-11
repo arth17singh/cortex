@@ -7,6 +7,9 @@
   `/cortex push off --project` turns it off. The evidence behind the trade-off is under v9.0 below (together with the
   candidate profile it saved about a third of the context on tasks where history mattered, and padded answers that
   did not need history).
+- **Chunk-order fix on by default** (`CORTEX_CHUNK_FIX`, owner's decision; was only in the candidate profile): when a long
+  chat block is split into chunks, search shows them in the right order with the right "next:" row. A correctness
+  fix (#46: non-inferior, +0.003) that adds no text; `CORTEX_CHUNK_FIX=0` turns it off.
 - `/cortex off` (and `pause --read`) silences the push together with everything else; `/cortex on` brings back
   whatever the push switch says (now covered by a test).
 - Docs: the selling points with their numbers and conditions in the README and in `.lavish/cortex-selling-points.html`,
