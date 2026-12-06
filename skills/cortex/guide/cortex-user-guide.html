@@ -100,6 +100,7 @@
     </div>
   </div>
   <nav class="flex flex-wrap gap-2 mt-6 text-sm" aria-label="Sections">
+    <a class="navlink" href="#why">Why not just grep?</a>
     <a class="navlink" href="#new">What's new (v9.2)</a>
     <a class="navlink" href="#how">How it works</a>
     <a class="navlink" href="#quickstart">Quick start</a>
@@ -112,6 +113,27 @@
   </nav>
 </header>
 
+
+<!-- ============================================================ WHY NOT GREP -->
+<section id="why" class="mb-14">
+  <h2 class="text-2xl font-bold mb-2">Why use CORTEX at all, if grep exists?</h2>
+  <p class="prose-w mb-6"><strong>Grep is a search command. CORTEX gives it something worth searching, and covers the moments when nobody thinks to search.</strong></p>
+  <div class="grid lg:grid-cols-3 gap-4">
+    <div class="card bg-base-200"><div class="card-body p-5">
+      <h3 class="font-semibold text-lg">1 · Grep needs something to grep</h3>
+      <p class="text-sm">Claude Code deletes its transcripts after 30 days by default, and they are mostly machine records: on this project only 3–10% of the lines a grep matched were conversation, and each hit is a whole JSON record (up to 1 MB). CORTEX keeps a clean, permanent, line-addressed archive, 94× smaller. Giving a grep agent that archive raised its answers from .806 to <strong>.903</strong> (+12%, held-out).</p>
+    </div></div>
+    <div class="card bg-base-200"><div class="card-body p-5">
+      <h3 class="font-semibold text-lg">2 · Grep needs a question</h3>
+      <p class="text-sm">After a compaction, at the start of a session, or when another chat decides something, nobody knows what to search for. After a compaction CORTEX puts back <strong>48 of 90</strong> lost details (<strong>53%</strong>) vs <strong>9 of 90 (10%)</strong> for a grep on the next prompt: <strong>5.3× as many, 433% more</strong>.</p>
+    </div></div>
+    <div class="card bg-base-200"><div class="card-body p-5">
+      <h3 class="font-semibold text-lg">3 · Grep returns lines, not the current state</h3>
+      <p class="text-sm"><code>grep postgres</code> returns every mention, including the decision you reversed. CORTEX's records say which decision is current, what it replaced and what was rejected and why, each with its source line.</p>
+    </div></div>
+  </div>
+  <p class="prose-w mt-4 text-sm muted"><strong>What it does not do:</strong> on direct questions about history, CORTEX's search ties a good agent grepping the same archive; it is not more accurate. Grep <code>memory/chats/</code> freely: CORTEX is built for it. <strong>Who doesn't need it:</strong> projects that last a few chats, or teams whose decisions already live in git and docs.</p>
+</section>
 
 <!-- ============================================================ NEW IN V8 -->
 <section id="new" class="mb-14">
