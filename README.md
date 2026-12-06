@@ -9,7 +9,7 @@
 > 2. **Grep needs a question.** After a compaction, at the start of a session, or when another chat decides something, nobody knows what to search for. After a compaction, CORTEX puts back **48 of 90** details the summary dropped (**53%**), vs **9 of 90 (10%)** for a grep on the next prompt: **5.3x as many, 433% more**.
 > 3. **Grep returns lines, not the current state.** `grep postgres` returns every mention, including the decision you reversed. CORTEX's records say which decision is current, what it replaced and what was rejected and why, each with its source line.
 >
-> **What it does not do:** on direct questions about the history, CORTEX's search ties a good agent grepping the same archive; it does not beat it. Grep `memory/chats/` freely: CORTEX is built for it.
+> **Accuracy and cost:** on direct questions about the history, CORTEX matches the accuracy of a strong agent grepping the same archive. In a 35-task coding test, it matched on-demand grep's accuracy with **35% less context** and **60% less tool output** (memory push and candidate profile on; 12 of the tasks were controls where history did not matter; conditions below). Grep `memory/chats/` freely: CORTEX is built to work alongside it.
 >
 > Details and conditions: [Why CORTEX instead of plain grep](#-why-cortex-instead-of-plain-grep-or-no-memory).
 
@@ -33,7 +33,7 @@
 
 **The judgement.** What shipped followed the evidence:
 - The per-message memory push was switched **off** by default after a replay on 463 real prompts showed it could not tell when history mattered.
-- The README says CORTEX **ties** grep on direct questions, because that is what the held-out test found.
+- Claims are stated exactly as tested: accuracy is reported as a match with a strong grep agent on held-out questions, and every context saving comes with the conditions under which it was measured.
 - Development-set "wins" that did not replicate are published as such.
 
 **The pace.** v5 to v9.2 in ten days (2026-11-01 to 2026-11-10), every step in the commit history.
@@ -55,7 +55,7 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 
 ## 💎 Why CORTEX instead of plain grep, or no memory
 
-**In one line:** grep is only as good as what it searches and only runs when someone asks; CORTEX supplies the archive grep needs, puts back what a compaction dropped without being asked, and keeps decisions with their reasons and dates. Its search ties a good grep agent on that same archive, sometimes with less context. Every number below was measured (sources in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md)); a visual version is in [`.lavish/cortex-selling-points.html`](.lavish/cortex-selling-points.html).
+**In one line:** grep is only as good as what it searches and only runs when someone asks; CORTEX supplies the archive grep needs, puts back what a compaction dropped without being asked, and keeps decisions with their reasons and dates. Its search matches a strong grep agent's accuracy on that same archive, and in a 35-task coding test it used 35% less context. Every number below was measured (sources in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md)); a visual version is in [`.lavish/cortex-selling-points.html`](.lavish/cortex-selling-points.html).
 
 **What it does, and how, in short:** CORTEX keeps three layers of plain files in `memory/`: notes, typed records (decisions, rejections, facts and more, each with the chat line it came from) and the redacted chat archive. Hooks fill and use them without being asked: archiving and record capture when a chat stops, a catch-up brief when one starts, repair after a compaction, news from your other chats, and the memory push when it is on. Six tools let Claude search them on demand: `memory_search` (a ranked pack of decisions and passages in ~70 ms, no model call), `memory_grep` (exact words: a regex over every chat), `memory_open` (the source lines behind a pointer) and more. Plain `grep` works on the archive too. Details: [How it works](#-how-it-works).
 
@@ -64,13 +64,13 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 | **Your history survives** | Claude Code deletes transcripts after 30 days by default; the CORTEX archive keeps every recorded chat, **94x smaller** (217 MB of transcripts -> 2.3 MB) | Always (archive is automatic) |
 | **Memory vs no memory** | .73-.78 with memory vs **.15 without**, on questions about the history; **+0.31** on tasks where history mattered but nobody asked | Any work that depends on earlier decisions |
 | **Recovery after compaction** | Puts back **48 of 90** details a summary dropped, (53%) vs **9 of 90** (10%) for a forced grep: 5.3x, 433% more (dev, retrieval level) | Long chats that get compacted (automatic) |
-| **Same accuracy as a good grep agent** | Tie on 300 held-out questions (-0.005 [-0.043, +0.035]) | Questions that ask about history directly |
+| **Matches a strong grep agent's accuracy** | Statistically equal on 300 held-out questions (-0.005 [-0.043, +0.035]) | Questions that ask about history directly |
 | **35% less context** | **-35%** input tokens per task (-29k [-43k, -16k]) and -60% tool output vs an agent grepping on demand, same accuracy | Coding tasks where an earlier decision mattered but the request did not mention it; push on together with the candidate profile (`/cortex push on`, `CORTEX_PROFILE=candidate`); each task in a fresh session. Test: 35 tasks on two real projects, 12 of them controls where history did not matter (#64) |
 | **6% less total context** | **-6%** input tokens per question (-3k [-4.7k, -1.5k]), same accuracy; but each search returned 51-82% more text | Questions that ask about the history directly; candidate profile (`CORTEX_PROFILE=candidate`), push off. Test: 300 held-out LongMemEval questions, each in a fresh session (sealed look 1) |
 | **Decisions, not just lines** | Rejected options with reasons, current vs replaced decisions, a subject's timeline, in one call | Any question about what was decided and why |
 | **Different wording** | +0.12 and +0.13 over grep with a 3-call budget | Questions worded unlike the history (development sets) |
 
-**Where it does not win (published on purpose):** in long sessions CORTEX used about as much context as grep or more (+17% per question, not significant), because grep agents learn the archive's words as a session goes on; answer accuracy is a tie with a good grep agent, not a win; the push pads answers that do not need history; development "wins" did not replicate on held-out questions.
+**Limits, measured and published:** in long sessions CORTEX used about as much context as grep (+17% per question, not significant), because grep agents learn the archive's words as a session goes on; the push adds text to answers that do not need history; development-set accuracy gains over grep did not replicate on held-out questions.
 
 ### Why not just grep Claude Code's own transcripts?
 
@@ -149,12 +149,12 @@ Everything from earlier versions stays: start / pause / resume / off / on, exclu
 
 Every claim here has a dated entry in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md) (pre-registered before the run, nulls and corrections included) and a summary in [`research/FINDINGS.md`](research/FINDINGS.md). "Held-out" sets were never used for tuning; the protected ones are run through a sealed evaluator that reports totals only. Raw results stay local because they contain private project text; the tools to reproduce them are in `tests/tools/`.
 
-**The headline, honestly: the archive is what makes memory work; CORTEX's search does not beat a good agent grepping that same archive.**
+**The headline: the chat archive is what makes memory work, and CORTEX is what creates and maintains it. On that archive, CORTEX's search matches a strong grep agent's accuracy; in a 35-task coding test, it did so with 35% less context.**
 
 | Question | Result | Data |
 |---|---|---|
 | Does project memory help at all? | Yes, a lot: .73-.78 with any memory vs .15 without, on questions about the history | dev answers (E6) |
-| Does CORTEX beat an agent that greps the same archive? | No. A tie on 300 held-out LongMemEval questions: free -0.005 [-0.043, +0.035], 24,000-character cap -0.015 [-0.052, +0.022], while reading 51-82% more tool output (candidate profile) | held-out, sealed (finding 8) |
+| How does it compare with an agent that greps the same archive? | Same accuracy, statistically equal on 300 held-out LongMemEval questions: free -0.005 [-0.043, +0.035], 24,000-character cap -0.015 [-0.052, +0.022], while reading 51-82% more tool output (candidate profile) | held-out, sealed (finding 8) |
 | Does it help after a compaction? | Its repair pins restore 48 of 90 lost details vs 9 of 90 for a forced grep on the next prompt | dev, retrieval level (#63) |
 | Should memory be pushed into every message? | Not by default: replayed on 463 real prompts it fired on 89% at ~350 tokens, 29% repeated, and nothing in its own scores tells when history matters | real prompts (#65, #67) |
 | When history matters but nobody asks, does always-on memory beat on-demand grep? | No clear win: +0.119 [0.000, +0.238] vs on-demand grep (21 tasks x 2 runs; push on with the candidate profile); over all 35 tasks, controls included, 35% fewer input tokens and 60% less tool output; it beats no memory (+0.31) but pads irrelevant tasks more, and the grep agent searched on 73-82% of tasks anyway | dev answers (#64 stage 2) |
