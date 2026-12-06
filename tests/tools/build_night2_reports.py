@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the morning reports of 2026-11-09: OVERNIGHT_WORK.html and OVERNIGHT_CONCLUSIONS.html (repo root).
+"""Build the morning reports of 2026-11-09: OVERNIGHT_WORK.html and OVERNIGHT_CONCLUSIONS.html (archived in reports/2026-11-09/).
 
 usage: build_night2_reports.py [--out DIR]
 
@@ -617,7 +617,7 @@ def conclusions_page(d, N):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default=str(REPO))
+    ap.add_argument('--out', default=str(REPO / 'reports' / '2026-11-09'))
     ap.add_argument('--readings', action='store_true', help='print the #49/#50 readings as JSON and exit')
     a = ap.parse_args()
     if a.readings:
