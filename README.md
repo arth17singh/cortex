@@ -13,6 +13,33 @@
 >
 > Details and conditions: [Why CORTEX instead of plain grep](#-why-cortex-instead-of-plain-grep-or-no-memory).
 
+## 🧭 At a glance: what was built, and how it was tested
+
+**The system.** A local memory layer for Claude Code: 24 Python modules (about 6,200 lines, standard library and SQLite only, no cloud service).
+- **Retrieval:** BM25 over an incremental SQLite FTS5 index, reciprocal-rank fusion of query rewrites and a coverage-aware answer pack. About 70 ms, with no model call.
+- **Tools and hooks:** a stdio MCP server with six memory tools, and hooks on five Claude Code lifecycle events.
+- **Records:** append-only typed records with supersession chains and line-level provenance.
+- **Safety:** secret and email redaction, and injection-aware quoting of retrieved text.
+- **Install and upgrade:** migrations from v5 and v7, and an idempotent installer that backs up before it changes anything.
+- **Checks:** 32 unit tests, an install check and a self-test.
+
+**The evaluation.** Every claim was treated as an experiment, not a demo.
+- **Ledger:** a dated experiment ledger (#1–#68). Hypotheses and decision rules are written down before each run; nulls, losses and corrections stay in.
+- **Held-out data:** the held-out LongMemEval questions are touched only by a sealed evaluator ([`tests/tools/sealed_eval.py`](tests/tools/sealed_eval.py)) that reports totals, so no tuning can leak into them.
+- **Statistics and metrics:** paired bootstrap intervals; judge-free retrieval metrics first; per-fact, majority-of-3 judging with its error rate measured; at least 2 runs per arm for keep or drop decisions.
+- **Harness:** 70 scripts (about 10,900 lines) in `tests/tools/`.
+
+**The research.** A literature record of 540 sources ([`research/LITERATURE.md`](research/LITERATURE.md) and BibTeX), plus design reviews, adversarial critiques and failure diagnoses in [`research_notes/`](research_notes/).
+
+**The judgement.** What shipped followed the evidence:
+- The per-message memory push was switched **off** by default after a replay on 463 real prompts showed it could not tell when history mattered.
+- The README says CORTEX **ties** grep on direct questions, because that is what the held-out test found.
+- Development-set "wins" that did not replicate are published as such.
+
+**The pace.** v5 to v9.2 in ten days (2026-11-01 to 2026-11-10), every step in the commit history.
+
+**Research trail, in reading order:** [FINDINGS](research/FINDINGS.md) (what is confirmed) → [EXPERIMENTS](research/EXPERIMENTS.md) (every pre-registration and result) → [PROTOCOL](research/PROTOCOL.md) and [DATASETS](research/DATASETS.md) (how it is measured) → [LITERATURE](research/LITERATURE.md) → [PAPER outline](research/PAPER.md) → [research_notes/](research_notes/) → [CHANGELOG](CHANGELOG.md) (what each version changed and why).
+
 Claude Code is stateless between chats. CORTEX gives each project folder a memory that every chat in it shares:
 
 - a **curated core** that loads at the start of each chat (status, map, preferences);
@@ -112,7 +139,7 @@ Everything from earlier versions stays: start / pause / resume / off / on, exclu
 2. **Records** (`memory/records.jsonl`): append-only, one typed item per line (`decision`, `rejection`, `fact`, `status`, `open`, `lesson`, `preference`, `relation`) with `valid_from`, `supersedes` and `source {chat, line}`. Written only through `cortex_write` / `memory_record`, which refuses silent duplicates and asks whether a conflicting item replaces or coexists with the old one. A background extractor (Haiku) records each substantive turn, and a backfill builds records from past chats.
 3. **Chat archive** (`memory/chats/<chat>.txt`): the readable, redacted text of every recorded chat, each block tagged with its line in the original transcript. Raw text is the stored value; records are pointers into it.
 
-**Retrieval, one deterministic pipeline (~70 ms).** An incremental SQLite FTS5 index covers records, note chunks and archive passages. Each passage is also indexed under the facts drawn from its lines ("facts as keys"). BM25 ranks the question and Claude's alternative wordings, fused by reciprocal rank; records about the subjects the question names are boosted. The answer pack is **coverage-aware**: records first, then passages that add lines the records don't already cover, without near-duplicates, each with a pointer and a query-focused snippet. A subject graph with Personalized PageRank exists as an opt-in re-ranker (`CORTEX_PPR=1`); it did not help on held-out questions, so it is off.
+**Retrieval, one deterministic pipeline (about 70 ms, p50, keyword search, internal measurement).** An incremental SQLite FTS5 index covers records, note chunks and archive passages. Each passage is also indexed under the facts drawn from its lines ("facts as keys"). BM25 ranks the question and Claude's alternative wordings, fused by reciprocal rank; records about the subjects the question names are boosted. The answer pack is **coverage-aware**: records first, then passages that add lines the records don't already cover, without near-duplicates, each with a pointer and a query-focused snippet. A subject graph with Personalized PageRank exists as an opt-in re-ranker (`CORTEX_PPR=1`); it did not help on held-out questions, so it is off.
 
 **Hooks.** `SessionStart` (orientation, catch-up brief, archive catch-up, re-anchoring after compaction) · `UserPromptSubmit` (other chats' news when there is some; the relevant-memory pack, ≤ ~400 tokens, only when the push is on: `/cortex push on`, `/cortex all` or `CORTEX_PUSH=1`) · `PreToolUse` / `PostToolUse` (protect script-owned files, add provenance, lint) · `Stop` (archive the chat, capture records in the background, logging nudge). All are silent outside CORTEX projects, and the v8 ones stay silent in projects still on v5.
 
@@ -258,6 +285,7 @@ Then run `/cortex upgrade` once in each project. It shows a dry run (chats, line
 | `memory_timeline(subject)` | One subject's history |
 | `memory_brief(since?)` | What changed lately across all chats |
 | `memory_record(type, subjects, statement, why?, …)` | Record a decision, rejection, fact, … (dedupe and conflict checks included) |
+| `memory_grep(pattern)` | Exact search (word, name, number, regex) of every past chat and the memory notes, with surrounding lines |
 
 ---
 
@@ -287,6 +315,8 @@ cortex/
 │       ├── cortex_backfill.py       records from past chats (Haiku, background), with conflict judging
 │       ├── cortex_upgrade.py        v5 / v7 → v8 migration
 │       ├── cortex_lib.py, cortex_render.py, ledger_scan.py, extract_transcript.py, cortex_status.py, selftest.py
+├── research/                        protocol, experiment ledger, findings, datasets, literature record, paper outline
+├── research_notes/                  literature reviews, design critiques, failure diagnoses, benchmarks
 └── tests/tools/                     the evaluation harness (runner, per-fact judge, retrieval check, arm builder)
 ```
 
@@ -301,6 +331,10 @@ cortex/
 - **Uninstall:** `./install.sh --uninstall-hooks`, delete `~/.claude/skills/cortex`, and remove the CORTEX block from your project's `CLAUDE.md` (between `<!-- CORTEX:BEGIN -->` and `<!-- CORTEX:END -->`). Your `memory/` folder is yours to keep or delete.
 
 ---
+
+## 👤 Author
+
+Designed, built and evaluated by **Arth Singh** ([github.com/arth17singh](https://github.com/arth17singh)), working with Claude Code and multi-agent research workflows: the setting CORTEX was built for, and the one it was tested in.
 
 ## 📄 License
 

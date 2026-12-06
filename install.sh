@@ -65,7 +65,7 @@ if [ "$HOOKS" = yes ]; then
     else SCOPE=user; MCP_SCRIPT="$DEST/scripts/cortex_mcp.py"; fi
     claude mcp remove --scope "$SCOPE" cortex >/dev/null 2>&1
     if claude mcp add --scope "$SCOPE" cortex -- python3 "$MCP_SCRIPT" >/dev/null 2>&1; then
-      echo "memory tools registered ($SCOPE scope): memory_search, memory_open, memory_timeline, memory_brief, memory_record"
+      echo "memory tools registered ($SCOPE scope): memory_search, memory_open, memory_timeline, memory_brief, memory_record, memory_grep"
     else
       echo "Could not register the memory tools; run: claude mcp add --scope $SCOPE cortex -- python3 $MCP_SCRIPT"
     fi
