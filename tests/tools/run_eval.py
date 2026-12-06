@@ -173,6 +173,8 @@ def main():
     ap.add_argument('--timeout', type=int, default=300)
     ap.add_argument('--disallow', default='Edit,Write,MultiEdit,NotebookEdit,WebSearch,WebFetch,Agent,Task')
     ap.add_argument('--effort', help='claude --effort for the answering agent (low, medium, high, ...); recorded in run_meta')
+    ap.add_argument('--pause-file', help='if this file exists, no new question is started (in-flight ones finish); '
+                    'paused questions write nothing and run on the next start')
     ap.add_argument('--force', action='store_true', help='run even if parent dirs hold CLAUDE.md/settings')
     args = ap.parse_args()
 
@@ -210,8 +212,18 @@ def main():
     meta['runs'].append(run)
     atomic_json(meta_path, meta)
 
+    def maybe_run(q):
+        if args.pause_file and Path(args.pause_file).exists():
+            return None                         # paused: not started, nothing written, runs on the next start
+        return run_one(q, args, arm, out)
+
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as ex:
-        recs = list(ex.map(lambda q: run_one(q, args, arm, out), todo))
+        recs = list(ex.map(maybe_run, todo))
+    paused = sum(1 for r in recs if r is None)
+    recs = [r for r in recs if r is not None]
+    if paused:
+        run['paused_not_started'] = paused
+        log('paused: %d questions not started' % paused)
     run['end'] = now()
     run['errors'] = [r['id'] for r in recs if r['error']]
     atomic_json(meta_path, meta)
