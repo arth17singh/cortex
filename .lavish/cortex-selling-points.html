@@ -70,7 +70,7 @@
           <li><strong>Grep needs a question.</strong> After a compaction, at session start, or when another chat decides something, nobody knows what to search for. After a compaction CORTEX puts back <strong>48 of 90</strong> lost details (<strong>53%</strong>) vs <strong>9 of 90 (10%)</strong> for grep: <strong>5.3× as many, 433% more</strong>.</li>
           <li><strong>Grep returns lines, not the current state.</strong> It can't tell a decision from the one that replaced it. CORTEX's records say what is current, what it replaced and what was rejected and why, with the source line.</li>
         </ol>
-        <p class="mt-2"><strong>Accuracy and cost:</strong> on direct questions about history it <strong>matches the accuracy</strong> of a strong agent grepping the same archive. In a 35-task coding test, it matched on-demand grep's accuracy with <strong>35% less context</strong> and <strong>60% less tool output</strong> (memory push and candidate profile on; 12 tasks were controls where history did not matter).</p>
+        <p class="mt-2"><strong>Accuracy and cost:</strong> on direct questions about history it <strong>matches the accuracy</strong> of a strong grep agent even when that agent searches the clean archive CORTEX built, which is grep at its best. In a 35-task coding test, it matched on-demand grep's accuracy with <strong>35% less context</strong> and <strong>60% less tool output</strong> (memory push and candidate profile on; 12 tasks were controls where history did not matter).</p>
       </div>
     </div>
     <div class="stats stats-vertical lg:stats-horizontal bg-base-200 w-full">
@@ -120,10 +120,10 @@
   <!-- vs no memory -->
   <section id="none" class="space-y-4">
     <h2 class="text-2xl font-bold">2 · Versus no memory: the biggest difference</h2>
-    <p class="max-w-3xl text-base-content/80">Without memory, Claude can only guess at what was decided before. With any memory (grep over the archive or CORTEX) accuracy jumps; on tasks where history matters but nobody mentions it, CORTEX with the push on scored highest of the three, though not significantly above grep.</p>
-    <div class="viz-root" id="viz-none" role="img" aria-label="Accuracy with no memory, grep over the archive, and CORTEX, in two test types"></div>
+    <p class="max-w-3xl text-base-content/80">Without memory, Claude can only guess at what was decided before. With any memory (grep over the archive CORTEX built, or CORTEX's own search) accuracy jumps; on tasks where history matters but nobody mentions it, CORTEX with the push on scored highest of the three, though not significantly above grep.</p>
+    <div class="viz-root" id="viz-none" role="img" aria-label="Accuracy with no memory, grep over the CORTEX archive, and CORTEX, in two test types"></div>
     <details class="text-sm"><summary class="cursor-pointer opacity-80">Data table</summary>
-      <div class="overflow-x-auto"><table class="table table-sm mt-2"><thead><tr><th>Test</th><th>No memory</th><th>Grep over the archive</th><th>CORTEX</th><th>Source</th></tr></thead>
+      <div class="overflow-x-auto"><table class="table table-sm mt-2"><thead><tr><th>Test</th><th>No memory</th><th>Grep over the CORTEX archive</th><th>CORTEX</th><th>Source</th></tr></thead>
       <tbody><tr><td>Questions about history (D-hack, 81)</td><td class="num">.154</td><td class="num">.781</td><td class="num">.729</td><td>E6, development set</td></tr>
       <tr><td>Unasked tasks (21 tasks × 2 runs)</td><td class="num">.036</td><td class="num">.226</td><td class="num">.345 (push on)</td><td>#64 stage 2, development set</td></tr></tbody></table></div>
     </details>
@@ -147,7 +147,7 @@
       <p class="text-sm">Each hit is a whole JSON record (median 736 bytes, 1 in 10 over 6 KB, the largest 1 MB); 5.7 MB is about 1.4 million tokens, several times a context window. The transcripts have no stable pointers and are deleted after 30 days. <span class="opacity-70">A descriptive measurement on one project, not a pre-registered experiment; answer accuracy for an agent grepping raw transcripts was not measured.</span></p>
     </div></div>
     <div class="overflow-x-auto"><table class="table">
-      <thead><tr><th class="w-48"></th><th>Grep over the archive</th><th>CORTEX on demand</th></tr></thead>
+      <thead><tr><th class="w-48"></th><th>Grep over the CORTEX archive</th><th>CORTEX on demand</th></tr></thead>
       <tbody>
         <tr><th>One search returns</th><td>Matching lines; the agent rephrases and reads around hits, often 3–7 times</td><td>A ranked pack: current decisions, rejected options <strong>with reasons</strong>, old → new changes, passages with pointers and dates</td></tr>
         <tr><th>What is current?</th><td>Can't tell: an old decision and its replacement look alike</td><td>Replaced records are marked, the newest wins, <code>memory_timeline</code> shows a subject's history</td></tr>
@@ -162,7 +162,7 @@
   <!-- context -->
   <section id="context" class="space-y-4">
     <h2 class="text-2xl font-bold">4 · Context: when CORTEX uses less, and when it doesn't</h2>
-    <p class="max-w-3xl text-base-content/80">Context is what fills Claude's window. Measured as total input tokens per answer, compared with an agent that greps the archive on demand. Accuracy was the same in all three cases.</p>
+    <p class="max-w-3xl text-base-content/80">Context is what fills Claude's window. Measured as total input tokens per answer, compared with an agent that greps the CORTEX archive on demand. Accuracy was the same in all three cases.</p>
     <div class="viz-root" id="viz-context" role="img" aria-label="Change in total input tokens, CORTEX versus grep, in three situations"></div>
     <div class="overflow-x-auto"><table class="table table-sm">
       <thead><tr><th>Situation</th><th>CORTEX setup</th><th>Context vs grep</th><th>Detail</th><th>Data</th></tr></thead>
@@ -244,8 +244,8 @@
   // 1 - accuracy, grouped bars
   (function () {
     const root = document.getElementById('viz-none'), tip = tipFor(root);
-    const groups = [['Questions about history (E6)', [['No memory', .154, 'none'], ['Grep over the archive', .781, 'grep'], ['CORTEX', .729, 'cortex']]],
-                    ['Unasked tasks (#64 stage 2)', [['No memory', .036, 'none'], ['Grep over the archive', .226, 'grep'], ['CORTEX, push on', .345, 'cortex']]]];
+    const groups = [['Questions about history (E6)', [['No memory', .154, 'none'], ['Grep over the CORTEX archive', .781, 'grep'], ['CORTEX', .729, 'cortex']]],
+                    ['Unasked tasks (#64 stage 2)', [['No memory', .036, 'none'], ['Grep over the CORTEX archive', .226, 'grep'], ['CORTEX, push on', .345, 'cortex']]]];
     const W = 760, L = 170, R = 60, bh = 18, gap = 8, gpad = 26, H = groups.length * (3 * (bh + gap) + gpad) + 30;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' }, root);
     const x = v => L + v * (W - L - R);
