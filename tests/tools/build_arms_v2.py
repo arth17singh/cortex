@@ -39,6 +39,20 @@ GREP_NOTE = ('\n## Searching the history\nThe full text of every past chat is in
              'them; combine conditions with `grep -iE \'A\' ... | grep -iE \'B\'`; read around a hit with '
              '`sed -n \'120,170p\' {d}<file>.txt`; for the current state, prefer the newest dated mention. If the answer '
              'is not there, say so instead of guessing.\n')
+# #69 (2026-12-06): grep over Claude Code's raw JSONL transcripts, what a user without CORTEX has. Same read-only
+# allowlist as the fair grep arm plus jq (the natural JSONL tool), and a search note written with the same care.
+GREP_RAW_NOTE = ('\n## Searching the history\nThe full transcript of every past chat is in `transcripts/`, one Claude Code JSONL '
+                 'file per chat: one JSON record per line (user and assistant messages, tool calls and their results, hook '
+                 'and system records), each with a `timestamp`. Read it with the shell (grep or rg, jq, cut, sort, uniq, awk, '
+                 'tr, head, tail, `sed -n`, cat, wc, ls, find) or the Grep, Read and Glob tools. What works: start with one '
+                 'broad case-insensitive alternation over every file, clipped so many hits fit (use -P: Claude Code\'s grep rejects long -E context patterns), e.g. `grep -rnoiP '
+                 '\'.{0,150}(word|synonym|other word).{0,150}\' transcripts/ | head -60`; pull the readable conversation of '
+                 'one chat with jq, e.g. `jq -r \'select(.type=="user" or .type=="assistant") | (.timestamp // "")[0:16] + '
+                 '" " + .type + ": " + ([.message.content] | flatten | map(if type=="string" then . else (.text // empty) '
+                 'end) | join(" "))\' transcripts/<file>.jsonl | grep -i word`; learn the transcripts\' own words, names '
+                 'and ids from the hits and search again with them; combine conditions with `grep -iE \'A\' ... | grep -iE '
+                 '\'B\'`; for the current state, prefer the newest timestamp. If the answer is not there, say so instead of '
+                 'guessing.\n')
 CTX_HOOK = REPO / 'tests' / 'tools' / 'context_cap_hook.py'
 # C8 reading profile: the rules file every CORTEX arm loads on every turn (5,196 chars) cut to what a reading session needs
 LEAN_RULES = ('<!-- CORTEX rules, reading profile (C8, 2026-11-08) -->\n# CORTEX memory rules (reading)\n'
@@ -97,6 +111,23 @@ def assert_grep_sees_archive(arm, rel):
                          f'(e.g. {hidden[0]}): an ignore file or binary detection hides them')
 
 
+def assert_grep_sees_raw(arm, rel):
+    """#69: the same check for the raw JSONL transcripts: every file must be visible to Claude Code's Bash grep."""
+    d = Path(arm) / rel
+    want = {f.name for f in d.glob('*.jsonl')}
+    cc = os.environ.get('CLAUDE_CODE_EXECPATH') or str(Path.home() / '.local' / 'bin' / 'claude')
+    if not os.access(cc, os.X_OK):
+        print(f'  (grep assertion skipped: {cc} not found)')
+        return
+    r = subprocess.run(['zsh', '-c', f'ARGV0=ugrep "{cc}" -G --ignore-files --hidden -I --exclude-dir=.git -rl '
+                        f'"timestamp" {rel}/'], cwd=str(arm), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    hidden = sorted(want - {Path(x.strip()).name for x in r.stdout.splitlines()})
+    if hidden:
+        raise SystemExit(f'{arm}: Claude Code\'s grep cannot see {len(hidden)} of {len(want)} transcripts in {rel}/ '
+                         f'(e.g. {hidden[0]})')
+    print(f'  grep sees all {len(want)} raw transcripts')
+
+
 def stamp_code(arm, date):
     t = time.mktime(time.strptime(date, '%Y-%m-%d'))
     for d, dirs, files in os.walk(arm):
@@ -130,6 +161,24 @@ def arm_grep(dst, project, notes, title):
         'file per chat, each block tagged with its transcript line). Before answering a question about the project, '
         f'grep them (`grep -rn -i <term> {"notes/ " if notes else ""}chats/`) and read around the hits. If the answer '
         'is not there, say so instead of guessing.\n', encoding='utf-8')
+    settings(dst)
+
+
+def arm_grep_raw(dst, project, raw, title):
+    """#69: Claude Code's raw JSONL transcripts as transcripts/, one file per chat, exactly the chats the CORTEX archive
+    holds (checked), with no CORTEX at all: what a user without CORTEX can grep."""
+    dst.mkdir(parents=True)
+    chats = {p.name.split('.')[0][:8] for p in (Path(project) / 'memory' / 'chats').glob('*.txt')}
+    files = sorted(p for p in Path(raw).rglob('*.jsonl') if p.name[:8] in chats)
+    if {p.name[:8] for p in files} != chats:
+        raise SystemExit(f'raw transcripts do not match the archive: {len(files)} files for {len(chats)} chats')
+    (dst / 'transcripts').mkdir()
+    for p in files:
+        shutil.copy(p, dst / 'transcripts' / p.name)
+    (dst / 'CLAUDE.md').write_text(
+        f'# {title}\n\n## Project memory\nThe project history is in `transcripts/` (Claude Code\'s own transcript of every '
+        'past chat, one JSONL file per chat). Before answering a question about the project, search them and read around '
+        'the hits. If the answer is not there, say so instead of guessing.\n', encoding='utf-8')
     settings(dst)
 
 
@@ -208,16 +257,17 @@ def fair_grep(dst, kind, on):
     """#47: the grep arm (and the grep side of grep + CORTEX) with the full read-only allowlist and the search note;
     the round-3 isolation note that listed only a few shell tools is replaced."""
     if not on:
-        if kind == 'grep-cortex':
-            raise SystemExit('grep-cortex needs --fair-grep')
+        if kind in ('grep-cortex', 'grep-raw'):
+            raise SystemExit(kind + ' needs --fair-grep')
         return
     sp = dst / '.claude' / 'settings.json'
     s = json.loads(sp.read_text())
-    s['permissions']['allow'] = READ_ONLY_FULL + (TOOLS if kind == 'grep-cortex' else [])
+    s['permissions']['allow'] = READ_ONLY_FULL + (TOOLS if kind == 'grep-cortex' else ['Bash(jq:*)'] if kind == 'grep-raw' else [])
     sp.write_text(json.dumps(s, indent=1))
     md = dst / 'CLAUDE.md'
     text = md.read_text(encoding='utf-8').replace(ISO_NOTE['grep'], '\n').replace(ISO_NOTE['cortex'], '\n')
-    md.write_text(text.rstrip() + '\n' + GREP_NOTE.format(d='chats/' if kind == 'grep' else 'memory/chats/'), encoding='utf-8')
+    note = GREP_RAW_NOTE if kind == 'grep-raw' else GREP_NOTE.format(d='chats/' if kind == 'grep' else 'memory/chats/')
+    md.write_text(text.rstrip() + '\n' + note, encoding='utf-8')
 
 
 def drop_inject(dst):
@@ -274,6 +324,7 @@ def main():
     ap.add_argument('--call-ceil', type=int, default=0, help='#47: loose safety ceiling on attempted calls')
     ap.add_argument('--no-inject', action='store_true', help='#47: no UserPromptSubmit injection (it would escape the cap)')
     ap.add_argument('--compaction-hooks', action='store_true', help='#62: add the shipped PreCompact + SessionStart hooks (cortex_hook.py)')
+    ap.add_argument('--raw-transcripts', help='#69: folder of Claude Code JSONL transcripts for the grep-raw arm')
     ap.add_argument('--lean-rules', action='store_true', help='C8: the reading-profile rules file in CORTEX arms')
     a = ap.parse_args()
     global COMPACTION_HOOKS
@@ -311,6 +362,7 @@ def main():
     plan = {
         'none': lambda d: arm_none(d, a.project, title),
         'grep': lambda d: arm_grep(d, a.project, a.notes, title),
+        'grep-raw': lambda d: arm_grep_raw(d, a.project, a.raw_transcripts, title),
         'cortex-kw': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env)),
         'cortex-emb': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, CORTEX_EMBED=a.embed_model, CORTEX_EMBED_ONLY='1')),
         'cortex-hybrid': lambda d: arm_cortex(d, a.project, skill, title, dict(base_env, **emb)),
@@ -330,10 +382,11 @@ def main():
         stale = d / 'memory' / 'chats' / '.gitignore'   # written by the LongMemEval adapter (`*`); the shipped archive
         if (name.startswith('cortex') or name == 'grep-cortex') and stale.exists():  # never has one (cortex_archive.chats_dir); it hides every
             stale.unlink()                                # chat from Claude Code's grep, so the copy mirrors the product
-        kind = 'cortex' if name.startswith('cortex') else 'grep-cortex' if name == 'grep-cortex' else 'grep' if name == 'grep' else 'none'
+        kind = ('cortex' if name.startswith('cortex') else 'grep-cortex' if name == 'grep-cortex' else 'grep' if name == 'grep'
+                else 'grep-raw' if name == 'grep-raw' else 'none')
         if a.iso or a.budget:
-            add_budget(d, a.budget, 'cortex' if kind == 'grep-cortex' else kind)
-        if kind in ('grep', 'grep-cortex'):
+            add_budget(d, a.budget, 'cortex' if kind == 'grep-cortex' else 'grep' if kind == 'grep-raw' else kind)
+        if kind in ('grep', 'grep-cortex', 'grep-raw'):
             fair_grep(d, kind, a.fair_grep)
         if kind in ('cortex', 'grep-cortex') and a.no_inject:
             drop_inject(d)
@@ -345,6 +398,8 @@ def main():
             assert_grep_sees_archive(d, 'memory/chats')
         elif name == 'grep':
             assert_grep_sees_archive(d, 'chats')
+        elif name == 'grep-raw':
+            assert_grep_sees_raw(d, 'transcripts')
         if a.code_date:
             stamp_code(d, a.code_date)
         n = sum(1 for p in d.rglob('*') if p.is_file())
