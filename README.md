@@ -9,7 +9,7 @@
 > 2. **Grep needs a question.** After a compaction, at the start of a session, or when another chat decides something, nobody knows what to search for. After a compaction, CORTEX puts back **48 of 90** details the summary dropped (**53%**), vs **9 of 90 (10%)** for a grep on the next prompt: **5.3x as many, 433% more**.
 > 3. **Grep returns lines, not the current state.** `grep postgres` returns every mention, including the decision you reversed. CORTEX's records say which decision is current, what it replaced and what was rejected and why, each with its source line.
 >
-> **What it does not do:** on direct questions about the history, CORTEX's search ties a good agent grepping the same archive; it does not beat it. Grep `memory/chats/` freely: CORTEX is built for it. **Who doesn't need it:** projects that last a few chats, or teams whose decisions already live in git and docs.
+> **What it does not do:** on direct questions about the history, CORTEX's search ties a good agent grepping the same archive; it does not beat it. Grep `memory/chats/` freely: CORTEX is built for it.
 >
 > Details and conditions: [Why CORTEX instead of plain grep](#-why-cortex-instead-of-plain-grep-or-no-memory).
 
