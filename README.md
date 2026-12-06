@@ -2,6 +2,17 @@
 
 **Project memory for Claude Code that doesn't forget: every chat archived and searchable, decisions tracked with their reasons, and the exact source one call away.**
 
+> ### ❓ Why use CORTEX at all, if grep exists?
+> **Grep is a search command. CORTEX gives it something worth searching, and covers the moments when nobody thinks to search.**
+>
+> 1. **Grep needs something to grep.** Claude Code's own transcripts are a poor thing to grep: it deletes them after 30 days by default, and the conversation is under 1% of their bytes. On this project's transcripts, only about 1 in 10 lines that match a project word are conversation (3-10%); the rest are tool outputs, hook records and prompt snapshots, and each hit is a whole JSON record (up to 1 MB). CORTEX keeps a clean, permanent, line-addressed archive of the conversation, 94x smaller. Giving a grep agent that archive raised its answers from .806 to **.903** (+9.7 points, +12%, held-out).
+> 2. **Grep needs a question.** After a compaction, at the start of a session, or when another chat decides something, nobody knows what to search for. After a compaction, CORTEX puts back **48 of 90** details the summary dropped (**53%**), vs **9 of 90 (10%)** for a grep on the next prompt: **5.3x as many, 433% more**.
+> 3. **Grep returns lines, not the current state.** `grep postgres` returns every mention, including the decision you reversed. CORTEX's records say which decision is current, what it replaced and what was rejected and why, each with its source line.
+>
+> **What it does not do:** on direct questions about the history, CORTEX's search ties a good agent grepping the same archive; it does not beat it. Grep `memory/chats/` freely: CORTEX is built for it. **Who doesn't need it:** projects that last a few chats, or teams whose decisions already live in git and docs.
+>
+> Details and conditions: [Why CORTEX instead of plain grep](#-why-cortex-instead-of-plain-grep-or-no-memory).
+
 Claude Code is stateless between chats. CORTEX gives each project folder a memory that every chat in it shares:
 
 - a **curated core** that loads at the start of each chat (status, map, preferences);
@@ -17,7 +28,7 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 
 ## 💎 Why CORTEX instead of plain grep, or no memory
 
-**In one line:** CORTEX keeps your project's history when Claude Code would delete it, gives Claude the decisions with their reasons and dates, and puts back what a compaction dropped. It answers history questions about as accurately as a good agent grepping the same archive, and in some cases with less context. Every number below was measured (sources in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md)); a visual version is in [`.lavish/cortex-selling-points.html`](.lavish/cortex-selling-points.html).
+**In one line:** grep is only as good as what it searches and only runs when someone asks; CORTEX supplies the archive grep needs, puts back what a compaction dropped without being asked, and keeps decisions with their reasons and dates. Its search ties a good grep agent on that same archive, sometimes with less context. Every number below was measured (sources in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md)); a visual version is in [`.lavish/cortex-selling-points.html`](.lavish/cortex-selling-points.html).
 
 **What it does, and how, in short:** CORTEX keeps three layers of plain files in `memory/`: notes, typed records (decisions, rejections, facts and more, each with the chat line it came from) and the redacted chat archive. Hooks fill and use them without being asked: archiving and record capture when a chat stops, a catch-up brief when one starts, repair after a compaction, news from your other chats, and the memory push when it is on. Six tools let Claude search them on demand: `memory_search` (a ranked pack of decisions and passages in ~70 ms, no model call), `memory_grep` (exact words: a regex over every chat), `memory_open` (the source lines behind a pointer) and more. Plain `grep` works on the archive too. Details: [How it works](#-how-it-works).
 
@@ -25,7 +36,7 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 |---|---|---|
 | **Your history survives** | Claude Code deletes transcripts after 30 days by default; the CORTEX archive keeps every recorded chat, **94x smaller** (217 MB of transcripts -> 2.3 MB) | Always (archive is automatic) |
 | **Memory vs no memory** | .73-.78 with memory vs **.15 without**, on questions about the history; **+0.31** on tasks where history mattered but nobody asked | Any work that depends on earlier decisions |
-| **Recovery after compaction** | Puts back **48 of 90** details a summary dropped, vs **9 of 90** for a forced grep (5x) | Long chats that get compacted (automatic) |
+| **Recovery after compaction** | Puts back **48 of 90** details a summary dropped, (53%) vs **9 of 90** (10%) for a forced grep: 5.3x, 433% more (dev, retrieval level) | Long chats that get compacted (automatic) |
 | **Same accuracy as a good grep agent** | Tie on 300 held-out questions (-0.005 [-0.043, +0.035]) | Questions that ask about history directly |
 | **35% less context** | **-35%** input tokens per task (-29k [-43k, -16k]) and -60% tool output vs an agent grepping on demand, same accuracy | Coding tasks where an earlier decision mattered but the request did not mention it; push on together with the candidate profile (`/cortex push on`, `CORTEX_PROFILE=candidate`); each task in a fresh session. Test: 35 tasks on two real projects, 12 of them controls where history did not matter (#64) |
 | **6% less total context** | **-6%** input tokens per question (-3k [-4.7k, -1.5k]), same accuracy; but each search returned 51-82% more text | Questions that ask about the history directly; candidate profile (`CORTEX_PROFILE=candidate`), push off. Test: 300 held-out LongMemEval questions, each in a fresh session (sealed look 1) |
@@ -33,6 +44,25 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 | **Different wording** | +0.12 and +0.13 over grep with a 3-call budget | Questions worded unlike the history (development sets) |
 
 **Where it does not win (published on purpose):** in long sessions CORTEX used about as much context as grep or more (+17% per question, not significant), because grep agents learn the archive's words as a session goes on; answer accuracy is a tie with a good grep agent, not a win; the push pads answers that do not need history; development "wins" did not replicate on held-out questions.
+
+### Why not just grep Claude Code's own transcripts?
+
+They exist in `~/.claude/projects/`, but grep works poorly on them, for four reasons:
+
+- **They disappear.** Claude Code deletes transcripts after `cleanupPeriodDays` (30 by default). The decisions you most need to look up are the old ones, and those are the first to go.
+- **Most hits are not the conversation.** We grepped the main transcripts of this repository's own project (3 chats, 27,442 JSON lines, 2026-12-06) for three words the project uses often. Only a small share of the matching lines were something you or Claude said:
+
+  | Word | Matching transcript lines | Of which conversation | Bytes a plain grep prints |
+  |---|---:|---:|---:|
+  | `sealed` | 585 | 56 (9.6%) | 5.7 MB |
+  | `strip` | 1,427 | 35 (2.5%) | 18.0 MB |
+  | `compaction` | 1,399 | 144 (10.3%) | 14.6 MB |
+
+  The rest are tool outputs, hook records and prompt or instruction snapshots repeated on every message.
+- **Each hit is a whole JSON record.** The median line is 736 bytes, 1 in 10 is over 6 KB, and the largest is 1 MB. 5.7 MB is about 1.4 million tokens, several times a context window, so an agent sees a truncated sample of escaped JSON, mostly noise.
+- **There are no stable pointers.** CORTEX tags every archive block with its transcript line, so `memory_open` returns the exact passage. Records cite it, and it is still there after the transcript is deleted.
+
+This is a descriptive measurement on one project, not a pre-registered experiment. We did not measure answer accuracy for an agent grepping raw transcripts. The measured gain is from adding the archive: .806 → .903 (held-out, see [Measured](#-measured-not-claimed)).
 
 ### How the archive is 94x smaller
 
