@@ -65,15 +65,17 @@
       <div>
         <p class="font-semibold">Why use CORTEX at all, if grep exists?</p>
         <p class="mb-2"><strong>Grep is a search command. CORTEX gives it something worth searching, and covers the moments when nobody thinks to search.</strong></p>
+        <p class="mb-2">🏆 <strong>Head to head, CORTEX wins by 31 points.</strong> On questions about a real Claude Code project's history, an agent with CORTEX scored <strong>0.815</strong>; an agent grepping Claude Code's own transcripts scored <strong>0.506</strong>: <strong>+31 percentage points, a 61% higher score</strong>, median answer 29 s vs 166 s, confirmed by a second, stricter judge. <span class="opacity-70">(Pre-registered #69: 81 questions, 2 runs per arm, 95% interval [+0.23, +0.38], development set.)</span></p>
         <ol class="list-decimal ml-5 space-y-1">
           <li><strong>Grep needs something to grep.</strong> Claude Code deletes its transcripts after 30 days, and only about 1 in 10 lines a grep matches in them is conversation (3–10% on this project); the rest is tool output and hook records, each hit a whole JSON record. CORTEX keeps a clean, permanent archive, 94× smaller. Giving a grep agent that archive raised its answers from .806 to <strong>.903</strong> (+12%, held-out).</li>
           <li><strong>Grep needs a question.</strong> After a compaction, at session start, or when another chat decides something, nobody knows what to search for. After a compaction CORTEX puts back <strong>48 of 90</strong> lost details (<strong>53%</strong>) vs <strong>9 of 90 (10%)</strong> for grep: <strong>5.3× as many, 433% more</strong>.</li>
           <li><strong>Grep returns lines, not the current state.</strong> It can't tell a decision from the one that replaced it. CORTEX's records say what is current, what it replaced and what was rejected and why, with the source line.</li>
         </ol>
-        <p class="mt-2"><strong>Accuracy and cost:</strong> on direct questions about history it <strong>matches the accuracy</strong> of a strong grep agent even when that agent searches the clean archive CORTEX built, which is grep at its best. In a 35-task coding test, it matched on-demand grep's accuracy with <strong>35% less context</strong> and <strong>60% less tool output</strong> (memory push and candidate profile on; 12 tasks were controls where history did not matter).</p>
+        <p class="mt-2"><strong>Against grep at its best:</strong> the win comes from the archive CORTEX builds. On direct questions about history it <strong>matches the accuracy</strong> of a strong grep agent even when that agent searches the clean archive CORTEX built, which is grep at its best. In a 35-task coding test, it matched on-demand grep's accuracy with <strong>35% less context</strong> and <strong>60% less tool output</strong> (memory push and candidate profile on; 12 tasks were controls where history did not matter).</p>
       </div>
     </div>
     <div class="stats stats-vertical lg:stats-horizontal bg-base-200 w-full">
+      <div class="stat"><div class="stat-title">vs grep on Claude Code's transcripts</div><div class="stat-value num">+31 pts</div><div class="stat-desc">0.815 vs 0.506: a 61% higher score (#69)</div></div>
       <div class="stat"><div class="stat-title">Archive vs raw transcripts</div><div class="stat-value num">94× smaller</div><div class="stat-desc">217 MB → 2.3 MB, kept past the 30-day cleanup</div></div>
       <div class="stat"><div class="stat-title">With memory vs none</div><div class="stat-value num">.73 vs .15</div><div class="stat-desc">accuracy on history questions</div></div>
       <div class="stat"><div class="stat-title">After a compaction</div><div class="stat-value num">5.3×</div><div class="stat-desc">lost details restored: 53% vs 10% for grep (+433%)</div></div>
@@ -144,7 +146,18 @@
           <tr><td><code>compaction</code></td><td class="num text-right">1,399</td><td class="num text-right">144 (10.3%)</td><td class="num text-right">14.6 MB</td></tr>
         </tbody>
       </table></div>
-      <p class="text-sm">Each hit is a whole JSON record (median 736 bytes, 1 in 10 over 6 KB, the largest 1 MB); 5.7 MB is about 1.4 million tokens, several times a context window. The transcripts have no stable pointers and are deleted after 30 days. <span class="opacity-70">A descriptive measurement on one project, not a pre-registered experiment; answer accuracy for an agent grepping raw transcripts was not measured.</span></p>
+      <p class="text-sm">Each hit is a whole JSON record (median 736 bytes, 1 in 10 over 6 KB, the largest 1 MB); 5.7 MB is about 1.4 million tokens, several times a context window. The transcripts have no stable pointers and are deleted after 30 days.</p>
+      <h3 class="font-semibold pt-2">Measured head to head (pre-registered #69)</h3>
+      <p class="text-sm">81 questions about a real Claude Code project's history (62 chats, 207 MB of transcripts), same model in every arm, 2 runs per arm, 20 minutes allowed per answer so the clock never decided the result.</p>
+      <div class="overflow-x-auto"><table class="table table-sm">
+        <thead><tr><th>Agent</th><th class="text-right">Answer score</th><th class="text-right">Median time</th></tr></thead>
+        <tbody>
+          <tr><td>Greps Claude Code's own transcripts (<code>grep</code>, <code>jq</code>, a guide to the format)</td><td class="num text-right">0.506</td><td class="num text-right">166 s</td></tr>
+          <tr><td><strong>CORTEX installed</strong> (memory tools + grep over its archive)</td><td class="num text-right"><strong>0.815</strong> (+0.309 [+0.231, +0.383])</td><td class="num text-right"><strong>29 s</strong></td></tr>
+          <tr><td>CORTEX memory tools only</td><td class="num text-right">0.830 (+0.324 [+0.241, +0.407])</td><td class="num text-right">16 s</td></tr>
+        </tbody>
+      </table></div>
+      <p class="text-sm"><strong>CORTEX wins by 31 percentage points, a 61% higher score</strong>, and a second, stricter judge agrees (+0.315). On a second project whose transcripts were pre-cleaned to plain conversation (favouring grep) it also won, +0.078 [+0.014, +0.144]. Part of grep's loss is specific to Claude Code: searches over 207 MB often pass its 120-second command limit and move to the background, unread in about 30% of questions. The gain comes from the archive: an agent grepping the CORTEX archive scored 0.840, level with CORTEX's tools. <span class="opacity-70">Fairness checked: no grep answer hit the time limit, blocked commands as frequent as in the archive-grep arm. Development sets (CORTEX was tuned on them); one model family answers and judges.</span></p>
     </div></div>
     <div class="overflow-x-auto"><table class="table">
       <thead><tr><th class="w-48"></th><th>Grep over the CORTEX archive</th><th>CORTEX on demand</th></tr></thead>
@@ -215,7 +228,7 @@
       <li>The push fires on most messages and can <strong>pad answers</strong> that don't need history; no gate tested so far makes it quiet when history is irrelevant.</li>
       <li>The compaction win is measured at the <strong>retrieval level</strong>; its effect on the answers after a compaction is untested.</li>
     </ul></div></div>
-    <p class="text-sm opacity-70">Sources: research/EXPERIMENTS.md (E6, #62, #63, #64 stage 2, #65, #67, #68, sealed look 1), research/FINDINGS.md (findings 1-10), CHANGELOG.md.</p>
+    <p class="text-sm opacity-70">Sources: research/EXPERIMENTS.md (E6, #62, #63, #64 stage 2, #65, #67, #68, #69, sealed look 1), research/FINDINGS.md (findings 1-10), CHANGELOG.md.</p>
   </section>
 
 </main>

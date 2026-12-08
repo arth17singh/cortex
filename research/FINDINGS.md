@@ -29,6 +29,14 @@
    enforced something established earlier (Haiku x3). How much of it memory already held is not yet measured. (#66
    stage A, 2026-11-10)
 
+11. **CORTEX beats grep over Claude Code's own transcripts, and the archive is why.** Pre-registered (#69), development
+   sets, 2 runs per arm: on real Claude Code history (D-hack, 81 questions) CORTEX installed .815 vs .506 for an agent
+   grepping the raw JSONL transcripts, +0.309 [+0.231, +0.383] (memory tools only +0.324); D-shop (transcripts
+   pre-cleaned, favouring grep) +0.078 [+0.014, +0.144]; both hold under the v2 judge. Grep over the CORTEX archive
+   scores level with CORTEX's tools (.840 vs .830), so the gain is the archive (consistent with finding 2). Part of
+   raw grep's loss is Claude Code moving searches over 120 s to the background (unread output in ~30% of questions).
+   (#69, 2026-12-08)
+
 Negative results to report: v7 graph (E1); v8 snippet pack below grep + archive (E2); CORTEX below grep on free-search
 answers by 3–7 points (E6, not yet significant); embeddings' retrieval gain not visible in answers (E6); first
 proactive-constraint run shows no CORTEX advantage (E8, low power).

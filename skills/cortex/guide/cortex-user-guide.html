@@ -117,7 +117,8 @@
 <!-- ============================================================ WHY NOT GREP -->
 <section id="why" class="mb-14">
   <h2 class="text-2xl font-bold mb-2">Why use CORTEX at all, if grep exists?</h2>
-  <p class="prose-w mb-6"><strong>Grep is a search command. CORTEX gives it something worth searching, and covers the moments when nobody thinks to search.</strong></p>
+  <p class="prose-w mb-4"><strong>Grep is a search command. CORTEX gives it something worth searching, and covers the moments when nobody thinks to search.</strong></p>
+  <div class="alert alert-success alert-soft prose-w mb-6"><div><p>🏆 <strong>Head to head, CORTEX wins by 31 points.</strong> On questions about a real Claude Code project's history, an agent with CORTEX scored <strong>0.815</strong>; an agent grepping Claude Code's own transcripts scored <strong>0.506</strong>: <strong>+31 percentage points, a 61% higher score</strong>, median answer 29 s vs 166 s, confirmed by a second, stricter judge.</p><p class="text-sm muted">Pre-registered experiment #69: 81 questions, 2 runs per arm, 95% interval [+0.23, +0.38], development set. A second project with pre-cleaned transcripts: +0.08. The gain comes from the archive CORTEX builds.</p></div></div>
   <div class="grid lg:grid-cols-3 gap-4">
     <div class="card bg-base-200"><div class="card-body p-5">
       <h3 class="font-semibold text-lg">1 · Grep needs something to grep</h3>
@@ -132,7 +133,7 @@
       <p class="text-sm"><code>grep postgres</code> returns every mention, including the decision you reversed. CORTEX's records say which decision is current, what it replaced and what was rejected and why, each with its source line.</p>
     </div></div>
   </div>
-  <p class="prose-w mt-4 text-sm muted"><strong>Accuracy and cost:</strong> on direct questions about history, CORTEX matches the accuracy of a strong grep agent even when that agent searches the clean archive CORTEX built, which is grep at its best. In a 35-task coding test, it matched on-demand grep's accuracy with <strong>35% less context</strong> and <strong>60% less tool output</strong> (memory push and candidate profile on; 12 tasks were controls where history did not matter). Grep <code>memory/chats/</code> freely: CORTEX is built to work alongside it.</p>
+  <p class="prose-w mt-4 text-sm muted"><strong>Against grep at its best:</strong> on direct questions about history, CORTEX matches the accuracy of a strong grep agent even when that agent searches the clean archive CORTEX built, which is grep at its best. In a 35-task coding test, it matched on-demand grep's accuracy with <strong>35% less context</strong> and <strong>60% less tool output</strong> (memory push and candidate profile on; 12 tasks were controls where history did not matter). Grep <code>memory/chats/</code> freely: CORTEX is built to work alongside it.</p>
 </section>
 
 <!-- ============================================================ NEW IN V8 -->

@@ -5,11 +5,13 @@
 > ### ❓ Why use CORTEX at all, if grep exists?
 > **Grep is a search command. CORTEX gives it something worth searching, and covers the moments when nobody thinks to search.**
 >
+> **🏆 Head to head, CORTEX wins by 31 points.** Asked about a project's history, an agent with CORTEX scored **0.815**; an agent grepping Claude Code's own transcripts scored **0.506**. That is **+31 percentage points, a 61% higher score**, with a median answer time of 29 s against 166 s. A second, stricter judge agrees (+0.315). (Pre-registered experiment #69: 81 questions about a real Claude Code project's history, 2 runs per arm, 95% interval [+0.23, +0.38]; development set. [Details](#why-not-just-grep-claude-codes-own-transcripts).)
+>
 > 1. **Grep needs something to grep.** Claude Code's own transcripts are a poor thing to grep: it deletes them after 30 days by default, and the conversation is under 1% of their bytes. On this project's transcripts, only about 1 in 10 lines that match a project word are conversation (3-10%); the rest are tool outputs, hook records and prompt snapshots, and each hit is a whole JSON record (up to 1 MB). CORTEX keeps a clean, permanent, line-addressed archive of the conversation, 94x smaller. Giving a grep agent that archive raised its answers from .806 to **.903** (+9.7 points, +12%, held-out).
 > 2. **Grep needs a question.** After a compaction, at the start of a session, or when another chat decides something, nobody knows what to search for. After a compaction, CORTEX puts back **48 of 90** details the summary dropped (**53%**), vs **9 of 90 (10%)** for a grep on the next prompt: **5.3x as many, 433% more**.
 > 3. **Grep returns lines, not the current state.** `grep postgres` returns every mention, including the decision you reversed. CORTEX's records say which decision is current, what it replaced and what was rejected and why, each with its source line.
 >
-> **Accuracy and cost:** on direct questions about the history, CORTEX matches the accuracy of a strong grep agent even when that agent searches the clean archive CORTEX built, which is grep at its best. In a 35-task coding test, it matched on-demand grep's accuracy with **35% less context** and **60% less tool output** (memory push and candidate profile on; 12 of the tasks were controls where history did not matter; conditions below). Grep `memory/chats/` freely: CORTEX is built to work alongside it.
+> **Against grep at its best:** the win above comes from the archive CORTEX builds. On direct questions about the history, CORTEX matches the accuracy of a strong grep agent even when that agent searches the clean archive CORTEX built, which is grep at its best. In a 35-task coding test, it matched on-demand grep's accuracy with **35% less context** and **60% less tool output** (memory push and candidate profile on; 12 of the tasks were controls where history did not matter; conditions below). Grep `memory/chats/` freely: CORTEX is built to work alongside it.
 >
 > Details and conditions: [Why CORTEX instead of plain grep](#-why-cortex-instead-of-plain-grep-or-no-memory).
 
@@ -24,7 +26,7 @@
 - **Checks:** 32 unit tests, an install check and a self-test.
 
 **The evaluation.** Every claim was treated as an experiment, not a demo.
-- **Ledger:** a dated experiment ledger (#1–#68). Hypotheses and decision rules are written down before each run; nulls, losses and corrections stay in.
+- **Ledger:** a dated experiment ledger (#1–#69). Hypotheses and decision rules are written down before each run; nulls, losses and corrections stay in.
 - **Held-out data:** the held-out LongMemEval questions are touched only by a sealed evaluator ([`tests/tools/sealed_eval.py`](tests/tools/sealed_eval.py)) that reports totals, so no tuning can leak into them.
 - **Statistics and metrics:** paired bootstrap intervals; judge-free retrieval metrics first; per-fact, majority-of-3 judging with its error rate measured; at least 2 runs per arm for keep or drop decisions.
 - **Harness:** 70 scripts (about 10,900 lines) in `tests/tools/`.
@@ -33,7 +35,7 @@
 
 **The judgement.** What shipped followed the evidence:
 - The per-message memory push was switched **off** by default after a replay on 463 real prompts showed it could not tell when history mattered.
-- Claims are stated exactly as tested: accuracy is reported as a match with a strong grep agent on held-out questions, and every context saving comes with the conditions under which it was measured.
+- Claims are stated exactly as tested: the win over grep on Claude Code's transcripts with its set and size (development, 81 questions), the match with grep over CORTEX's own archive on held-out questions, and every context saving comes with the conditions under which it was measured.
 - Development-set "wins" that did not replicate are published as such.
 
 **The pace.** v5 to v9.2 in ten days (2026-11-01 to 2026-11-10), every step in the commit history.
@@ -55,12 +57,13 @@ It runs locally: Python 3.9+ standard library and SQLite (FTS5), a small local M
 
 ## 💎 Why CORTEX instead of plain grep, or no memory
 
-**In one line:** grep is only as good as what it searches and only runs when someone asks; CORTEX supplies the archive grep needs, puts back what a compaction dropped without being asked, and keeps decisions with their reasons and dates. Its search matches a strong grep agent's accuracy even when that agent greps the archive CORTEX built (grep at its best), and in a 35-task coding test it used 35% less context. Every number below was measured (sources in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md)); a visual version is in [`docs/cortex-selling-points.html`](docs/cortex-selling-points.html).
+**In one line:** grep is only as good as what it searches and only runs when someone asks; CORTEX supplies the archive grep needs, puts back what a compaction dropped without being asked, and keeps decisions with their reasons and dates. Against an agent grepping Claude Code's own transcripts it scored **61% higher (0.815 vs 0.506, +31 points)**. Its search matches a strong grep agent's accuracy even when that agent greps the archive CORTEX built (grep at its best), and in a 35-task coding test it used 35% less context. Every number below was measured (sources in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md)); a visual version is in [`docs/cortex-selling-points.html`](docs/cortex-selling-points.html).
 
 **What it does, and how, in short:** CORTEX keeps three layers of plain files in `memory/`: notes, typed records (decisions, rejections, facts and more, each with the chat line it came from) and the redacted chat archive. Hooks fill and use them without being asked: archiving and record capture when a chat stops, a catch-up brief when one starts, repair after a compaction, news from your other chats, and the memory push when it is on. Six tools let Claude search them on demand: `memory_search` (a ranked pack of decisions and passages in ~70 ms, no model call), `memory_grep` (exact words: a regex over every chat), `memory_open` (the source lines behind a pointer) and more. Plain `grep` works on the archive too. Details: [How it works](#-how-it-works).
 
 | Selling point | Measured | When it holds |
 |---|---|---|
+| **Beats grep over Claude Code's transcripts** | **0.815 vs 0.506: +31 points, a 61% higher score** (+0.309 [+0.231, +0.383]); confirmed by a second, stricter judge (+0.315); median answer 29 s vs 166 s | Questions about a project's history, on real Claude Code transcripts (81 questions, 2 runs per arm, pre-registered #69, development set). It also won on a second project whose transcripts were pre-cleaned, which favours grep (+0.08 [+0.01, +0.14]) |
 | **Your history survives** | Claude Code deletes transcripts after 30 days by default; the CORTEX archive keeps every recorded chat, **94x smaller** (217 MB of transcripts -> 2.3 MB) | Always (archive is automatic) |
 | **Memory vs no memory** | .73-.78 with memory vs **.15 without**, on questions about the history; **+0.31** on tasks where history mattered but nobody asked | Any work that depends on earlier decisions |
 | **Recovery after compaction** | Puts back **48 of 90** details a summary dropped, (53%) vs **9 of 90** (10%) for a forced grep: 5.3x, 433% more (dev, retrieval level) | Long chats that get compacted (automatic) |
@@ -89,7 +92,19 @@ They exist in `~/.claude/projects/`, but grep works poorly on them, for four rea
 - **Each hit is a whole JSON record.** The median line is 736 bytes, 1 in 10 is over 6 KB, and the largest is 1 MB. 5.7 MB is about 1.4 million tokens, several times a context window, so an agent sees a truncated sample of escaped JSON, mostly noise.
 - **There are no stable pointers.** CORTEX tags every archive block with its transcript line, so `memory_open` returns the exact passage. Records cite it, and it is still there after the transcript is deleted.
 
-This is a descriptive measurement on one project, not a pre-registered experiment. We did not measure answer accuracy for an agent grepping raw transcripts. The measured gain is from adding the archive: .806 → .903 (held-out, see [Measured](#-measured-not-claimed)).
+The table is a descriptive measurement on one project. **Answer accuracy was then tested head to head in a pre-registered experiment (#69):** 81 questions about the history of a real Claude Code project (62 chats, 207 MB of transcripts), the same model in every arm, 2 runs per arm, and a 20-minute limit per answer so that the clock never decided the result.
+
+| Agent | Answer score | Median time per answer |
+|---|---:|---:|
+| Greps Claude Code's own transcripts (with `grep` and `jq`, plus a written guide to the file format) | 0.506 | 166 s |
+| **CORTEX installed** (its memory tools plus grep over its archive) | **0.815** (+0.309 [+0.231, +0.383]) | **29 s** |
+| CORTEX's memory tools only | 0.830 (+0.324 [+0.241, +0.407]) | 16 s |
+
+**CORTEX wins by 31 percentage points, a 61% higher score.** A second, stricter judge gives the same result (+0.315). On a second project, whose transcripts had been cleaned to plain conversation (which favours grep), CORTEX also won: +0.078 [+0.014, +0.144].
+
+Why grep loses here: the four reasons above, plus one specific to Claude Code. A search over 207 MB often runs past Claude Code's 120-second command limit and moves to the background, and in about 30% of questions the agent never read that output. The loss is not only that: grep also scored far lower on questions where nothing was moved to the background.
+
+**Where the gain comes from:** the archive CORTEX builds. An agent grepping that archive scored 0.840, level with CORTEX's own tools, which is why CORTEX keeps `memory/chats/` greppable. The experiment checked that the comparison was fair: no grep answer hit the time limit, the only error was one question refused by the model's safety filter in every arm, and blocked commands were as frequent as in the arm grepping the CORTEX archive. Limits: these are development sets (CORTEX was tuned on them, the grep agent was not), one model family both answers and judges, and answer times are indicative (the runs were slowed for the machine's owner partway through, equally for every arm). Full entry: [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md) (#69).
 
 ### How the archive is 94x smaller
 
@@ -149,10 +164,11 @@ Everything from earlier versions stays: start / pause / resume / off / on, exclu
 
 Every claim here has a dated entry in [`research/EXPERIMENTS.md`](research/EXPERIMENTS.md) (pre-registered before the run, nulls and corrections included) and a summary in [`research/FINDINGS.md`](research/FINDINGS.md). "Held-out" sets were never used for tuning; the protected ones are run through a sealed evaluator that reports totals only. Raw results stay local because they contain private project text; the tools to reproduce them are in `tests/tools/`.
 
-**The headline: the chat archive is what makes memory work, and CORTEX is what creates and maintains it. Even against a strong agent grepping the archive CORTEX built, grep at its best, CORTEX's search matches its accuracy; in a 35-task coding test, it did so with 35% less context.**
+**The headline: against an agent grepping Claude Code's own transcripts, CORTEX scored 0.815 vs 0.506 (+31 points, 61% higher; pre-registered, #69). The chat archive is what makes memory work, and CORTEX is what creates and maintains it. Even against a strong agent grepping the archive CORTEX built, grep at its best, CORTEX's search matches its accuracy; in a 35-task coding test, it did so with 35% less context.**
 
 | Question | Result | Data |
 |---|---|---|
+| Does it beat an agent grepping Claude Code's own transcripts? | Yes, by 31 points: 0.815 vs 0.506, +0.309 [+0.231, +0.383] (61% higher), confirmed by a second, stricter judge; +0.078 [+0.014, +0.144] on a project with pre-cleaned transcripts | dev, pre-registered, 2 runs per arm (#69) |
 | Does project memory help at all? | Yes, a lot: .73-.78 with any memory vs .15 without, on questions about the history | dev answers (E6) |
 | How does it compare with an agent that greps the archive CORTEX built (grep at its best)? | Same accuracy, statistically equal on 300 held-out LongMemEval questions: free -0.005 [-0.043, +0.035], 24,000-character cap -0.015 [-0.052, +0.022], while reading 51-82% more tool output (candidate profile) | held-out, sealed (finding 8) |
 | Does it help after a compaction? | Its repair pins restore 48 of 90 lost details vs 9 of 90 for a forced grep on the next prompt | dev, retrieval level (#63) |
